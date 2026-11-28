@@ -97,10 +97,13 @@ public sealed class MainForm : Form
         core.Settings.AreDefaultContextMenusEnabled = true;
         core.Settings.IsZoomControlEnabled = true;
 
-        var wwwRoot = ResolveWwwRoot();
+        var wwwRoot = WwwAssets.Resolve();
         if (wwwRoot is null)
         {
-            MessageBox.Show("Panel UI assets (www) were not found next to the EXE.", "PhoneBox Panel",
+            MessageBox.Show(
+                "Panel UI assets (www) are missing from this build.\n" +
+                "Re-download PhoneBoxPanel from the latest release (or the zip that includes www).",
+                "PhoneBox Panel",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -333,30 +336,23 @@ public sealed class MainForm : Form
         });
     }
 
-    private static string? ResolveWwwRoot()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "www"),
-            Path.Combine(AppContext.BaseDirectory, "assets", "www"),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-                "android", "app", "src", "main", "assets", "www")),
-        };
-        return candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, "index.html")));
-    }
-
     /// <summary>Ensure virtual-host root has assets/www/… so Android URLs work unchanged.</summary>
     private static string EnsureAssetLayout(string wwwDir)
     {
-        if (wwwDir.Replace('\\', '/').EndsWith("/assets/www", StringComparison.OrdinalIgnoreCase))
+        var norm = wwwDir.Replace('\\', '/').TrimEnd('/');
+        if (norm.EndsWith("/assets/www", StringComparison.OrdinalIgnoreCase))
             return Path.GetFullPath(Path.Combine(wwwDir, "..", ".."));
 
-        var root = Path.Combine(
+        // Already under LocalAppData/panel-assets/assets/www from embedded extract
+        var localRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "PhoneBox", "panel-assets");
-        var dest = Path.Combine(root, "assets", "www");
+        if (norm.StartsWith(localRoot.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)
+            && norm.EndsWith("/assets/www", StringComparison.OrdinalIgnoreCase))
+            return localRoot;
+
+        var dest = Path.Combine(localRoot, "assets", "www");
         Directory.CreateDirectory(dest);
-        // Sync files when missing or older
         foreach (var src in Directory.EnumerateFiles(wwwDir, "*", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(wwwDir, src);
@@ -365,7 +361,7 @@ public sealed class MainForm : Form
             if (!File.Exists(dst) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(dst))
                 File.Copy(src, dst, overwrite: true);
         }
-        return root;
+        return localRoot;
     }
 
     private static string DeviceId()
