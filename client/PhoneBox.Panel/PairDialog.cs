@@ -48,12 +48,28 @@ public sealed class PairDialog : Form
         _link = new TextBox
         {
             Location = new Point(16, 94),
-            Size = new Size(508, 56),
+            Size = new Size(420, 56),
             Multiline = true,
             ScrollBars = ScrollBars.Vertical,
             PlaceholderText = "phonebox://pair?v=1&fp=…&port=1766&h=192.168.…&c=…&pc=…",
         };
         Controls.Add(_link);
+        var paste = new Button
+        {
+            Text = "Paste",
+            Location = new Point(444, 94),
+            Size = new Size(80, 56),
+        };
+        paste.Click += (_, _) =>
+        {
+            try
+            {
+                if (Clipboard.ContainsText())
+                    _link.Text = Clipboard.GetText().Trim();
+            }
+            catch { /* clipboard busy */ }
+        };
+        Controls.Add(paste);
 
         var or = new Label
         {

@@ -2441,6 +2441,38 @@ function closeModal() {
 
 // ---------------------------------------------------------------- pairing over Wi-Fi (no USB)
 let pairAttempt = 0; // the dialog's current attempt: late answers from an older one are ignored
+/** Copy text on HTTP Settings too (navigator.clipboard is often missing/blocked off localhost). */
+async function copyText(value, okMsg) {
+  const text = String(value ?? '');
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      if (!document.execCommand('copy')) throw new Error('copy');
+      ta.remove();
+    }
+    toast(okMsg || t('s.pair.copied'));
+  } catch (_) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast(okMsg || t('s.pair.copied'));
+    } catch (__) { toast(t('s.pair.copyFailed'), true); }
+  }
+}
 async function pairOverWifi() {
   const mine = ++pairAttempt;
   let r;
@@ -2460,21 +2492,7 @@ async function pairOverWifi() {
       title: t('s.pair.clickToCopy'),
       'aria-label': `${label}: ${value}. ${t('s.pair.clickToCopy')}`,
     }, value);
-    box.onclick = async () => {
-      try {
-        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
-        else {
-          const range = document.createRange();
-          range.selectNodeContents(box);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-          document.execCommand('copy');
-          sel.removeAllRanges();
-        }
-        toast(t('s.pair.copied'));
-      } catch (_) { toast(t('s.pair.copyFailed'), true); }
-    };
+    box.onclick = () => copyText(value, t('s.pair.copied'));
     return h('div', { class: 'pair-code' }, h('span', {}, label), box);
   };
   const pairBox = h('div', { class: 'pair-qr' },
@@ -2508,8 +2526,8 @@ async function pairOverWifi() {
       ? t('s.pair.hosts', { hosts: r.hosts.join(', '), port: r.port })
       : t('s.pair.noHosts')),
     h('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap;gap:8px' },
-      h('button', { class: 'btn sm', onclick: () => { navigator.clipboard?.writeText(r.link); toast(t('s.js.pairLinkCopied')); } }, t('s.pair.copy')),
-      r.pageLink ? h('button', { class: 'btn sm', onclick: () => { navigator.clipboard?.writeText(r.pageLink); toast(t('s.js.pairPageLinkCopied')); } }, t('s.pair.copyPage')) : null));
+      h('button', { class: 'btn sm', onclick: () => copyText(r.link, t('s.js.pairLinkCopied')) }, t('s.pair.copy')),
+      r.pageLink ? h('button', { class: 'btn sm', onclick: () => copyText(r.pageLink, t('s.js.pairPageLinkCopied')) }, t('s.pair.copyPage')) : null));
   const tick = async () => {
     try {
       const s = await (await fetch('/api/pair/status')).json();

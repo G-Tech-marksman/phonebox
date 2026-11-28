@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2849.39" />
+    <EmbeddedResource Include="DesktopNav.js" LogicalName="PhoneBox.Panel.DesktopNav.js" />
   </ItemGroup>
 
   <!-- Sibling www for folder / zip publishes; embedded zip covers portable single-file EXE -->

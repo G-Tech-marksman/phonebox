@@ -46,6 +46,14 @@ public sealed class MainForm : Form
         file.DropDownItems.Add("Reconnect", null, (_, _) => BeginInvoke(() => _ = ReconnectAsync()));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
+        var view = new ToolStripMenuItem("View");
+        view.DropDownItems.Add("Previous page\tLeft", null, (_, _) =>
+            BeginInvoke(() => _ = _web.ExecuteScriptAsync("window.onAndroidKey && window.onAndroidKey('prev')")));
+        view.DropDownItems.Add("Next page\tRight", null, (_, _) =>
+            BeginInvoke(() => _ = _web.ExecuteScriptAsync("window.onAndroidKey && window.onAndroidKey('next')")));
+        view.DropDownItems.Add("All pages\tO", null, (_, _) =>
+            BeginInvoke(() => _ = _web.ExecuteScriptAsync(
+                "window.onAndroidKey && document.dispatchEvent(new KeyboardEvent('keydown',{key:'o'}))")));
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.Add("About", null, (_, _) =>
             MessageBox.Show(
@@ -57,6 +65,7 @@ public sealed class MainForm : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information));
         menu.Items.Add(file);
+        menu.Items.Add(view);
         menu.Items.Add(help);
         MainMenuStrip = menu;
         Controls.Add(menu);
@@ -120,6 +129,10 @@ public sealed class MainForm : Form
         var langs = JsonSerializer.Serialize(new[] { System.Globalization.CultureInfo.CurrentUICulture.Name });
         await core.AddScriptToExecuteOnDocumentCreatedAsync(
             $"window.__phoneboxKey='{_bridgeKey}';window.__phoneboxLanguages={langs};");
+        // Mouse/trackpad page sliding (Android maps mouse→touch; WebView2 does not)
+        var desktopNav = ReadEmbedded("PhoneBox.Panel.DesktopNav.js");
+        if (!string.IsNullOrEmpty(desktopNav))
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(desktopNav);
 
         _bridge = new Bridge(
             () => _bridgeKey,
@@ -362,6 +375,19 @@ public sealed class MainForm : Form
                 File.Copy(src, dst, overwrite: true);
         }
         return localRoot;
+    }
+
+    private static string? ReadEmbedded(string name)
+    {
+        try
+        {
+            var asm = typeof(MainForm).Assembly;
+            using var s = asm.GetManifestResourceStream(name);
+            if (s is null) return null;
+            using var r = new StreamReader(s);
+            return r.ReadToEnd();
+        }
+        catch { return null; }
     }
 
     private static string DeviceId()
