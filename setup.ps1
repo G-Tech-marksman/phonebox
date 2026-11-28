@@ -117,7 +117,15 @@ function Test-AgentReleaseAsset($Release) {
 
 function Get-LatestVersion {
     $headers = @{ 'User-Agent' = 'phonebox-setup'; 'Accept' = 'application/vnd.github+json' }
-    # Prefer the newest non-draft release that actually has a Windows agent zip (includes prereleases on this fork).
+    # Prefer GitHub's "latest" release first (published order). The /releases list is sorted by
+    # created_at, which can bury a newer tag that was created earlier than older numbered releases.
+    try {
+        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest" `
+            -Headers $headers -TimeoutSec 30
+        if ($release.tag_name -and -not $release.draft -and (Test-AgentReleaseAsset $release)) {
+            return [string]$release.tag_name
+        }
+    } catch { }
     try {
         $list = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases?per_page=20" `
             -Headers $headers -TimeoutSec 30
@@ -125,11 +133,6 @@ function Get-LatestVersion {
             if ($release.draft) { continue }
             if (Test-AgentReleaseAsset $release) { return [string]$release.tag_name }
         }
-    } catch { }
-    try {
-        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest" `
-            -Headers $headers -TimeoutSec 30
-        if ($release.tag_name) { return [string]$release.tag_name }
     } catch { }
     # The API allows 60 requests an hour per address; the release page redirects to the newest tag as well.
     $request = [System.Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
