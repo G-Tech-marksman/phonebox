@@ -22,6 +22,26 @@ public sealed class UpdateRepoTests
     [InlineData("https://github.com/onlyowner")]
     public void NormalizeRepoRejectsJunk(string input) =>
         Assert.Null(UpdateService.NormalizeRepo(input));
+
+    [Theory]
+    [InlineData("0.9.29-gtech.15", "0.9.29-gtech.14", true)]
+    [InlineData("0.9.29-gtech.14", "0.9.29-gtech.15", false)]
+    [InlineData("0.9.29-gtech.15", "0.9.29-gtech.15", false)]
+    [InlineData("0.9.29-gtech.1", "0.9.29", true)]
+    [InlineData("0.9.29", "0.9.29-gtech.15", false)]
+    [InlineData("0.9.30", "0.9.29-gtech.99", true)]
+    [InlineData("0.9.29", "0.9.28", true)]
+    [InlineData("v0.9.29-gtech.15", "0.9.29-gtech.10", true)]
+    public void NewerUnderstandsGtechForkBuilds(string candidate, string current, bool newer) =>
+        Assert.Equal(newer, UpdateService.Newer(candidate, current));
+
+    [Fact]
+    public void AppCurrentOnAcceptsMatchingGtechBuild()
+    {
+        Assert.True(UpdateService.AppCurrentOn("versionName=0.9.29-gtech.15", "0.9.29-gtech.15"));
+        Assert.False(UpdateService.AppCurrentOn("versionName=0.9.29-gtech.14", "0.9.29-gtech.15"));
+        Assert.True(UpdateService.AppCurrentOn("versionName=0.9.30", "0.9.29-gtech.15"));
+    }
 }
 
 public sealed class LanAdvertiseTests

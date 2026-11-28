@@ -1048,7 +1048,7 @@ nav a.on::before { color: var(--accent); }
         </div>
         <p class="hint" style="margin:8px 0 0"><span data-i18n="s.upd.checking">Checking</span> <code id="updRepo">—</code> <span id="updBranchHint"></span></p>
         <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
       </div>
     </section>
 
@@ -4312,17 +4312,27 @@ function renderUpdate(u) {
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
-  $('updApply').hidden = !(agentUpdate || s.appUpdate);
+  const canApply = agentUpdate || !!s.appUpdate;
+  $('updApply').hidden = !canApply;
+  // portable / non-install folder: offer the GitHub release page so the user can still download
+  const open = $('updOpen');
+  const showOpen = !!(s.releaseUrl && s.agentUpdate && !u.installed);
+  open.hidden = !showOpen;
+  if (showOpen) { open.href = s.releaseUrl; open.textContent = 'Open on GitHub'; }
+  else open.removeAttribute('href');
   // the same update, in the header: it is the one thing on this page that changes the agent itself
   const top = $('updTop'), busy = !!s.state && s.state !== 'idle' && s.state !== 'checking';
-  top.hidden = !(agentUpdate || s.appUpdate);
+  top.hidden = !canApply;
   top.disabled = busy;
   const label = busy ? t('s.updTop.busy') : t('s.updTop', { v: s.latest });
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
     s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
-  $('updState').textContent = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+  let state = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
+  if (!state && s.agentUpdate && !u.installed)
+    state = 'This copy is not in the install folder, so it cannot update itself — use Open on GitHub or run setup.ps1.';
+  $('updState').textContent = state;
 }
 $('updCheck').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }

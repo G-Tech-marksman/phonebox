@@ -687,8 +687,51 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             try { File.Delete(Path.Combine(dir, name)); } catch { } // missing files are fine; File.Delete ignores them
     }
 
-    private static bool Newer(string candidate, string current) =>
-        Version.TryParse(candidate, out var a) && Version.TryParse(current.Split('-')[0], out var b) && a > b;
+    /// <summary>
+    /// True when <paramref name="candidate"/> is a newer PhoneBox release than <paramref name="current"/>.
+    /// Accepts plain tags (<c>0.9.29</c>) and fork builds (<c>0.9.29-gtech.15</c>). A higher core version always
+    /// wins; on the same core, a higher <c>label.N</c> build wins, and a numbered fork build is newer than a plain core.
+    /// </summary>
+    internal static bool Newer(string candidate, string current)
+    {
+        if (!TryParsePhoneBoxVersion(candidate, out var cand) || !TryParsePhoneBoxVersion(current, out var cur))
+            return false;
+        var cmp = cand.Core.CompareTo(cur.Core);
+        if (cmp != 0) return cmp > 0;
+        if (cand.Build is int cb && cur.Build is int ub) return cb > ub;
+        // same core: fork build (gtech.N) beats a plain 0.9.29; plain is never "newer" than a fork build
+        return cand.Build is not null && cur.Build is null;
+    }
+
+    /// <summary>
+    /// Parses <c>0.9.29</c>, <c>v0.9.29-gtech.15</c>, or an informational version with <c>+metadata</c>.
+    /// <see cref="Build"/> is the trailing integer of a <c>-label.N</c> suffix (e.g. 15 for gtech.15).
+    /// </summary>
+    internal static bool TryParsePhoneBoxVersion(string? raw, out (Version Core, int? Build) parsed)
+    {
+        parsed = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var s = raw.Trim();
+        if (s.StartsWith('v') || s.StartsWith('V')) s = s[1..];
+        var plus = s.IndexOf('+');
+        if (plus >= 0) s = s[..plus];
+        var dash = s.IndexOf('-');
+        var corePart = dash < 0 ? s : s[..dash];
+        if (!Version.TryParse(corePart, out var core)) return false;
+        int? build = null;
+        if (dash >= 0)
+        {
+            var suffix = s[(dash + 1)..];
+            var dot = suffix.LastIndexOf('.');
+            if (dot >= 0 && int.TryParse(suffix[(dot + 1)..], System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 0)
+                build = n;
+            else
+                build = 0; // unknown -suffix: still not equal to a plain core
+        }
+        parsed = (core, build);
+        return true;
+    }
 
     /// <summary>
     /// Runs adb for the updater, bounded and reaped like every other tool (<see cref="ToolProcess"/>): an install that
@@ -761,9 +804,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>The app's version in "dumpsys package" output is the latest release or newer.</summary>
     internal static bool AppCurrentOn(string dumpsys, string latest) =>
-        // the whole versionName field, and only a version that compares: 0.9.25+local or 0.9.26_local installs as before
+        // the whole versionName field; fork builds (0.9.29-gtech.15) compare via Newer, not System.Version alone
         System.Text.RegularExpressions.Regex.Match(dumpsys, @"versionName=(\S+)") is { Success: true } m
-        && Version.TryParse(latest, out var l) && Version.TryParse(m.Groups[1].Value.Split('-')[0], out var i) && i >= l;
+        && TryParsePhoneBoxVersion(latest, out _) && TryParsePhoneBoxVersion(m.Groups[1].Value, out _)
+        && !Newer(latest, m.Groups[1].Value);
 
     internal static string[] PhoneTargets(string[] connected, bool appCurrent, string[] retry) =>
         appCurrent ? connected.Where(retry.Contains).ToArray() : connected;
