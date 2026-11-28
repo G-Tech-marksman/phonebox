@@ -81,12 +81,14 @@ else
   echo "==> Skipping Inno setup.exe (Wine/ISCC not found)"
 fi
 
+# setup.ps1 / setup.sh expect SHA256SUMS-<ver>.txt (no "-windows" suffix)
 (cd "$OUT" && sha256sum \
   "PhoneBoxAgent-$VER-win-x64.exe" \
   "PhoneBoxAgent-$VER-win-x64.zip" \
   "PhoneBoxPanel-$VER-win-x64.exe" \
   "PhoneBoxPanel-$VER-win-x64.zip" \
   "PhoneBox-$VER-win-x64-setup.exe" 2>/dev/null \
-  > "SHA256SUMS-$VER-windows.txt" || true)
+  > "SHA256SUMS-$VER.txt" || true)
+cp -f "$OUT/SHA256SUMS-$VER.txt" "$OUT/SHA256SUMS-$VER-windows.txt" 2>/dev/null || true
 echo "Done. Artifacts in $OUT"
 rm -rf "$WIN_OUT" "$PANEL_OUT"
