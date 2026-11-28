@@ -2802,6 +2802,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !a
 // PhoneBoxPanel fires this after NavigationCompleted so the desk monitor loads the same pages as Android
 window.addEventListener('phonebox-desktop-ready', () => {
   if (!window.__phoneboxDesktop) return;
+  // Drop a stale local fallback layout so the next /config paint is the real Android pages
+  try {
+    const cached = store.get('cfg', null);
+    if (cached?.pages?.length === 1 && cached.pages[0]?.id === 'home') localStorage.removeItem('cfg');
+  } catch (_) {}
+  cfgVersion = null; // force apply even if version string matched a failed prior read
   loadConfig();
   loadPush();
   loadQuotas();

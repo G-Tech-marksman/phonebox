@@ -45,6 +45,9 @@ public sealed class MainForm : Form
         var file = new ToolStripMenuItem("File");
         file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(ShowPairDialog));
         file.DropDownItems.Add("Reconnect", null, (_, _) => BeginInvoke(() => _ = ReconnectAsync()));
+        file.DropDownItems.Add("Reload layout from agent", null, (_, _) =>
+            BeginInvoke(() => _ = _web.ExecuteScriptAsync(
+                "window.dispatchEvent(new Event('phonebox-desktop-ready'))")));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
         var view = new ToolStripMenuItem("View");
@@ -179,6 +182,35 @@ public sealed class MainForm : Form
               try {
                 const h = chrome.webview.hostObjects.sync.phoneboxBridge;
                 window.Android = h;
+                // Route /agent/* through the host bridge. Virtual-host + WebResourceRequested often
+                // never returns /api/config, so the panel kept FALLBACK_PAGES instead of the Android layout.
+                const origFetch = window.fetch.bind(window);
+                window.fetch = async (input, init = {}) => {
+                  try {
+                    const url = typeof input === 'string' ? input : (input && input.url) || '';
+                    const u = new URL(url, location.href);
+                    if (u.pathname.startsWith('/agent/')) {
+                      const method = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+                      let body = '';
+                      if (init.body != null)
+                        body = typeof init.body === 'string' ? init.body : await new Response(init.body).text();
+                      let ct = '';
+                      const hdrs = init.headers;
+                      if (hdrs) {
+                        if (typeof hdrs.get === 'function') ct = hdrs.get('Content-Type') || hdrs.get('content-type') || '';
+                        else ct = hdrs['Content-Type'] || hdrs['content-type'] || '';
+                      }
+                      const raw = h.agentProxy(window.__phoneboxKey || '', method, u.pathname + u.search, body, ct);
+                      const r = JSON.parse(raw);
+                      if (r.b64) {
+                        const bin = Uint8Array.from(atob(r.body || ''), (c) => c.charCodeAt(0));
+                        return new Response(bin, { status: r.status || 200, headers: { 'Content-Type': r.ct || 'application/octet-stream' } });
+                      }
+                      return new Response(r.body || '', { status: r.status || 200, headers: { 'Content-Type': r.ct || 'application/json' } });
+                    }
+                  } catch (err) { console.error('PhoneBox agentProxy', err); }
+                  return origFetch(input, init);
+                };
               } catch (e) { console.error('PhoneBox bridge', e); }
             })();
             """);

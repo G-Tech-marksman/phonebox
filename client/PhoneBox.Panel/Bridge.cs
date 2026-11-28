@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 
 namespace PhoneBox.Panel;
@@ -127,5 +128,64 @@ public class Bridge
     {
         if (!Ok(key)) return;
         _openManualPair();
+    }
+
+    /// <summary>
+    /// Sync agent HTTP for the desktop <c>fetch</c> override. WebView2 virtual-host mapping often never
+    /// delivers <c>/agent/*</c> through WebResourceRequested, so the panel stayed on fallback pages.
+    /// Returns JSON: <c>{ status, ct, body, b64 }</c> (<c>body</c> is text or base64).
+    /// </summary>
+    public string agentProxy(string key, string method, string pathAndQuery, string body, string contentType)
+    {
+        if (!Ok(key))
+            return """{"status":403,"ct":"application/json","body":"{\"error\":\"forbidden\"}","b64":false}""";
+        try
+        {
+            // Off the WebView/COM thread so we do not deadlock on sync host objects.
+            return Task.Run(async () =>
+            {
+                byte[]? bodyBytes = string.IsNullOrEmpty(body) ? null : Encoding.UTF8.GetBytes(body);
+                var path = string.IsNullOrEmpty(pathAndQuery) ? "/api/config" : pathAndQuery;
+                if (!path.StartsWith('/')) path = "/" + path;
+                // Accept either /agent/api/... or /api/...
+                if (!path.StartsWith("/agent/", StringComparison.OrdinalIgnoreCase)
+                    && !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+                    path = "/agent" + (path.StartsWith('/') ? path : "/" + path);
+
+                var (status, ct, bytes) = await _client
+                    .ProxyAsync(
+                        string.IsNullOrEmpty(method) ? "GET" : method,
+                        path,
+                        bodyBytes,
+                        string.IsNullOrEmpty(contentType) ? null : contentType)
+                    .ConfigureAwait(false);
+
+                var binary = ct.Contains("image/", StringComparison.OrdinalIgnoreCase)
+                    || ct.Contains("octet-stream", StringComparison.OrdinalIgnoreCase)
+                    || ct.Contains("application/zip", StringComparison.OrdinalIgnoreCase);
+                if (binary)
+                {
+                    return JsonSerializer.Serialize(new
+                    {
+                        status,
+                        ct,
+                        body = Convert.ToBase64String(bytes),
+                        b64 = true,
+                    });
+                }
+                return JsonSerializer.Serialize(new
+                {
+                    status,
+                    ct = string.IsNullOrEmpty(ct) ? "application/json; charset=utf-8" : ct,
+                    body = Encoding.UTF8.GetString(bytes),
+                    b64 = false,
+                });
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            var err = JsonSerializer.Serialize(new { error = ex.Message });
+            return JsonSerializer.Serialize(new { status = 502, ct = "application/json", body = err, b64 = false });
+        }
     }
 }
