@@ -128,7 +128,7 @@ public sealed class MainForm : Form
                  {
                      CoreWebView2WebResourceContext.All,
                      CoreWebView2WebResourceContext.Fetch,
-                     CoreWebView2WebResourceContext.Xhr,
+                     CoreWebView2WebResourceContext.XmlHttpRequest,
                  })
             core.AddWebResourceRequestedFilter($"https://{AssetHost}/agent/*", ctx);
         core.WebResourceRequested += OnWebResourceRequested;
