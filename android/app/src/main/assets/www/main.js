@@ -2775,7 +2775,10 @@ export const streaming = () => streamOn && Date.now() - lastStateAt < 3000;
 // stop JavaScript — and a browser tab reports it as hidden). The shell closes the stream then, and the polling that
 // would take over, the 250 ms refresh and the periodic loads below all wait. Clocks, timers and alarms keep running.
 let appPaused = false;
-export const idle = () => appPaused || document.hidden;
+// Desktop (PhoneBoxPanel / WebView2): document.hidden is often true while the window is
+ // still visible (unfocused Settings, another monitor), which would skip poll + loadConfig
+ // and leave the layout stuck. The native shell sets window.__phoneboxDesktop.
+export const idle = () => appPaused || (!window.__phoneboxDesktop && document.hidden);
 window.onAppPause = (paused) => {
   const was = idle();
   appPaused = !!paused;

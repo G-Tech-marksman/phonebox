@@ -128,7 +128,19 @@ public sealed class MainForm : Form
 
         var langs = JsonSerializer.Serialize(new[] { System.Globalization.CultureInfo.CurrentUICulture.Name });
         await core.AddScriptToExecuteOnDocumentCreatedAsync(
-            $"window.__phoneboxKey='{_bridgeKey}';window.__phoneboxLanguages={langs};");
+            $"window.__phoneboxKey='{_bridgeKey}';window.__phoneboxLanguages={langs};window.__phoneboxDesktop=true;");
+        // SSE from the host → panel (PostWebMessage survives large state frames better than ExecuteScriptAsync)
+        await core.AddScriptToExecuteOnDocumentCreatedAsync("""
+            (() => {
+              try {
+                chrome.webview.addEventListener('message', (e) => {
+                  const m = e.data;
+                  if (!m || m.type !== 'agent-stream') return;
+                  window.onAgentStream && window.onAgentStream(m.event, m.data);
+                });
+              } catch (err) { console.error('PhoneBox stream bridge', err); }
+            })();
+            """);
         // Mouse/trackpad page sliding (Android maps mouse→touch; WebView2 does not)
         var desktopNav = ReadEmbedded("PhoneBox.Panel.DesktopNav.js");
         if (!string.IsNullOrEmpty(desktopNav))
@@ -156,8 +168,22 @@ public sealed class MainForm : Form
         _stream = new AgentStream(_client, (ev, data) =>
         {
             if (!_webReady) return;
-            var js = $"window.onAgentStream && window.onAgentStream({JsonSerializer.Serialize(ev)}, {JsonSerializer.Serialize(data)})";
-            try { BeginInvoke(() => { try { _ = _web.ExecuteScriptAsync(js); } catch { } }); } catch { }
+            // PostWebMessageAsJson: event name + raw SSE data string (panel JSON.parses data)
+            var payload = JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                ["type"] = "agent-stream",
+                ["event"] = ev,
+                ["data"] = data,
+            });
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    try { _web.CoreWebView2?.PostWebMessageAsJson(payload); }
+                    catch { /* webview disposed */ }
+                });
+            }
+            catch { /* ignore */ }
         });
 
         if (_store.Active is { } pc)
@@ -176,8 +202,9 @@ public sealed class MainForm : Form
 
     private void NavigatePanel()
     {
-        // device=windows so the agent can treat this as a desk monitor layout slot
-        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html?device=windows");
+        // Same URL as Android (no ?device=): AgentClient sends X-PhoneBox-Device from this PC's id.
+        // ?device=windows made the page advertise a different id than the proxy actually sent.
+        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html");
     }
 
     private void ShowPairDialog()
