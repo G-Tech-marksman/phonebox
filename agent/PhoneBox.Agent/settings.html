@@ -349,10 +349,11 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 .results small { color: var(--muted); }
 
 /* Technical editors and sliders keep physical left-to-right navigation in RTL settings. */
-[dir="rtl"] :is(#general, #shortcuts, #rules) input[type="range"],
-[dir="rtl"] :is(#general, #shortcuts, #rules) .technical-input,
+[dir="rtl"] :is(#general, #shortcuts, #rules, #updates) input[type="range"],
+[dir="rtl"] :is(#general, #shortcuts, #rules, #updates) .technical-input,
 [dir="rtl"] #general :is(input[type="password"], input[data-bind$="url" i], input[data-bind$="path" i],
                          input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i]),
+[dir="rtl"] #updates :is(input[type="password"], input[type="text"]),
 [dir="rtl"] #general :is(#nbv, #appearanceSettings output),
 [dir="rtl"] #webhooks :is(.cmdline, .items td.val),
 [dir="rtl"] #advanced #info dd { direction: ltr; unicode-bidi: isolate; }
@@ -373,7 +374,7 @@ dd { margin: 0; word-break: break-all; }
 .dirty { display: none; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .is-dirty .dirty { display: inline-flex; animation: pb-in .18s var(--ease) backwards; }
 @media (max-width: 1000px) { .dirty span { display: none; } }
-/* a waiting update sits in the header, seen from every section: the Updates card is far down General */
+/* a waiting update sits in the header, seen from every section (Updates is its own sidebar item under Wi-Fi) */
 .upd-top { display: inline-flex; align-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); font-weight: 600; }
 .upd-top[hidden] { display: none; }
 .upd-top:disabled { opacity: .6; cursor: default; }
@@ -457,6 +458,7 @@ nav a[href="#rules"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csv
 nav a[href="#webhooks"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2017H7A5%205%200%200%201%207%207h2'/%3E%3Cpath%20d='M15%207h2a5%205%200%201%201%200%2010h-2'/%3E%3Cline%20x1='8'%20x2='16'%20y1='12'%20y2='12'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2017H7A5%205%200%200%201%207%207h2'/%3E%3Cpath%20d='M15%207h2a5%205%200%201%201%200%2010h-2'/%3E%3Cline%20x1='8'%20x2='16'%20y1='12'%20y2='12'/%3E%3C/svg%3E"); }
 nav a[href="#general"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); }
 nav a[href="#wifi"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2020h.01'/%3E%3Cpath%20d='M2%208.82a15%2015%200%200%201%2020%200'/%3E%3Cpath%20d='M5%2012.859a10%2010%200%200%201%2014%200'/%3E%3Cpath%20d='M8.5%2016.429a5%205%200%200%201%207%200'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2020h.01'/%3E%3Cpath%20d='M2%208.82a15%2015%200%200%201%2020%200'/%3E%3Cpath%20d='M5%2012.859a10%2010%200%200%201%2014%200'/%3E%3Cpath%20d='M8.5%2016.429a5%205%200%200%201%207%200'/%3E%3C/svg%3E"); }
+nav a[href="#updates"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpolyline%20points='7%2010%2012%2015%2017%2010'/%3E%3Cline%20x1='12'%20x2='12'%20y1='15'%20y2='3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpolyline%20points='7%2010%2012%2015%2017%2010'/%3E%3Cline%20x1='12'%20x2='12'%20y1='15'%20y2='3'/%3E%3C/svg%3E"); }
 nav a[href="#advanced"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); }
 
 /* ---------------------------------------------------------------- feel, round 2: clearer selection, calmer chrome */
@@ -553,6 +555,7 @@ nav a.on::before { color: var(--accent); }
     <a href="#webhooks" class="admin-only" data-i18n="s.nav.webhooks">Webhooks</a>
     <a href="#general" class="admin-only" data-i18n="s.nav.general">General</a>
     <a href="#wifi" class="admin-only" data-i18n="s.nav.wifi">Wi-Fi &amp; Tailscale</a>
+    <a href="#updates" class="admin-only" data-i18n="s.updates.title">Updates</a>
     <a href="#users" class="admin-only" data-i18n="s.nav.users">Users</a>
     <a href="#advanced" class="admin-only" data-i18n="s.nav.advanced">Advanced</a>
   </nav>
@@ -1000,21 +1003,12 @@ nav a.on::before { color: var(--accent); }
         <div id="phoneList"><p class="hint" data-i18n="s.phones.empty">No phone has connected yet.</p></div>
       </div>
       <div class="card">
-        <h3 data-i18n="s.updates.title">Updates</h3>
-        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
-        <p class="hint" style="margin:0 0 12px" data-i18n="s.upd.sourceLead">Checks your own GitHub repo for PhoneBox releases (not only the upstream project). Paste owner/name or a github.com URL, optionally a branch and a PAT for private repos. Save before Check. Applying an update asks for confirmation.</p>
-        <div class="field"><label data-i18n="s.upd.repo">GitHub repository</label><input type="text" data-bind="updates.repo" placeholder="G-Tech-marksman/phonebox or https://github.com/…" autocomplete="off"><span class="hint" data-i18n="s.upd.repoHint">owner/name or a github.com link. Default for this fork is G-Tech-marksman/phonebox.</span></div>
-        <div class="grid2">
-          <div class="field"><label data-i18n="s.upd.branch">Branch</label><input type="text" data-bind="updates.branch" placeholder="main" autocomplete="off"><span class="hint" data-i18n="s.upd.branchHint">Optional. Prefer a release whose target branch matches; otherwise the latest release on the repo.</span></div>
-          <div class="field"><label data-i18n="s.upd.token">GitHub token (PAT)</label><input type="password" data-bind="updates.token" placeholder="ghp_…" autocomplete="off"><span class="hint" data-i18n="s.upd.tokenHint">Optional. Stored only on this PC; never sent to the phone or written to the agent log. Needed for private repos or higher rate limits.</span></div>
-        </div>
-        <p class="hint" style="margin:8px 0 0"><span data-i18n="s.upd.checking">Checking</span> <code id="updRepo">—</code> <span id="updBranchHint"></span></p>
-        <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
-      </div>
-      <div class="card">
         <h3 data-i18n="s.wifi.title">Wi-Fi &amp; Tailscale</h3>
         <p class="hint" style="margin:0" data-i18n-html="s.wifi.movedHint">Pairing, listen port, Tailscale and remote hosts live under the <a href="#wifi">Wi-Fi &amp; Tailscale</a> sidebar item (sidebar, under General).</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="s.updates.title">Updates</h3>
+        <p class="hint" style="margin:0">Agent and app updates live under the <a href="#updates">Updates</a> sidebar item (directly under Wi-Fi &amp; Tailscale).</p>
       </div>
     </section>
 
@@ -1039,6 +1033,22 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" data-i18n="s.wifi.advertiseHostsHint">Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). The agent listens on all interfaces — you must make that host:port reach this PC (VPN, Tailscale, or port forward). Pairing stays TLS-pinned with a one-time code.</span>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+      </div>
+    </section>
+
+    <section id="updates">
+      <h2 data-i18n="s.updates.title">Updates</h2>
+      <p class="lead" data-i18n="s.upd.sourceLead">Checks your own GitHub repo for PhoneBox releases (not only the upstream project). Paste owner/name or a github.com URL, optionally a branch and a PAT for private repos. Save before Check. Applying an update asks for confirmation.</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
+        <div class="field"><label data-i18n="s.upd.repo">GitHub repository</label><input type="text" data-bind="updates.repo" placeholder="G-Tech-marksman/phonebox or https://github.com/…" autocomplete="off"><span class="hint" data-i18n="s.upd.repoHint">owner/name or a github.com link. Default for this fork is G-Tech-marksman/phonebox.</span></div>
+        <div class="grid2">
+          <div class="field"><label data-i18n="s.upd.branch">Branch</label><input type="text" data-bind="updates.branch" placeholder="main" autocomplete="off"><span class="hint" data-i18n="s.upd.branchHint">Optional. Prefer a release whose target branch matches; otherwise the latest release on the repo.</span></div>
+          <div class="field"><label data-i18n="s.upd.token">GitHub token (PAT)</label><input type="password" data-bind="updates.token" placeholder="ghp_…" autocomplete="off"><span class="hint" data-i18n="s.upd.tokenHint">Optional. Stored only on this PC; never sent to the phone or written to the agent log. Needed for private repos or higher rate limits.</span></div>
+        </div>
+        <p class="hint" style="margin:8px 0 0"><span data-i18n="s.upd.checking">Checking</span> <code id="updRepo">—</code> <span id="updBranchHint"></span></p>
+        <dl id="updInfo"></dl>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
       </div>
     </section>
 
