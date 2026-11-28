@@ -1,0 +1,77 @@
+# Windows — agent vs panel (monitor client)
+
+This fork ships **two** Windows desktop programs. They are not interchangeable:
+
+| Role | What it is | Android equivalent |
+|---|---|---|
+| **Agent** (`PhoneBoxAgent`) | Runs on the PC you want to monitor/control. Hosts Settings + Wi-Fi pair on port **1766**. | *(server side — no APK)* |
+| **Panel** (`PhoneBoxPanel`) | Desk monitor UI that **connects to** an agent — view pages, widgets, control. | **PhoneBox.apk** |
+
+Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
+
+## Download (v0.9.29-gtech.19)
+
+### Agent (on the PC being monitored)
+
+| Artifact | Use |
+|---|---|
+| [PhoneBox-…-win-x64-setup.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox-0.9.29-gtech.19-win-x64-setup.exe) | **Recommended:** Inno Setup installer (Start Menu + optional start with Windows) |
+| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxAgent-0.9.29-gtech.19-win-x64.exe) | Portable agent EXE |
+| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxAgent-0.9.29-gtech.19-win-x64.zip) | Agent + third-party notices |
+
+### Panel / monitor client (Windows desk UI — like the APK)
+
+| Artifact | Use |
+|---|---|
+| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxPanel-0.9.29-gtech.19-win-x64.exe) | Portable panel client — **UI assets embedded** (requires [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)) |
+| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxPanel-0.9.29-gtech.19-win-x64.zip) | Same panel + sibling `www` folder |
+
+Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.19
+
+Android APK (unchanged): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+
+## Install the agent
+
+1. Download **setup.exe** and run it (no administrator required). It installs into `%LOCALAPPDATA%\PhoneBox\app`.
+2. Or download the portable **PhoneBoxAgent-…-win-x64.exe**, put it anywhere, and double-click.
+3. Allow Windows Firewall for **Private** / VPN networks when prompted (TCP **1766**).
+4. Open Settings: tray icon, or browser → `http://127.0.0.1:1766`  
+   First launch: create an **Admin** username/password.
+5. From another PC on LAN/VPN you can use `http://<this-PC-IP>:1766`.
+
+Optional PowerShell (agent):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.ps1))) -Yes -Version 0.9.29-gtech.19
+```
+
+## Install the Windows panel (monitor client)
+
+1. Install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have Edge/WebView2.
+2. Download **PhoneBoxPanel-…-win-x64.exe** (or the zip) and run it.
+3. On first launch, use **File → Connect / Pair…** (or the dialog that opens automatically).
+
+## Pair / connect the panel (host + port from anywhere)
+
+Same claim protocol as Android — not limited to local discovery or QR:
+
+1. On the **agent** PC: Settings → **Wi-Fi & Tailscale** → enable **Let the phone connect without the USB cable** → **Save** → **Restart to apply**. Port **1766**.
+2. Optionally add a VPN/DDNS/public name under **Remote hosts to advertise**.
+3. Open **Pair a phone over Wi-Fi** and note the **fingerprint**, **one-time code**, and/or copy the **phonebox://pair** link.
+4. On the **panel** PC (can be another machine on LAN, VPN, or reachable public host):
+   - **Paste** the pair link, **and/or**
+   - Type **Host** (LAN IP, Tailscale/`100.x`, or public hostname) + **Port** (`1766`) + **Fingerprint** + **one-time code**.
+   - If you paste a link *and* type a host/port, the typed host/port **override** the addresses in the link (so you can retarget a LAN QR to a VPN/public host).
+5. Confirm the short check code matches Settings, then **Connect**.
+6. Later, if the agent’s address changes: **Update host/port** with the same fingerprint (no new code) — same idea as Android.
+
+Pairing is stored under `%APPDATA%\PhoneBox\panel-client.json`.
+
+## Connect the Android phone (unchanged)
+
+1. Install the [PhoneBox APK](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk).
+2. Agent Settings → Wi-Fi enabled on port **1766**.
+3. Scan the QR, or use **Connect with link or host** (host + port + fingerprint + code).
+4. USB pairing still works (`adb reverse`) and remains TLS-pinned.
+
+Phone/panel Wi-Fi on this fork uses TCP **1766** (HTTP + paired token). USB uses its own TLS port via `adb reverse`.

@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>PhoneBoxPanel</AssemblyName>
+    <RootNamespace>PhoneBox.Panel</RootNamespace>
+    <Product>PhoneBox Panel</Product>
+    <Company>PhoneBox</Company>
+    <Description>Windows desk panel client for PhoneBox — same role as the Android app; connects to a PhoneBox agent.</Description>
+    <Version>0.9.29</Version>
+    <ApplicationIcon>..\..\agent\PhoneBox.Agent\phonebox.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <WwwSource>$(MSBuildThisFileDirectory)..\..\android\app\src\main\assets\www</WwwSource>
+    <WwwZipPath>$(MSBuildThisFileDirectory)obj\panel-www.zip</WwwZipPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2849.39" />
+    <EmbeddedResource Include="DesktopNav.js" LogicalName="PhoneBox.Panel.DesktopNav.js" />
+  </ItemGroup>
+
+  <!-- Sibling www for folder / zip publishes; embedded zip covers portable single-file EXE -->
+  <ItemGroup>
+    <Content Include="..\..\android\app\src\main\assets\www\**\*.*" Link="www\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Exclude="..\..\android\app\src\main\assets\www\www.zip" />
+    <Content Include="..\..\agent\PhoneBox.Agent\phonebox.ico" Link="phonebox.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\agent\PhoneBox.Agent\phonebox.ico')" />
+  </ItemGroup>
+
+  <Target Name="ZipAndEmbedWww" BeforeTargets="PrepareForBuild" Inputs="$(WwwSource)\**\*.*" Outputs="$(WwwZipPath)">
+    <Error Condition="!Exists('$(WwwSource)\index.html')" Text="Panel www assets missing at $(WwwSource)" />
+    <MakeDir Directories="$(MSBuildThisFileDirectory)obj" />
+    <Exec Command="rm -f &quot;$(WwwZipPath)&quot; &amp;&amp; (cd &quot;$(WwwSource)&quot; &amp;&amp; zip -qr &quot;$(WwwZipPath)&quot; .)" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(WwwZipPath)">
+        <LogicalName>PhoneBox.Panel.www.zip</LogicalName>
+        <Link>panel-www.zip</Link>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <!-- Always re-declare the resource when the zip already exists (incremental Builds skip the target body) -->
+  <Target Name="EnsureWwwEmbeddedResource" BeforeTargets="PrepareForBuild" DependsOnTargets="ZipAndEmbedWww">
+    <ItemGroup Condition="Exists('$(WwwZipPath)')">
+      <EmbeddedResource Remove="@(EmbeddedResource)" Condition="'%(EmbeddedResource.LogicalName)' == 'PhoneBox.Panel.www.zip'" />
+      <EmbeddedResource Include="$(WwwZipPath)">
+        <LogicalName>PhoneBox.Panel.www.zip</LogicalName>
+        <Link>panel-www.zip</Link>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+</Project>

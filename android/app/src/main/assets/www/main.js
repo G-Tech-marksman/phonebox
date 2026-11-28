@@ -63,7 +63,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc'];
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openManualPair'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -158,6 +158,8 @@ export async function safeFetch(url, opts = {}) {
 }
 
 export async function api(path, method = 'GET', timeout = 2500) {
+  // WebView2 desktop proxy adds a hop; give it more time than the phone's USB path.
+  if (window.__phoneboxDesktop && timeout < 8000) timeout = 8000;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeout);
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
@@ -171,7 +173,13 @@ export async function api(path, method = 'GET', timeout = 2500) {
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
       // sent its headers and then stalled hold the caller for good, past its own deadline.
-      return ct.includes('json') ? await r.json() : await r.text();
+      // WebView2 CreateWebResourceResponse sometimes omits Content-Type to fetch(); still parse JSON bodies
+      // so /config applies the real pages (otherwise the panel stays on FALLBACK_PAGES forever).
+      const body = await r.text();
+      if (ct.includes('json') || (body.length > 0 && (body[0] === '{' || body[0] === '['))) {
+        try { return JSON.parse(body); } catch (_) { return body; }
+      }
+      return body;
     })();
     work.catch(() => {}); // whichever side loses the race must not surface as an unhandled rejection
     return await Promise.race([work, deadline]);
@@ -2667,6 +2675,12 @@ function wakeRender() {
   btn.disabled = waited < WAKE_COOLDOWN_MS;
   box.querySelector('.note').textContent = wakeAt && !waking ? t('panel.wakeFailed') : '';
 }
+function manualPairRender() {
+  const box = $('manualPair');
+  if (!box) return;
+  const offline = document.body.classList.contains('offline');
+  box.hidden = !(offline && bridge?.openManualPair);
+}
 $('wake')?.querySelector('button').addEventListener('click', () => {
   if (Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
   const pc = pairedPcs().find((p) => p.active);
@@ -2678,11 +2692,17 @@ $('wake')?.querySelector('button').addEventListener('click', () => {
   } else toast(t('panel.wakeFailed'), 'err');
   wakeRender();
 });
+$('manualPair')?.querySelector('button').addEventListener('click', () => {
+  if (!bridge?.openManualPair) return;
+  haptic();
+  bridge.openManualPair();
+});
 
 export function setOnline(on) {
   document.body.classList.toggle('offline', !on);
   if (on) { wakeAt = 0; clearInterval(wakeTicker); wakeTicker = 0; }
   wakeRender();
+  manualPairRender();
   if (on && online !== true) { loadConfig(); loadQuotas(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
   if (!on && changed) unreachableSince = unreachableSince || Date.now();
@@ -2748,7 +2768,13 @@ export let lastStateAt = 0;
 window.onAgentStream = (event, data) => {
   // the stream can send events before its first state (Program.cs sends the backlog first): an event that is only
   // new to this run would dispatch now and again when the replay delivers it — hold them until the state decides
-  if (event === 'open') { streamOn = true; evPre = []; return; }
+  if (event === 'open') {
+    streamOn = true;
+    evPre = [];
+    // Desktop: pull the saved layout as soon as the agent stream is up (same pages Android already shows).
+    if (window.__phoneboxDesktop) loadConfig();
+    return;
+  }
   if (event === 'close') { streamOn = false; return; }
   let d;
   try { d = JSON.parse(data); } catch (_) { return; }
@@ -2763,13 +2789,30 @@ export const streaming = () => streamOn && Date.now() - lastStateAt < 3000;
 // stop JavaScript — and a browser tab reports it as hidden). The shell closes the stream then, and the polling that
 // would take over, the 250 ms refresh and the periodic loads below all wait. Clocks, timers and alarms keep running.
 let appPaused = false;
-export const idle = () => appPaused || document.hidden;
+// Desktop (PhoneBoxPanel / WebView2): document.hidden is often true while the window is
+ // still visible (unfocused Settings, another monitor), which would skip poll + loadConfig
+ // and leave the layout stuck. The native shell sets window.__phoneboxDesktop.
+export const idle = () => appPaused || (!window.__phoneboxDesktop && document.hidden);
 window.onAppPause = (paused) => {
   const was = idle();
   appPaused = !!paused;
   if (was && !idle()) wokeUp();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !appPaused) wokeUp(); });
+// PhoneBoxPanel fires this after NavigationCompleted so the desk monitor loads the same pages as Android
+window.addEventListener('phonebox-desktop-ready', () => {
+  if (!window.__phoneboxDesktop) return;
+  // Drop a stale local fallback layout so the next /config paint is the real Android pages
+  try {
+    const cached = store.get('cfg', null);
+    if (cached?.pages?.length === 1 && cached.pages[0]?.id === 'home') localStorage.removeItem('cfg');
+  } catch (_) {}
+  cfgVersion = null; // force apply even if version string matched a failed prior read
+  loadConfig();
+  loadPush();
+  loadQuotas();
+  loadWork();
+});
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {
   if (!online) return;
