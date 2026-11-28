@@ -91,6 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk
 
 Setup downloads the latest agent release from this fork, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
 and opens the settings at <http://127.0.0.1:1766>. It can also install the Android app over USB.
+On Windows you can instead download the [setup EXE or portable agent](docs/WINDOWS-CLIENT.md) from this fork’s releases (Android pairing stays supported).
 Run setup again to update or repair the installation while keeping settings and pairings.
 Override the release repo with `-Repo` / `--repo` or `PHONEBOX_REPO` if needed.
 
