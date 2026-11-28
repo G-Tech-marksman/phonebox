@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>PhoneBoxPanel</AssemblyName>
+    <RootNamespace>PhoneBox.Panel</RootNamespace>
+    <Product>PhoneBox Panel</Product>
+    <Company>PhoneBox</Company>
+    <Description>Windows desk panel client for PhoneBox — same role as the Android app; connects to a PhoneBox agent.</Description>
+    <Version>0.9.29</Version>
+    <ApplicationIcon>..\..\agent\PhoneBox.Agent\phonebox.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2849.39" />
+  </ItemGroup>
+
+  <!-- Same panel UI the Android app embeds -->
+  <ItemGroup>
+    <Content Include="..\..\android\app\src\main\assets\www\**\*.*" Link="www\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\agent\PhoneBox.Agent\phonebox.ico" Link="phonebox.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('..\..\agent\PhoneBox.Agent\phonebox.ico')" />
+  </ItemGroup>
+</Project>

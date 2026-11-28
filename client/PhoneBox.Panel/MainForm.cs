@@ -1,0 +1,395 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PhoneBox.Panel;
+
+public sealed class MainForm : Form
+{
+    private const string AssetHost = "appassets.androidplatform.net";
+    private const string PanelHeader = "X-PhoneBox-Panel";
+    private static readonly HashSet<string> ReadOnlyImages = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "/agent/api/art", "/agent/api/procs/icon", "/agent/api/controls/radio-logo",
+        "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
+        "/agent/api/steam/cover", "/agent/api/wallpaper",
+    };
+
+    private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
+    private readonly PairingStore _store = new();
+    private readonly string _bridgeKey = Guid.NewGuid().ToString();
+    private readonly string _version;
+    private readonly string _deviceId;
+    private AgentClient _client;
+    private AgentStream? _stream;
+    private Bridge? _bridge;
+    private bool _webReady;
+
+    public MainForm()
+    {
+        _version = typeof(MainForm).Assembly.GetName().Version?.ToString(3) ?? "0.9.29";
+        _deviceId = DeviceId();
+        _client = new AgentClient(_deviceId, DeviceModel(), _version);
+
+        Text = "PhoneBox Panel";
+        Width = 1280;
+        Height = 720;
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.Black;
+        Icon = LoadIcon();
+
+        var menu = new MenuStrip();
+        var file = new ToolStripMenuItem("File");
+        file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(ShowPairDialog));
+        file.DropDownItems.Add("Reconnect", null, (_, _) => BeginInvoke(() => _ = ReconnectAsync()));
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add("Exit", null, (_, _) => Close());
+        var help = new ToolStripMenuItem("Help");
+        help.DropDownItems.Add("About", null, (_, _) =>
+            MessageBox.Show(
+                "PhoneBox Panel — Windows desk monitor client.\n\n" +
+                "Same role as PhoneBox.apk: connects to a PhoneBox agent to view and control.\n" +
+                "This is not the agent EXE (which runs on the PC being monitored).\n\n" +
+                $"Version {_version}",
+                "About PhoneBox Panel",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information));
+        menu.Items.Add(file);
+        menu.Items.Add(help);
+        MainMenuStrip = menu;
+        Controls.Add(menu);
+        Controls.Add(_web);
+        menu.SendToBack();
+
+        Load += async (_, _) => await InitAsync();
+        FormClosed += (_, _) =>
+        {
+            _stream?.Dispose();
+            _client.Dispose();
+        };
+    }
+
+    private async Task InitAsync()
+    {
+        try
+        {
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "PhoneBox", "panel-webview");
+            Directory.CreateDirectory(userData);
+            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            await _web.EnsureCoreWebView2Async(env);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "WebView2 Runtime is required.\nInstall the Evergreen runtime from Microsoft, then relaunch.\n\n" + ex.Message,
+                "PhoneBox Panel",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+            return;
+        }
+
+        var core = _web.CoreWebView2;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = true;
+        core.Settings.IsZoomControlEnabled = true;
+
+        var wwwRoot = ResolveWwwRoot();
+        if (wwwRoot is null)
+        {
+            MessageBox.Show("Panel UI assets (www) were not found next to the EXE.", "PhoneBox Panel",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        // Match Android path: https://appassets.androidplatform.net/assets/www/index.html
+        var panelRoot = EnsureAssetLayout(wwwRoot);
+        core.SetVirtualHostNameToFolderMapping(
+            AssetHost, panelRoot, CoreWebView2HostResourceAccessKind.Allow);
+
+        core.AddWebResourceRequestedFilter(
+            $"https://{AssetHost}/agent/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnWebResourceRequested;
+
+        var langs = JsonSerializer.Serialize(new[] { System.Globalization.CultureInfo.CurrentUICulture.Name });
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(
+            $"window.__phoneboxKey='{_bridgeKey}';window.__phoneboxLanguages={langs};");
+
+        _bridge = new Bridge(
+            () => _bridgeKey,
+            _store,
+            _client,
+            () => BeginInvoke(ShowPairDialog),
+            id => BeginInvoke(() => _ = SwitchPcAsync(id)),
+            _version);
+        // Host object → JS shim as window.Android (same name the panel expects)
+        core.AddHostObjectToScript("phoneboxBridge", _bridge);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync("""
+            (() => {
+              try {
+                const h = chrome.webview.hostObjects.sync.phoneboxBridge;
+                window.Android = h;
+              } catch (e) { console.error('PhoneBox bridge', e); }
+            })();
+            """);
+
+        _webReady = true;
+        _stream = new AgentStream(_client, (ev, data) =>
+        {
+            if (!_webReady) return;
+            var js = $"window.onAgentStream && window.onAgentStream({JsonSerializer.Serialize(ev)}, {JsonSerializer.Serialize(data)})";
+            try { BeginInvoke(() => { try { _ = _web.ExecuteScriptAsync(js); } catch { } }); } catch { }
+        });
+
+        if (_store.Active is { } pc)
+        {
+            try
+            {
+                _client.UsePaired(pc);
+                _stream.Start();
+                NavigatePanel();
+                return;
+            }
+            catch { /* fall through to pair */ }
+        }
+        ShowPairDialog();
+    }
+
+    private void NavigatePanel()
+    {
+        // device=windows so the agent can treat this as a desk monitor layout slot
+        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html?device=windows");
+    }
+
+    private void ShowPairDialog()
+    {
+        using var dlg = new PairDialog(_store, _store.Active);
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        if (dlg.Outcome == PairDialog.OutcomeKind.UpdateEndpoint)
+        {
+            var pc = _store.Pcs.FirstOrDefault(p =>
+                p.Id.Equals(dlg.UpdatedFingerprint, StringComparison.OrdinalIgnoreCase));
+            if (pc is null)
+            {
+                MessageBox.Show(this, "Updated endpoint, but no active PC found.", "PhoneBox Panel");
+                return;
+            }
+            _store.Select(pc.Id);
+            _ = ReconnectAsync();
+            MessageBox.Show(this,
+                $"Host/port updated for “{pc.Name}”.\nNow using {string.Join(", ", pc.Hosts)}:{pc.Port}",
+                "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        if (dlg.Result is null) return;
+        var link = dlg.Result;
+        var check = MessageBox.Show(
+            this,
+            $"Pair with “{link.Pc}”?\n\nHosts: {string.Join(", ", link.Hosts)}\nPort: {link.Port}\n\nConfirm code (must match Settings):\n{link.Check}",
+            "Confirm pairing",
+            MessageBoxButtons.OKCancel,
+            MessageBoxIcon.Question);
+        if (check != DialogResult.OK) return;
+        _ = PairAsync(link);
+    }
+
+    private async Task PairAsync(PairLink.Link link)
+    {
+        UseWaitCursor = true;
+        try
+        {
+            _stream?.Stop();
+            var pc = await _client.ClaimAsync(link).ConfigureAwait(true);
+            _store.Upsert(pc, makeActive: true);
+            _stream?.Start();
+            if (_webReady) NavigatePanel();
+            else MessageBox.Show(this, "Paired. Restart the panel if the UI did not load.", "PhoneBox Panel");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Pairing failed:\n" + ex.Message, "PhoneBox Panel",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            ShowPairDialog();
+        }
+        finally { UseWaitCursor = false; }
+    }
+
+    private async Task ReconnectAsync()
+    {
+        if (_store.Active is null)
+        {
+            ShowPairDialog();
+            return;
+        }
+        try
+        {
+            _stream?.Stop();
+            _client.UsePaired(_store.Active);
+            _stream?.Start();
+            if (_webReady) NavigatePanel();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Reconnect failed:\n" + ex.Message, "PhoneBox Panel",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        await Task.CompletedTask;
+    }
+
+    private async Task SwitchPcAsync(string id)
+    {
+        var pc = _store.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (pc is null) return;
+        _stream?.Stop();
+        _client.UsePaired(pc);
+        _stream?.Start();
+        if (_webReady) NavigatePanel();
+        await Task.CompletedTask;
+    }
+
+    private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var uri = new Uri(e.Request.Uri);
+        if (!uri.Host.Equals(AssetHost, StringComparison.OrdinalIgnoreCase)) return;
+        if (!uri.AbsolutePath.StartsWith("/agent/", StringComparison.OrdinalIgnoreCase)) return;
+
+        var headers = e.Request.Headers;
+        var hasPanel = false;
+        foreach (var h in headers)
+        {
+            if (h.Key.Equals(PanelHeader, StringComparison.OrdinalIgnoreCase)) { hasPanel = true; break; }
+        }
+        var isImageGet = e.Request.Method.Equals("GET", StringComparison.OrdinalIgnoreCase)
+            && ReadOnlyImages.Contains(uri.AbsolutePath);
+        if (!hasPanel && !isImageGet)
+        {
+            e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
+                new MemoryStream([]), 403, "Forbidden", "Content-Type: text/plain\r\nCache-Control: no-store");
+            return;
+        }
+
+        byte[]? body = null;
+        string? contentType = null;
+        if (e.Request.Content is not null)
+        {
+            using var ms = new MemoryStream();
+            e.Request.Content.CopyTo(ms);
+            body = ms.ToArray();
+            contentType = headers.Contains("Content-Type") ? headers.GetHeader("Content-Type") : null;
+        }
+
+        var pathAndQuery = uri.PathAndQuery;
+        var method = e.Request.Method;
+        var deferral = e.GetDeferral();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (!_client.IsConnected)
+                {
+                    BeginInvoke(() =>
+                    {
+                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
+                            new MemoryStream(Encoding.UTF8.GetBytes("""{"error":"not paired"}""")),
+                            503, "Not Paired", "Content-Type: application/json\r\nCache-Control: no-store");
+                        deferral.Complete();
+                    });
+                    return;
+                }
+                var (status, ct, bytes) = await _client.ProxyAsync(method, pathAndQuery, body, contentType).ConfigureAwait(false);
+                if (status is < 100 or > 599 || status is >= 300 and < 400) status = 502;
+                var header = $"Content-Type: {ct}\r\nCache-Control: no-store";
+                BeginInvoke(() =>
+                {
+                    try
+                    {
+                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
+                            new MemoryStream(bytes), status, status < 400 ? "OK" : "Error", header);
+                    }
+                    catch { /* webview disposed */ }
+                    finally { deferral.Complete(); }
+                });
+            }
+            catch (Exception ex)
+            {
+                var err = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { error = ex.Message }));
+                BeginInvoke(() =>
+                {
+                    try
+                    {
+                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
+                            new MemoryStream(err), 502, "Error",
+                            "Content-Type: application/json\r\nCache-Control: no-store");
+                    }
+                    catch { }
+                    finally { deferral.Complete(); }
+                });
+            }
+        });
+    }
+
+    private static string? ResolveWwwRoot()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "www"),
+            Path.Combine(AppContext.BaseDirectory, "assets", "www"),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "android", "app", "src", "main", "assets", "www")),
+        };
+        return candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, "index.html")));
+    }
+
+    /// <summary>Ensure virtual-host root has assets/www/… so Android URLs work unchanged.</summary>
+    private static string EnsureAssetLayout(string wwwDir)
+    {
+        if (wwwDir.Replace('\\', '/').EndsWith("/assets/www", StringComparison.OrdinalIgnoreCase))
+            return Path.GetFullPath(Path.Combine(wwwDir, "..", ".."));
+
+        var root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PhoneBox", "panel-assets");
+        var dest = Path.Combine(root, "assets", "www");
+        Directory.CreateDirectory(dest);
+        // Sync files when missing or older
+        foreach (var src in Directory.EnumerateFiles(wwwDir, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(wwwDir, src);
+            var dst = Path.Combine(dest, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+            if (!File.Exists(dst) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(dst))
+                File.Copy(src, dst, overwrite: true);
+        }
+        return root;
+    }
+
+    private static string DeviceId()
+    {
+        var seed = Environment.MachineName + "|" + Environment.UserName + "|phonebox-panel";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));
+        return Convert.ToHexString(hash)[..12].ToLowerInvariant();
+    }
+
+    private static string DeviceModel()
+    {
+        var model = $"Windows {Environment.MachineName}";
+        var clean = new string(model.Where(c => c is >= ' ' and <= '~').Take(40).ToArray());
+        return string.IsNullOrWhiteSpace(clean) ? "Windows" : clean;
+    }
+
+    private static Icon? LoadIcon()
+    {
+        try
+        {
+            var ico = Path.Combine(AppContext.BaseDirectory, "phonebox.ico");
+            if (File.Exists(ico)) return new Icon(ico);
+        }
+        catch { }
+        return null;
+    }
+}

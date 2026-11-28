@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Cross-publish the Windows WinExe agent from Linux and, when Wine + Inno Setup are
-# available, build PhoneBox-<ver>-win-x64-setup.exe. Always writes a portable
-# PhoneBoxAgent-<ver>-win-x64.exe (same binary) plus the zip. Does not touch Android.
+# Cross-publish Windows artifacts from Linux:
+#   - PhoneBox agent (server on the monitored PC): portable EXE + zip + optional Inno setup
+#   - PhoneBox panel (desk monitor client, same role as Android APK): portable EXE + zip
+# Does not touch Android.
 #
-#   ./tools/package-windows-release.sh 0.9.29-gtech.10 [/path/to/out]
+#   ./tools/package-windows-release.sh 0.9.29-gtech.11 [/path/to/out]
 #
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VER="${1:?version, e.g. 0.9.29-gtech.10}"
+VER="${1:?version, e.g. 0.9.29-gtech.11}"
 OUT="${2:-$root/dist}"
 mkdir -p "$OUT"
 WIN_OUT="${TMPDIR:-/tmp}/phonebox-win-$VER-$$"
-rm -rf "$WIN_OUT"
-mkdir -p "$WIN_OUT"
+PANEL_OUT="${TMPDIR:-/tmp}/phonebox-panel-$VER-$$"
+rm -rf "$WIN_OUT" "$PANEL_OUT"
+mkdir -p "$WIN_OUT" "$PANEL_OUT"
 
-echo "==> Publish Windows WinExe $VER"
+echo "==> Publish Windows agent WinExe $VER"
 dotnet publish "$root/agent/PhoneBox.Agent" -c Release \
   -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:EnableWindowsTargeting=true \
@@ -26,13 +28,26 @@ notices="$WIN_OUT/THIRD-PARTY-NOTICES.txt"
 [[ -f "$exe" ]] || { echo "missing $exe" >&2; exit 1; }
 [[ -f "$notices" ]] || { echo "missing $notices" >&2; exit 1; }
 
-# Portable / direct-download EXE (no unzip needed) + zip with notices
 cp -f "$exe" "$OUT/PhoneBoxAgent-$VER-win-x64.exe"
 (cd "$WIN_OUT" && zip -qr "$OUT/PhoneBoxAgent-$VER-win-x64.zip" .)
 echo "  $OUT/PhoneBoxAgent-$VER-win-x64.exe"
 echo "  $OUT/PhoneBoxAgent-$VER-win-x64.zip"
 
-# Inno Setup installer via Wine when available
+echo "==> Publish Windows panel (monitor client) WinExe $VER"
+dotnet publish "$root/client/PhoneBox.Panel" -c Release \
+  -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableWindowsTargeting=true -p:Version="$VER" -o "$PANEL_OUT" --nologo
+
+panel_exe="$PANEL_OUT/PhoneBoxPanel.exe"
+[[ -f "$panel_exe" ]] || { echo "missing $panel_exe" >&2; exit 1; }
+# Bundle www next to the portable EXE in the zip; single-file also embeds Content extract.
+cp -f "$panel_exe" "$OUT/PhoneBoxPanel-$VER-win-x64.exe"
+(cd "$PANEL_OUT" && zip -qr "$OUT/PhoneBoxPanel-$VER-win-x64.zip" .)
+echo "  $OUT/PhoneBoxPanel-$VER-win-x64.exe"
+echo "  $OUT/PhoneBoxPanel-$VER-win-x64.zip"
+
+# Inno Setup installer via Wine when available (agent only)
 ISCC=""
 WINEPREFIX="${WINEPREFIX:-$HOME/.wine-inno}"
 if command -v wine >/dev/null 2>&1; then
@@ -49,7 +64,6 @@ fi
 if [[ -n "$ISCC" ]]; then
   echo "==> Inno Setup installer via Wine ($ISCC)"
   export WINEPREFIX WINEARCH=win64 WINEDLLOVERRIDES="mscoree,mshtml="
-  # Wine paths: Z: maps to /
   wine_exe="Z:${exe}"
   wine_notices="Z:${notices}"
   wine_out="Z:${OUT}"
@@ -70,6 +84,9 @@ fi
 (cd "$OUT" && sha256sum \
   "PhoneBoxAgent-$VER-win-x64.exe" \
   "PhoneBoxAgent-$VER-win-x64.zip" \
+  "PhoneBoxPanel-$VER-win-x64.exe" \
+  "PhoneBoxPanel-$VER-win-x64.zip" \
   "PhoneBox-$VER-win-x64-setup.exe" 2>/dev/null \
   > "SHA256SUMS-$VER-windows.txt" || true)
 echo "Done. Artifacts in $OUT"
+rm -rf "$WIN_OUT" "$PANEL_OUT"
