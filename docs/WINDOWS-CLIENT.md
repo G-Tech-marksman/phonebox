@@ -9,24 +9,24 @@ This fork ships **two** Windows desktop programs. They are not interchangeable:
 
 Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
 
-## Download (v0.9.29-gtech.17)
+## Download (v0.9.29-gtech.18)
 
 ### Agent (on the PC being monitored)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBox-…-win-x64-setup.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.17/PhoneBox-0.9.29-gtech.17-win-x64-setup.exe) | **Recommended:** Inno Setup installer (Start Menu + optional start with Windows) |
-| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.17/PhoneBoxAgent-0.9.29-gtech.17-win-x64.exe) | Portable agent EXE |
-| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.17/PhoneBoxAgent-0.9.29-gtech.17-win-x64.zip) | Agent + third-party notices |
+| [PhoneBox-…-win-x64-setup.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.18/PhoneBox-0.9.29-gtech.18-win-x64-setup.exe) | **Recommended:** Inno Setup installer (Start Menu + optional start with Windows) |
+| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.18/PhoneBoxAgent-0.9.29-gtech.18-win-x64.exe) | Portable agent EXE |
+| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.18/PhoneBoxAgent-0.9.29-gtech.18-win-x64.zip) | Agent + third-party notices |
 
 ### Panel / monitor client (Windows desk UI — like the APK)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.17/PhoneBoxPanel-0.9.29-gtech.17-win-x64.exe) | Portable panel client — **UI assets embedded** (requires [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)) |
-| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.17/PhoneBoxPanel-0.9.29-gtech.17-win-x64.zip) | Same panel + sibling `www` folder |
+| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.18/PhoneBoxPanel-0.9.29-gtech.18-win-x64.exe) | Portable panel client — **UI assets embedded** (requires [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)) |
+| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.18/PhoneBoxPanel-0.9.29-gtech.18-win-x64.zip) | Same panel + sibling `www` folder |
 
-Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.17
+Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.18
 
 Android APK (unchanged): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
@@ -42,7 +42,7 @@ Android APK (unchanged): https://github.com/G-Tech-marksman/phonebox/releases/do
 Optional PowerShell (agent):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.ps1))) -Yes -Version 0.9.29-gtech.17
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.ps1))) -Yes -Version 0.9.29-gtech.18
 ```
 
 ## Install the Windows panel (monitor client)

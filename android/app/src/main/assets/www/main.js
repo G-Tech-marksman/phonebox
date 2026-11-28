@@ -158,6 +158,8 @@ export async function safeFetch(url, opts = {}) {
 }
 
 export async function api(path, method = 'GET', timeout = 2500) {
+  // WebView2 desktop proxy adds a hop; give it more time than the phone's USB path.
+  if (window.__phoneboxDesktop && timeout < 8000) timeout = 8000;
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeout);
   // The deadline rejects the caller itself instead of only aborting the request. Aborting is not enough: a body
@@ -171,7 +173,13 @@ export async function api(path, method = 'GET', timeout = 2500) {
       const ct = r.headers.get('content-type') || '';
       // Awaited on purpose: the timer is cleared in finally, so returning the promise unawaited let a response that
       // sent its headers and then stalled hold the caller for good, past its own deadline.
-      return ct.includes('json') ? await r.json() : await r.text();
+      // WebView2 CreateWebResourceResponse sometimes omits Content-Type to fetch(); still parse JSON bodies
+      // so /config applies the real pages (otherwise the panel stays on FALLBACK_PAGES forever).
+      const body = await r.text();
+      if (ct.includes('json') || (body.length > 0 && (body[0] === '{' || body[0] === '['))) {
+        try { return JSON.parse(body); } catch (_) { return body; }
+      }
+      return body;
     })();
     work.catch(() => {}); // whichever side loses the race must not surface as an unhandled rejection
     return await Promise.race([work, deadline]);
@@ -2760,7 +2768,13 @@ export let lastStateAt = 0;
 window.onAgentStream = (event, data) => {
   // the stream can send events before its first state (Program.cs sends the backlog first): an event that is only
   // new to this run would dispatch now and again when the replay delivers it — hold them until the state decides
-  if (event === 'open') { streamOn = true; evPre = []; return; }
+  if (event === 'open') {
+    streamOn = true;
+    evPre = [];
+    // Desktop: pull the saved layout as soon as the agent stream is up (same pages Android already shows).
+    if (window.__phoneboxDesktop) loadConfig();
+    return;
+  }
   if (event === 'close') { streamOn = false; return; }
   let d;
   try { d = JSON.parse(data); } catch (_) { return; }
@@ -2785,6 +2799,14 @@ window.onAppPause = (paused) => {
   if (was && !idle()) wokeUp();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !appPaused) wokeUp(); });
+// PhoneBoxPanel fires this after NavigationCompleted so the desk monitor loads the same pages as Android
+window.addEventListener('phonebox-desktop-ready', () => {
+  if (!window.__phoneboxDesktop) return;
+  loadConfig();
+  loadPush();
+  loadQuotas();
+  loadWork();
+});
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {
   if (!online) return;

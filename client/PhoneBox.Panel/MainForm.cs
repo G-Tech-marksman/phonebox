@@ -34,8 +34,9 @@ public sealed class MainForm : Form
         _client = new AgentClient(_deviceId, DeviceModel(), _version);
 
         Text = "PhoneBox Panel";
-        Width = 1280;
-        Height = 720;
+        // Phone landscape aspect (~12×6 design canvas) so left/right widget layout matches Android
+        Width = 960;
+        Height = 540;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.Black;
         Icon = LoadIcon();
@@ -122,9 +123,27 @@ public sealed class MainForm : Form
         core.SetVirtualHostNameToFolderMapping(
             AssetHost, panelRoot, CoreWebView2HostResourceAccessKind.Allow);
 
-        core.AddWebResourceRequestedFilter(
-            $"https://{AssetHost}/agent/*", CoreWebView2WebResourceContext.All);
+        // All + Fetch/XHR: some WebView2 builds do not fire All for window.fetch
+        foreach (var ctx in new[]
+                 {
+                     CoreWebView2WebResourceContext.All,
+                     CoreWebView2WebResourceContext.Fetch,
+                     CoreWebView2WebResourceContext.Xhr,
+                 })
+            core.AddWebResourceRequestedFilter($"https://{AssetHost}/agent/*", ctx);
         core.WebResourceRequested += OnWebResourceRequested;
+        core.NavigationCompleted += (_, e) =>
+        {
+            if (!e.IsSuccess || !_client.IsConnected) return;
+            // After the panel UI loads, ask it to pull /config (quotas, sessions, system, …)
+            try
+            {
+                _ = _web.ExecuteScriptAsync(
+                    "window.onAgentStream && window.__phoneboxDesktop && " +
+                    "window.dispatchEvent(new Event('phonebox-desktop-ready'))");
+            }
+            catch { /* ignore */ }
+        };
 
         var langs = JsonSerializer.Serialize(new[] { System.Globalization.CultureInfo.CurrentUICulture.Name });
         await core.AddScriptToExecuteOnDocumentCreatedAsync(
@@ -346,7 +365,13 @@ public sealed class MainForm : Form
                 }
                 var (status, ct, bytes) = await _client.ProxyAsync(method, pathAndQuery, body, contentType).ConfigureAwait(false);
                 if (status is < 100 or > 599 || status is >= 300 and < 400) status = 502;
-                var header = $"Content-Type: {ct}\r\nCache-Control: no-store";
+                // Trailing CRLF required; expose Content-Type so fetch() sees JSON (loadConfig needs r.config)
+                if (string.IsNullOrWhiteSpace(ct) || ct.Contains("octet-stream", StringComparison.OrdinalIgnoreCase))
+                {
+                    var looksJson = bytes.Length > 0 && (bytes[0] == (byte)'{' || bytes[0] == (byte)'[');
+                    if (looksJson) ct = "application/json; charset=utf-8";
+                }
+                var header = $"Content-Type: {ct}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n";
                 BeginInvoke(() =>
                 {
                     try
