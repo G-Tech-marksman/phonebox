@@ -92,28 +92,9 @@
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
         </service>
 
-        <!-- Home-screen widgets: selectable PhoneBox panels (system, quotas, sessions, music, …), resizable. -->
-        <receiver
-            android:name=".homewidget.HomeWidgetProvider"
-            android:exported="true"
-            android:label="@string/home_widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="net.oxog.phonebox.deskpanel.HOME_WIDGET_REFRESH" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/home_widget_info" />
-        </receiver>
-
-        <activity
-            android:name=".homewidget.HomeWidgetConfigureActivity"
-            android:exported="true"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
+        <!-- Home-screen widgets temporarily disabled in the published APK (gtech.25): every build that
+             registered AppWidget components failed to sideload on the user's phone, while gtech.19
+             (same permissions, no AppWidgets) installs. Code stays under homewidget/ for re-enable. -->
 
     </application>
 </manifest>

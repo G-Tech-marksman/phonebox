@@ -17,16 +17,15 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 55
-        versionName = "0.9.29-gtech.24"
+        versionCode = 56
+        versionName = "0.9.29-gtech.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        // Prefer an explicit release keystore; else the fork's stable self-signed key (not CN=Android Debug —
-        // some phones refuse sideloading debug-cert APKs even after uninstall).
+        // Match the known-installable gtech.19 style: Android Debug keystore + (post-sign) v1+v2 only.
+        // gtech.22–24 self-signed / v3 builds failed to sideload on the user's phone.
         val storeFile = signingValue("PHONEBOX_STORE_FILE")
-        val forkRelease = rootProject.file("signing/gtech-release.keystore")
         val forkDebug = rootProject.file("signing/gtech-debug.keystore")
         if (storeFile != null && file(storeFile).exists()) {
             create("release") {
@@ -34,13 +33,6 @@ android {
                 storePassword = signingValue("PHONEBOX_STORE_PASSWORD")
                 keyAlias = signingValue("PHONEBOX_KEY_ALIAS")
                 keyPassword = signingValue("PHONEBOX_KEY_PASSWORD")
-            }
-        } else if (forkRelease.exists()) {
-            create("release") {
-                this.storeFile = forkRelease
-                storePassword = "phoneboxgtech"
-                keyAlias = "phonebox"
-                keyPassword = "phoneboxgtech"
             }
         } else if (forkDebug.exists()) {
             create("release") {
