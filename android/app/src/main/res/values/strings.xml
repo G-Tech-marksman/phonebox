@@ -42,4 +42,9 @@
     <string name="pair_manual_update_done">Updated the connection address</string>
     <!-- Shown instead of the panel when Android cannot start its WebView (#385). -->
     <string name="webview_failed">The panel can\'t run on this phone: Android could not start its WebView. Some Android 5 phones can\'t run the WebView versions PhoneBox needs.</string>
+    <string name="home_widget_label">PhoneBox</string>
+    <string name="home_widget_description">Live PhoneBox panels — system, AI quotas, sessions, music and more. Choose what to show; resize freely.</string>
+    <string name="app_update_checking">Checking GitHub for an app update…</string>
+    <string name="app_update_none">PhoneBox is up to date (%1$s).</string>
+    <string name="app_update_failed">Could not check for updates: %1$s</string>
 </resources>

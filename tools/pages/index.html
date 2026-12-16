@@ -61,7 +61,7 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
   <header>
     <img src="favicon.ico" alt="">
     <h1>PhoneBox</h1>
-    <a class="gh" href="https://github.com/ersinkoc/phonebox">★ <span>GitHub</span></a>
+    <a class="gh" href="https://github.com/G-Tech-marksman/phonebox">★ <span>GitHub</span></a>
   </header>
   <p class="lead">Turn an old Android phone into a <b>desk panel for your computer</b> (Windows, Linux or macOS): {{widgets}} widgets, a visual layout editor,
     AI coding sessions and quotas, music, a Control Deck, webhooks and rules. This is the real panel of PhoneBox {{version}} running in your browser
@@ -76,6 +76,7 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
     <button id="notify">🔔 Send a notification</button>
     <button id="approval">✳ Claude asks for permission</button>
     <a class="primary" href="settings/#pages" target="_blank" rel="noopener">✎ Open the layout editor ↗</a>
+    <a class="primary" id="apkDownload" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download latest APK</a>
   </div>
   <p class="hint">Changes you make in the layout editor show up here right away. Everything stays in your browser.</p>
 
@@ -88,23 +89,28 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
   </div>
 
   <div class="cta">
-    <p>Install on Windows (PowerShell, not as administrator):<br><code>irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex</code></p>
-    <p>On Linux and macOS:<br><code>curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash</code></p>
+    <p><b>Phone app (Android APK):</b>
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">Download latest PhoneBox.apk</a>
+      · also on the
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/latest">latest release</a>.
+      On the phone you can tap <b>⬇ install</b> in the status line when an update is available.</p>
+    <p>Install on Windows (PowerShell, not as administrator):<br><code>irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.ps1 | iex</code></p>
+    <p>On Linux and macOS:<br><code>curl -fsSL https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.sh | bash</code></p>
     <p>Setup checks the download, installs adb if it is missing and can put the app on the phone. See the
-      <a href="https://github.com/ersinkoc/phonebox#quick-start">quick start</a> for what it does and its warnings, or download a
-      <a href="https://github.com/ersinkoc/phonebox/releases/latest">release</a>.</p>
+      <a href="https://github.com/G-Tech-marksman/phonebox#quick-start">quick start</a> for what it does and its warnings, or download a
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/latest">release</a>.</p>
   </div>
 
   <section class="policy" id="code-signing-policy">
     <h2>Code signing policy</h2>
     <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
     <ul>
-      <li>The Windows agent (<code>PhoneBoxAgent.exe</code>) is built from the <a href="https://github.com/ersinkoc/phonebox">source repository</a> on GitHub Actions and every signing request is approved by hand. SignPath Foundation accepted the project and test signing works; releases stay unsigned until its release certificate is issued.</li>
-      <li>Committers and reviewers: <a href="https://github.com/ersinkoc">ersinkoc</a>. Approvers: <a href="https://github.com/ersinkoc">ersinkoc</a>.</li>
-      <li>Privacy: PhoneBox has no accounts and no telemetry. The <a href="https://github.com/ersinkoc/phonebox/blob/main/PRIVACY.md">privacy policy</a> lists every connection it makes.</li>
+      <li>The Windows agent (<code>PhoneBoxAgent.exe</code>) is built from the <a href="https://github.com/G-Tech-marksman/phonebox">source repository</a> on GitHub Actions and every signing request is approved by hand. SignPath Foundation accepted the project and test signing works; releases stay unsigned until its release certificate is issued.</li>
+      <li>Committers and reviewers: <a href="https://github.com/G-Tech-marksman">G-Tech-marksman</a>. Approvers: <a href="https://github.com/G-Tech-marksman">G-Tech-marksman</a>.</li>
+      <li>Privacy: PhoneBox has no accounts and no telemetry. The <a href="https://github.com/G-Tech-marksman/phonebox/blob/cursor/apk-manual-pair-link-3124/PRIVACY.md">privacy policy</a> lists every connection it makes.</li>
     </ul>
   </section>
-  <footer>PhoneBox {{version}} · MIT licensed · <a href="https://github.com/ersinkoc/phonebox">github.com/ersinkoc/phonebox</a> · <a href="https://github.com/ersinkoc/phonebox/blob/main/CHANGELOG.md">changelog</a> · <a href="https://github.com/ersinkoc/phonebox/blob/main/PRIVACY.md">privacy</a> · <a href="#code-signing-policy">code signing policy</a></footer>
+  <footer>PhoneBox {{version}} · MIT licensed · <a href="https://github.com/G-Tech-marksman/phonebox">github.com/G-Tech-marksman/phonebox</a> · <a href="https://github.com/G-Tech-marksman/phonebox/blob/cursor/apk-manual-pair-link-3124/CHANGELOG.md">changelog</a> · <a href="https://github.com/G-Tech-marksman/phonebox/blob/cursor/apk-manual-pair-link-3124/PRIVACY.md">privacy</a> · <a href="#code-signing-policy">code signing policy</a></footer>
 </div>
 
 <script>

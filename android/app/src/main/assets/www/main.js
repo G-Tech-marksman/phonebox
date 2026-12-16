@@ -63,7 +63,8 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openManualPair'];
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openManualPair',
+  'checkAppUpdate', 'downloadAppUpdate'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -794,6 +795,18 @@ export function renderStatus(el, o = {}) {
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
   if (u) kids.push(h('span', 'sep', '·'), h('span', 'upd', rich(u.app && via !== 'usb' ? t('status.updateUsb', { version: u.latest }) : t('status.updateAvailable', { version: u.latest }))));
+  // Native GitHub APK check (Wi-Fi): tap to download/install without USB
+  const au = window.__phoneboxAppUpdate;
+  if (au?.version) {
+    const tip = h('span', 'upd', t('status.updateDownload', { version: au.version }));
+    tip.style.cursor = 'pointer';
+    tip.onclick = (ev) => {
+      ev.stopPropagation();
+      try { bridge?.downloadAppUpdate?.(au.version, au.url || ''); }
+      catch (_) { try { Android.downloadAppUpdate(window.__phoneboxKey || '', au.version, au.url || ''); } catch (__) {} }
+    };
+    kids.push(h('span', 'sep', '·'), tip);
+  }
   el.replaceChildren(...kids);
   // Too long for the widget: drop the quota summaries, the most dispensable part.
   while (el.scrollWidth > el.clientWidth + 1 && el.querySelector('.qm')) [...el.querySelectorAll('.qm')].pop().remove();
@@ -2799,6 +2812,9 @@ window.onAppPause = (paused) => {
   if (was && !idle()) wokeUp();
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !appPaused) wokeUp(); });
+// Native AppUpdate injected __phoneboxAppUpdate — clock status line picks it up on the next state/tick paint
+window.addEventListener('phonebox-app-update', () => { try { emit?.('state'); } catch (_) {} });
+
 // PhoneBoxPanel fires this after NavigationCompleted so the desk monitor loads the same pages as Android
 window.addEventListener('phonebox-desktop-ready', () => {
   if (!window.__phoneboxDesktop) return;

@@ -734,6 +734,7 @@
       'status.waitingCount': '{n} waiting',
       'status.updateUsb': '⬆ {version}: plug in USB to update',
       'status.updateAvailable': '⬆ {version} available',
+      'status.updateDownload': '⬇ tap to install {version}',
       'status.wiFi': 'Wi-Fi',
       'status.usb': 'USB',
       'sess.working': 'Working',

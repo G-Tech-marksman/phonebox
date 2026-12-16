@@ -86,6 +86,9 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var stream: AgentStream
     @Volatile private var resumed = false
     @Volatile private var volumeKeysFlipPages = true
+    /** One quiet GitHub APK check per process lifetime (panel also exposes Check / Download). */
+    private var appUpdateChecked = false
+    private var pendingAppUpdate: AppUpdate.Offer? = null
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
     private var lastLux = -1f
     private var lastLuxAt = 0L
@@ -802,6 +805,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        // Home-screen widgets share the paired agent link — refresh whenever the panel is opened
+        net.oxog.phonebox.deskpanel.homewidget.HomeWidgetProvider.requestRefresh(this)
         if (!hasWeb) return
         resumed = true
         if (standbyMode != "off") {
@@ -817,6 +822,29 @@ class MainActivity : Activity(), SensorEventListener {
         hideSystemUi()
         sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         sensors?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        maybeCheckAppUpdate()
+    }
+
+    /** Quiet GitHub check for a newer APK; offers Download when one exists (Wi-Fi path, no USB needed). */
+    private fun maybeCheckAppUpdate() {
+        if (appUpdateChecked) return
+        appUpdateChecked = true
+        AppUpdate.checkAsync(this) { offer, _ ->
+            if (offer == null || destroyed) return@checkAsync
+            runOnUiThread {
+                if (destroyed || !hasWeb) return@runOnUiThread
+                val json = org.json.JSONObject()
+                    .put("version", offer.version)
+                    .put("url", offer.apkUrl)
+                    .put("releaseUrl", offer.releaseUrl)
+                    .toString()
+                pendingAppUpdate = offer
+                web.evaluateJavascript(
+                    "window.__phoneboxAppUpdate=$json;window.dispatchEvent(new Event('phonebox-app-update'))",
+                    null
+                )
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -1127,6 +1155,61 @@ class MainActivity : Activity(), SensorEventListener {
         fun openManualPair(key: String) {
             if (!ok(key)) return
             runOnUiThread { showManualPairDialog() }
+        }
+
+        /** GitHub APK update check (same idea as agent Updates). Returns JSON: {checking}|{latest,url}|{current}|{error}. */
+        @JavascriptInterface
+        fun checkAppUpdate(key: String): String {
+            if (!ok(key)) return """{"error":"forbidden"}"""
+            AppUpdate.checkAsync(this@MainActivity) { offer, err ->
+                runOnUiThread {
+                    if (destroyed || !hasWeb) return@runOnUiThread
+                    if (offer != null) {
+                        pendingAppUpdate = offer
+                        val json = org.json.JSONObject()
+                            .put("version", offer.version)
+                            .put("url", offer.apkUrl)
+                            .put("releaseUrl", offer.releaseUrl)
+                            .toString()
+                        web.evaluateJavascript(
+                            "window.__phoneboxAppUpdate=$json;window.dispatchEvent(new Event('phonebox-app-update'))",
+                            null
+                        )
+                        AppUpdate.showDialog(this@MainActivity, offer)
+                    } else if (err != null) {
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.app_update_failed, err),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.app_update_none, AppUpdate.installedVersion(this@MainActivity)),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            return """{"ok":true,"checking":true}"""
+        }
+
+        /** Starts Download Manager for the pending / given APK URL, then opens the installer. */
+        @JavascriptInterface
+        fun downloadAppUpdate(key: String, version: String, url: String) {
+            if (!ok(key)) return
+            runOnUiThread {
+                val offer = pendingAppUpdate?.takeIf { it.apkUrl == url || url.isBlank() }
+                    ?: if (url.isNotBlank() && version.isNotBlank())
+                        AppUpdate.Offer(version, url, "https://github.com/${AppUpdate.REPO}/releases")
+                    else pendingAppUpdate
+                if (offer == null) {
+                    android.widget.Toast.makeText(this@MainActivity, R.string.app_update_checking, android.widget.Toast.LENGTH_SHORT).show()
+                    checkAppUpdate(key)
+                    return@runOnUiThread
+                }
+                AppUpdate.downloadAndInstall(this@MainActivity, offer)
+            }
         }
     }
 
