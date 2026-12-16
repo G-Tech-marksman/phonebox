@@ -1,20 +1,12 @@
 # Fork APK signing
 
-PhoneBox fork releases ship a **self-signed** APK (`PhoneBox.apk`) so they can be built without the upstream Play keystore.
-
-## Keys
-
 | File | Use |
 |------|-----|
-| `gtech-release.keystore` | **Preferred** for published APKs. Alias `phonebox`, password `phoneboxgtech`. CN is *not* “Android Debug” (some phones refuse debug-cert sideloads). |
+| `gtech-release.keystore` | Published APKs. Alias `phonebox`, password `phoneboxgtech`. **Must be SHA256withRSA** (not SHA384) — some phones reject SHA-384 certs on sideload. |
 | `gtech-debug.keystore` | Fallback only. |
 
-Release builds pick `PHONEBOX_STORE_*` if set, else `gtech-release.keystore`, else `gtech-debug.keystore`.
+`PHONEBOX_STORE_*` wins when set.
 
-## If install fails
+## Install notes
 
-1. Uninstall any existing PhoneBox (`net.oxog.phonebox.deskpanel`).
-2. On the phone: Settings → allow **Install unknown apps** for Chrome / Files / the browser you use.
-3. If Play Protect blocks it, choose **Install anyway** / **More details**.
-4. Download again from the GitHub release (file should be ~3 MB, not an HTML page).
-5. Pair again after install.
+gtech.19 used a different debug key. To install a newer fork APK: **uninstall PhoneBox first**, then install the new file.
