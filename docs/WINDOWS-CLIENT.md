@@ -30,6 +30,8 @@ Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-g
 
 Android APK (home widgets + in-app update): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
+If Android says **App not installed** over an older PhoneBox: **uninstall** the old app once (signature changed), then install this APK and pair again. Later updates from this fork keep the same signing key.
+
 ### Android home-screen widgets
 
 1. Long-press the home screen → **Widgets** → **PhoneBox**.

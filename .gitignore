@@ -50,3 +50,5 @@ tools/ui-tests/test-results/
 
 *.log
 *.txt
+# Fork ships debug-signed APKs; keep one stable key so updates install.
+!android/signing/gtech-debug.keystore

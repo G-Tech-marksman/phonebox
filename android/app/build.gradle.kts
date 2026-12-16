@@ -17,19 +17,28 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 51
-        versionName = "0.9.29-gtech.20"
+        versionCode = 52
+        versionName = "0.9.29-gtech.21"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        // Prefer an explicit release keystore; else the fork's stable debug key so APK updates keep installing.
         val storeFile = signingValue("PHONEBOX_STORE_FILE")
+        val forkDebug = rootProject.file("signing/gtech-debug.keystore")
         if (storeFile != null && file(storeFile).exists()) {
             create("release") {
                 this.storeFile = file(storeFile)
                 storePassword = signingValue("PHONEBOX_STORE_PASSWORD")
                 keyAlias = signingValue("PHONEBOX_KEY_ALIAS")
                 keyPassword = signingValue("PHONEBOX_KEY_PASSWORD")
+            }
+        } else if (forkDebug.exists()) {
+            create("release") {
+                this.storeFile = forkDebug
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
         }
     }
