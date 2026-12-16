@@ -8,11 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Home widgets: exact alarms for ~1 min refresh on Android 12+ when the user grants it -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- In-app APK update from GitHub (Download Manager + package installer) -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- In-app update opens the browser to the APK URL (no REQUEST_INSTALL_PACKAGES — that blocks sideload on many phones).
+         Home widgets refresh when the app opens / inexact alarms; no BOOT_COMPLETED (keeps the APK closer to the known-good gtech.19 permission set). -->
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
@@ -118,22 +115,5 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".homewidget.HomeWidgetBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
     </application>
 </manifest>

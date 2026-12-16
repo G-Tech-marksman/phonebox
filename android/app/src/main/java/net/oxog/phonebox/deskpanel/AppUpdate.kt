@@ -1,27 +1,20 @@
 package net.oxog.phonebox.deskpanel
 
 import android.app.AlertDialog
-import android.app.DownloadManager
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Checks GitHub releases for a newer PhoneBox APK and downloads/installs it
- * (same role as the agent's Updates flow, but from the phone over Wi-Fi).
+ * Checks GitHub releases for a newer PhoneBox APK and opens the download URL in the browser
+ * (same idea as the agent's Updates flow). Avoids REQUEST_INSTALL_PACKAGES so sideload is not blocked.
  */
 object AppUpdate {
     const val REPO = "G-Tech-marksman/phonebox"
@@ -81,12 +74,10 @@ object AppUpdate {
     }
 
     fun findNewer(current: String): Offer? {
-        // Prefer /releases/latest (semver tags like v0.9.29-gtech.20)
         val latest = getJson("https://api.github.com/repos/$REPO/releases/latest")
         pickApk(latest)?.let { (ver, url, html) ->
             if (newer(ver, current)) return Offer(ver, url, html)
         }
-        // Also scan recent releases for an APK (covers apk-manual-pair tag assets)
         val list = getJsonArray("https://api.github.com/repos/$REPO/releases?per_page=15")
         var best: Offer? = null
         for (i in 0 until list.length()) {
@@ -149,73 +140,21 @@ object AppUpdate {
             instanceFollowRedirects = true
         }
 
-    /** Download the APK with DownloadManager, then prompt the package installer. */
+    /** Opens the APK download URL in the browser (no REQUEST_INSTALL_PACKAGES). */
     fun downloadAndInstall(activity: Context, offer: Offer) {
-        val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val req = DownloadManager.Request(Uri.parse(offer.apkUrl))
-            .setTitle("PhoneBox ${offer.version}")
-            .setDescription("Downloading update…")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, "PhoneBox-${offer.version}.apk")
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(true)
-        val id = dm.enqueue(req)
-        Toast.makeText(activity, "Downloading PhoneBox ${offer.version}…", Toast.LENGTH_SHORT).show()
-
-        val appCtx = activity.applicationContext
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val done = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
-                if (done != id) return
-                try {
-                    appCtx.unregisterReceiver(this)
-                } catch (_: Exception) { }
-                val query = DownloadManager.Query().setFilterById(id)
-                dm.query(query)?.use { c ->
-                    if (!c.moveToFirst()) return
-                    val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                    if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                        Toast.makeText(appCtx, "Download failed", Toast.LENGTH_LONG).show()
-                        return
-                    }
-                    val uriIdx = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
-                    val local = if (uriIdx >= 0) c.getString(uriIdx) else null
-                    val file = local?.let { Uri.parse(it).path }?.let { File(it) }
-                        ?: File(appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "PhoneBox-${offer.version}.apk")
-                    installApk(appCtx, file)
-                }
-            }
-        }
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33)
-            appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            appCtx.registerReceiver(receiver, filter)
-    }
-
-    fun installApk(ctx: Context, file: File) {
-        if (!file.exists()) {
-            Toast.makeText(ctx, "APK missing", Toast.LENGTH_LONG).show()
-            return
-        }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val url = offer.apkUrl.ifBlank { CANONICAL_APK }
         try {
-            ctx.startActivity(intent)
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(activity, "Download PhoneBox ${offer.version}, then open the APK to install", Toast.LENGTH_LONG).show()
         } catch (_: ActivityNotFoundException) {
-            // Fall back: open canonical download page
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CANONICAL_APK)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(activity, "Open this URL on the phone:\n$url", Toast.LENGTH_LONG).show()
         }
     }
 
     fun showDialog(activity: android.app.Activity, offer: Offer) {
         AlertDialog.Builder(activity)
             .setTitle("Update available")
-            .setMessage("PhoneBox ${offer.version} is on GitHub (you have ${installedVersion(activity)}).\n\nDownload and install?")
+            .setMessage("PhoneBox ${offer.version} is on GitHub (you have ${installedVersion(activity)}).\n\nOpen the download link?")
             .setPositiveButton("Download") { _, _ -> downloadAndInstall(activity, offer) }
             .setNeutralButton("Open release") { _, _ ->
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(offer.releaseUrl)))

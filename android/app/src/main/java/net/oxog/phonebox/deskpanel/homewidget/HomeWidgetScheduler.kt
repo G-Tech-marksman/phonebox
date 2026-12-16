@@ -16,12 +16,12 @@ object HomeWidgetScheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = pending(context)
         val trigger = SystemClock.elapsedRealtime() + INTERVAL_MS
+        // Inexact only — avoids SCHEDULE_EXACT_ALARM (Play Protect / OEM sideload blocks).
         try {
             if (Build.VERSION.SDK_INT >= 23)
-                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi)
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi)
             else
-                @Suppress("DEPRECATION")
-                am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi)
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi)
         } catch (_: SecurityException) {
             am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi)
         }
