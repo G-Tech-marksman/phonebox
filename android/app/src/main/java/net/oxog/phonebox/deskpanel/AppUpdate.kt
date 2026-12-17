@@ -133,8 +133,8 @@ object AppUpdate {
                 name.equals("PhoneBox.apk", ignoreCase = true) -> {
                     plainUrl = url; plainName = name
                 }
-                name.startsWith("PhoneBox-", ignoreCase = true) && name.endsWith(".apk", ignoreCase = true)
-                    && !name.contains("Agent", ignoreCase = true) && !name.contains("Panel", ignoreCase = true) -> {
+                // PhoneBox-<digit>.<digit>….apk only — not PhoneBox-debug-* / PhoneBox-19-content-* diagnostics
+                isVersionedPhoneApk(name) -> {
                     versionedUrl = url; versionedName = name
                 }
             }
@@ -149,6 +149,15 @@ object AppUpdate {
         }
         val sha = sumsUrl?.let { fetchSha256(it, apkName) }
         return Offer(ver, url, html, current, sha, apkName)
+    }
+
+    /** True for release APKs like PhoneBox-0.9.29-gtech.32.apk (not debug/diagnostic names). */
+    fun isVersionedPhoneApk(name: String): Boolean {
+        if (!name.startsWith("PhoneBox-", ignoreCase = true) || !name.endsWith(".apk", ignoreCase = true)) return false
+        if (name.contains("Agent", ignoreCase = true) || name.contains("Panel", ignoreCase = true)) return false
+        val rest = name.removePrefix("PhoneBox-").removePrefix("phonebox-")
+        val dot = rest.indexOf('.')
+        return dot > 0 && rest[0].isDigit() && rest.substring(0, dot).all { it.isDigit() }
     }
 
     /** Looks up the hex digest for [apkName] in a GitHub release SUMS file. */

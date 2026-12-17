@@ -145,6 +145,27 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
     }
 
     [Fact]
+    public void SelectAssetsIgnoresDiagnosticAndDebugApks()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "tag_name": "v0.9.29-gtech.32", "html_url": "https://example.invalid", "assets": [
+              { "name": "PhoneBox-0.9.29-gtech.32.apk", "browser_download_url": "https://example.invalid/PhoneBox-0.9.29-gtech.32.apk" },
+              { "name": "PhoneBox-19-content-pinned-key.apk", "browser_download_url": "https://example.invalid/diag.apk" },
+              { "name": "PhoneBox-debug-manual-pair.apk", "browser_download_url": "https://example.invalid/debug.apk" },
+              { "name": "PhoneBox.apk", "browser_download_url": "https://example.invalid/PhoneBox.apk" },
+              { "name": "SHA256SUMS.txt", "browser_download_url": "https://example.invalid/SHA256SUMS.txt" }
+            ] }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("PhoneBox-0.9.29-gtech.32.apk", UpdateService.AssetName(r.Apk!));
+        Assert.Equal("SHA256SUMS.txt", UpdateService.AssetName(r.Sums!));
+        Assert.True(UpdateService.IsPhoneBoxApkAsset("PhoneBox.apk"));
+        Assert.True(UpdateService.IsPhoneBoxApkAsset("PhoneBox-0.9.29-gtech.32.apk"));
+        Assert.False(UpdateService.IsPhoneBoxApkAsset("PhoneBox-19-content-pinned-key.apk"));
+        Assert.False(UpdateService.IsPhoneBoxApkAsset("PhoneBox-debug-manual-pair.apk"));
+    }
+
+    [Fact]
     public void AFileMatchesOnlyItsOwnHash()
     {
         var file = Path.Combine(Path.GetTempPath(), "phonebox-hash-" + Guid.NewGuid().ToString("N"));
