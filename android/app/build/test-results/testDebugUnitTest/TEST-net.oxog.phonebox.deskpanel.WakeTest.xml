@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="net.oxog.phonebox.deskpanel.WakeTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-16T21:17:45" hostname="cursor" time="0.022">
+  <properties/>
+  <testcase name="aFailingSendNeverSkipsTheOtherTargetsMacsOrRounds" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.005"/>
+  <testcase name="aNetworkOnAnotherInterfaceIsNotTheWifiEvenWhenItListsTheSameAddressFirst" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="packetIsSixFFThenTheMacSixteenTimes" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="theNetworkThatOwnsTheWifiAddressOnTheWifiInterfaceIsFoundAmongTheOthers" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="noNetworkIsReturnedWhenTheAddressOrTheInterfaceDoesNotMatch" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="theMacRefreshIsThrottledPerComputer" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="tailscaleAddressesAndNamesAreNotOnTheLocalNetwork" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="aMacIsAcceptedInEveryCommonFormat" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="macsFromTheAgentAreCleanedDeduplicatedAndCappedAtFour" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.009"/>
+  <testcase name="aComputerStoredByAnOlderVersionWithoutMacsStillLoads" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="theSubnetMaskDecidesNotTheFirstThreeBytes" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="aStrangersNetworkIsNotUsedEvenWhenItIsPrivate" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="macsSurviveASaveAndLoad" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="aReportWithoutUsableMacsIsNoNewInformation" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="aBadMacIsRejected" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <testcase name="aLinkIsUsedWhenItsSubnetHoldsAStoredAddressOfTheComputer" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.0"/>
+  <testcase name="aBurstPausesBetweenRoundsAndStopsQuietlyWhenInterrupted" classname="net.oxog.phonebox.deskpanel.WakeTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

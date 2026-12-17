@@ -1,0 +1,218 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="net.oxog.phonebox.deskpanel"
+4    android:versionCode="57"
+5    android:versionName="0.9.29-gtech.26" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="21"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:5:5-67
+11-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:5:22-64
+12    <uses-permission android:name="android.permission.VIBRATE" />
+12-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:6:5-66
+12-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:6:22-63
+13    <!-- Wake button only: names the Wi-Fi network so that the Wake-on-LAN packet cannot leave through mobile data -->
+14    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+14-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:8:5-79
+14-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:8:22-76
+15    <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
+16    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+16-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:10:5-71
+16-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:10:22-68
+17    <!--
+18         In-app update opens the browser to the APK URL (no REQUEST_INSTALL_PACKAGES — that blocks sideload on many phones).
+19         Home widgets refresh when the app opens / inexact alarms; no BOOT_COMPLETED (keeps the APK closer to the known-good gtech.19 permission set).
+20    -->
+21
+22
+23    <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
+24    <queries>
+24-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:15:5-19:15
+25        <intent>
+25-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:16:9-18:18
+26            <action android:name="android.speech.RecognitionService" />
+26-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:17:13-72
+26-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:17:21-69
+27        </intent>
+28    </queries>
+29
+30    <application
+30-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:21:5-99:19
+31        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+31-->[androidx.core:core:1.1.0] /home/ubuntu/.gradle/caches/8.11.1/transforms/5aa1b8d54c22f2fbd72c0919fbe6cb14/transformed/core-1.1.0/AndroidManifest.xml:24:18-86
+32        android:extractNativeLibs="true"
+33        android:icon="@mipmap/ic_launcher"
+33-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:22:9-43
+34        android:label="PhoneBox"
+34-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:24:9-33
+35        android:localeConfig="@xml/locales_config"
+35-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:27:9-51
+36        android:networkSecurityConfig="@xml/network_security_config"
+36-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:25:9-69
+37        android:roundIcon="@mipmap/ic_launcher"
+37-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:23:9-48
+38        android:supportsRtl="true"
+38-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:26:9-35
+39        android:theme="@style/Theme.DeskPanel" >
+39-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:28:9-47
+40
+41        <!--
+42             The USB key (UsbKey.kt) for the computer's "adb shell content query". DUMP is held by the adb shell and can't
+43             be granted to an installed app, so no other app on the phone can read it.
+44        -->
+45        <provider
+45-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:32:9-37:65
+46            android:name="net.oxog.phonebox.deskpanel.UsbKeyProvider"
+46-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:33:13-43
+47            android:authorities="net.oxog.phonebox.deskpanel.usb"
+47-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:34:13-66
+48            android:exported="true"
+48-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:35:13-36
+49            android:readPermission="android.permission.DUMP"
+49-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:36:13-61
+50            android:writePermission="android.permission.DUMP" />
+50-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:37:13-62
+51
+52        <activity
+52-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:39:9-63:20
+53            android:name="net.oxog.phonebox.deskpanel.MainActivity"
+53-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:40:13-41
+54            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+54-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:41:13-141
+55            android:exported="true"
+55-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:42:13-36
+56            android:launchMode="singleTask"
+56-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:43:13-44
+57            android:screenOrientation="sensorLandscape" >
+57-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:44:13-56
+58            <intent-filter>
+58-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:45:13-48:29
+59                <action android:name="android.intent.action.MAIN" />
+59-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:46:17-69
+59-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:46:25-66
+60
+61                <category android:name="android.intent.category.LAUNCHER" />
+61-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:47:17-77
+61-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:47:27-74
+62            </intent-filter>
+63            <!--
+64                 Pairing without USB: QR / Copy use phonebox://pair. Optional https landing page is served by this
+65                 fork's agent (or GitHub Pages); the page then offers phonebox://pair.
+66            -->
+67            <intent-filter>
+67-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:51:13-56:29
+68                <action android:name="android.intent.action.VIEW" />
+68-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:52:17-69
+68-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:52:25-66
+69
+70                <category android:name="android.intent.category.DEFAULT" />
+70-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:17-76
+70-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:27-73
+71                <category android:name="android.intent.category.BROWSABLE" />
+71-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:54:17-78
+71-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:54:27-75
+72
+73                <data
+73-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:17-125
+74                    android:host="g-tech-marksman.github.io"
+74-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:46-86
+75                    android:pathPrefix="/phonebox/pair"
+75-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:87-122
+76                    android:scheme="https" />
+76-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:23-45
+77            </intent-filter>
+78            <intent-filter>
+78-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:57:13-62:29
+79                <action android:name="android.intent.action.VIEW" />
+79-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:52:17-69
+79-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:52:25-66
+80
+81                <category android:name="android.intent.category.DEFAULT" />
+81-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:17-76
+81-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:27-73
+82                <category android:name="android.intent.category.BROWSABLE" />
+82-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:54:17-78
+82-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:54:27-75
+83
+84                <data
+84-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:17-125
+85                    android:host="pair"
+85-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:46-86
+86                    android:scheme="phonebox" />
+86-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:55:23-45
+87            </intent-filter>
+88        </activity>
+89        <!--
+90 Settings › Display › "Use as the phone's home screen": enabled by the app itself (off by default). As the home
+91             app the panel starts after a reboot and the Home button returns to it; no root needed.
+92        -->
+93        <activity-alias
+93-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:67:9-77:26
+94            android:name="net.oxog.phonebox.deskpanel.HomeAlias"
+94-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:68:13-38
+95            android:enabled="false"
+95-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:69:13-36
+96            android:exported="true"
+96-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:70:13-36
+97            android:targetActivity="net.oxog.phonebox.deskpanel.MainActivity" >
+97-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:71:13-51
+98            <intent-filter>
+98-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:72:13-76:29
+99                <action android:name="android.intent.action.MAIN" />
+99-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:46:17-69
+99-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:46:25-66
+100
+101                <category android:name="android.intent.category.HOME" />
+101-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:74:17-73
+101-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:74:27-70
+102                <category android:name="android.intent.category.DEFAULT" />
+102-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:17-76
+102-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:53:27-73
+103            </intent-filter>
+104        </activity-alias>
+105
+106        <!--
+107             Quick Settings tile (Edit tiles › PhoneBox): opens the panel. Tiles exist from Android 7.0; below that the
+108             service is disabled (values/bools.xml vs values-v24).
+109        -->
+110        <service
+110-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:81:9-93:19
+111            android:name="net.oxog.phonebox.deskpanel.PanelTile"
+111-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:82:13-38
+112            android:enabled="@bool/quick_settings_tile"
+112-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:83:13-56
+113            android:exported="true"
+113-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:84:13-36
+114            android:icon="@drawable/ic_tile"
+114-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:85:13-45
+115            android:label="PhoneBox"
+115-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:86:13-37
+116            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" >
+116-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:87:13-77
+117            <intent-filter>
+117-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:89:13-91:29
+118                <action android:name="android.service.quicksettings.action.QS_TILE" />
+118-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:90:17-87
+118-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:90:25-84
+119            </intent-filter>
+120
+121            <meta-data
+121-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:92:13-105
+122                android:name="android.service.quicksettings.ACTIVE_TILE"
+122-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:92:24-80
+123                android:value="false" />
+123-->/agent/repos/phonebox/android/app/src/main/AndroidManifest.xml:92:81-102
+124        </service>
+125
+126        <!--
+127             Home-screen widgets temporarily disabled in the published APK (gtech.25): every build that
+128             registered AppWidget components failed to sideload on the user's phone, while gtech.19
+129             (same permissions, no AppWidgets) installs. Code stays under homewidget/ for re-enable.
+130        -->
+131
+132    </application>
+133
+134</manifest>

@@ -1,0 +1,58 @@
+[
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable_ic_launcher_fg.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/drawable/ic_launcher_fg.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-xhdpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-xhdpi/ic_tile.png"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-ldpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-ldpi/ic_tile.png"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/xml_home_widget_info.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/xml/home_widget_info.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/xml_locales_config.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/xml/locales_config.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/layout_home_widget.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/layout/home_widget.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-xxxhdpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-xxxhdpi/ic_tile.png"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-anydpi-v24_ic_tile.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-anydpi-v24/ic_tile.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/xml_network_security_config.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/xml/network_security_config.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-hdpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-hdpi/ic_tile.png"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-mdpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-mdpi/ic_tile.png"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable_home_widget_bg.xml.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-main-5:/drawable/home_widget_bg.xml"
+    },
+    {
+        "merged": "net.oxog.phonebox.deskpanel.app-release-4:/drawable-xxhdpi_ic_tile.png.flat",
+        "source": "net.oxog.phonebox.deskpanel.app-pngs-0:/drawable-xxhdpi/ic_tile.png"
+    }
+]

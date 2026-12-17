@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="net.oxog.phonebox.deskpanel"
+    android:versionCode="57"
+    android:versionName="0.9.29-gtech.26" >
+
+    <uses-sdk
+        android:minSdkVersion="21"
+        android:targetSdkVersion="35" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Wake button only: names the Wi-Fi network so that the Wake-on-LAN packet cannot leave through mobile data -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!--
+         In-app update opens the browser to the APK URL (no REQUEST_INSTALL_PACKAGES — that blocks sideload on many phones).
+         Home widgets refresh when the app opens / inexact alarms; no BOOT_COMPLETED (keeps the APK closer to the known-good gtech.19 permission set).
+    -->
+
+
+    <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+        android:extractNativeLibs="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="PhoneBox"
+        android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.DeskPanel" >
+
+        <!--
+             The USB key (UsbKey.kt) for the computer's "adb shell content query". DUMP is held by the adb shell and can't
+             be granted to an installed app, so no other app on the phone can read it.
+        -->
+        <provider
+            android:name="net.oxog.phonebox.deskpanel.UsbKeyProvider"
+            android:authorities="net.oxog.phonebox.deskpanel.usb"
+            android:exported="true"
+            android:readPermission="android.permission.DUMP"
+            android:writePermission="android.permission.DUMP" />
+
+        <activity
+            android:name="net.oxog.phonebox.deskpanel.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!--
+                 Pairing without USB: QR / Copy use phonebox://pair. Optional https landing page is served by this
+                 fork's agent (or GitHub Pages); the page then offers phonebox://pair.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="g-tech-marksman.github.io"
+                    android:pathPrefix="/phonebox/pair"
+                    android:scheme="https" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="pair"
+                    android:scheme="phonebox" />
+            </intent-filter>
+        </activity>
+        <!--
+ Settings › Display › "Use as the phone's home screen": enabled by the app itself (off by default). As the home
+             app the panel starts after a reboot and the Home button returns to it; no root needed.
+        -->
+        <activity-alias
+            android:name="net.oxog.phonebox.deskpanel.HomeAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity="net.oxog.phonebox.deskpanel.MainActivity" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--
+             Quick Settings tile (Edit tiles › PhoneBox): opens the panel. Tiles exist from Android 7.0; below that the
+             service is disabled (values/bools.xml vs values-v24).
+        -->
+        <service
+            android:name="net.oxog.phonebox.deskpanel.PanelTile"
+            android:enabled="@bool/quick_settings_tile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="PhoneBox"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" >
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
+
+        <!--
+             Home-screen widgets temporarily disabled in the published APK (gtech.25): every build that
+             registered AppWidget components failed to sideload on the user's phone, while gtech.19
+             (same permissions, no AppWidgets) installs. Code stays under homewidget/ for re-enable.
+        -->
+
+    </application>
+
+</manifest>

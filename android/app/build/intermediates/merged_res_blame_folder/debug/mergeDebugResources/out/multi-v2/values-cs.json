@@ -1,0 +1,43 @@
+{
+    "logs": [
+        {
+            "outputFile": "net.oxog.phonebox.deskpanel.app-mergeDebugResources-2:/values-cs/values-cs.xml",
+            "map": [
+                {
+                    "source": "/home/ubuntu/.gradle/caches/8.11.1/transforms/5aa1b8d54c22f2fbd72c0919fbe6cb14/transformed/core-1.1.0/res/values-cs/values-cs.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "100",
+                        "endOffsets": "151"
+                    },
+                    "to": {
+                        "startLines": "14",
+                        "startColumns": "4",
+                        "startOffsets": "1232",
+                        "endColumns": "100",
+                        "endOffsets": "1328"
+                    }
+                },
+                {
+                    "source": "/agent/repos/phonebox/android/app/src/main/res/values-cs/strings.xml",
+                    "from": {
+                        "startLines": "13,7,11,12,10,8,9,3,5,4,6,2,14",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "1198,493,990,1068,844,548,616,116,385,334,434,55,1232",
+                        "endColumns": "33,54,77,129,145,67,227,217,48,50,58,60,194",
+                        "endOffsets": "1227,543,1063,1193,985,611,839,329,429,380,488,111,1422"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,15",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,89,144,222,352,498,566,794,1012,1061,1112,1171,1333",
+                        "endColumns": "33,54,77,129,145,67,227,217,48,50,58,60,194",
+                        "endOffsets": "84,139,217,347,493,561,789,1007,1056,1107,1166,1227,1523"
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,10 @@
+net.oxog.phonebox.deskpanel.app-pngs-0 /agent/repos/phonebox/android/app/build/generated/res/pngs/debug
+net.oxog.phonebox.deskpanel.app-resValues-1 /agent/repos/phonebox/android/app/build/generated/res/resValues/debug
+net.oxog.phonebox.deskpanel.app-packageDebugResources-2 /agent/repos/phonebox/android/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+net.oxog.phonebox.deskpanel.app-packageDebugResources-3 /agent/repos/phonebox/android/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+net.oxog.phonebox.deskpanel.app-debug-4 /agent/repos/phonebox/android/app/build/intermediates/merged_res/debug/mergeDebugResources
+net.oxog.phonebox.deskpanel.app-debug-5 /agent/repos/phonebox/android/app/src/debug/res
+net.oxog.phonebox.deskpanel.app-main-6 /agent/repos/phonebox/android/app/src/main/res
+net.oxog.phonebox.deskpanel.app-core-1.1.0-7 /home/ubuntu/.gradle/caches/8.11.1/transforms/5aa1b8d54c22f2fbd72c0919fbe6cb14/transformed/core-1.1.0/res
+net.oxog.phonebox.deskpanel.app-webkit-1.12.1-8 /home/ubuntu/.gradle/caches/8.11.1/transforms/c40044d78c54fca5aa94b321d2dfbe57/transformed/webkit-1.12.1/res
+net.oxog.phonebox.deskpanel.app-annotation-experimental-1.4.1-9 /home/ubuntu/.gradle/caches/8.11.1/transforms/fecf7cca6183d2f462a3a302949f252f/transformed/annotation-experimental-1.4.1/res
