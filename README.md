@@ -33,10 +33,24 @@ PC stats, AI coding sessions, music and touch controls over USB or Wi-Fi.<br>
 Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</p>
 
 <p align="center">
-  <a href="https://ersinkoc.github.io/phonebox/"><b>Try the live demo</b></a> ·
-  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Download</b></a> ·
+  <a href="#download-android-apk"><b>⬇ Download Android APK</b></a> ·
+  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html"><b>Download page</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a>
 </p>
+
+## Download Android APK
+
+**Latest PhoneBox APK for this fork (0.9.29-gtech.26):**
+
+**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)**
+
+| Link | What it is |
+|---|---|
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable build (`apk-manual-pair-3124`) |
+| [v0.9.29-gtech.26](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.26/PhoneBox-0.9.29-gtech.26.apk) | Same build, versioned filename |
+| [Known-good gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer build will not install |
+
+Uninstall any existing PhoneBox before installing a build with a different signing certificate. Allow **Install unknown apps** for your browser/files app.
 
 <p align="center">
   <a href="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml"><img src="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml/badge.svg" alt="Build status"></a>

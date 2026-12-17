@@ -9,7 +9,7 @@ This fork ships **two** Windows desktop programs. They are not interchangeable:
 
 Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
 
-## Download (v0.9.29-gtech.20)
+## Download (v0.9.29-gtech.26)
 
 ### Agent (on the PC being monitored)
 
@@ -28,9 +28,11 @@ Keep the Android APK; keep the agent. The panel is the Windows counterpart of th
 
 Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.20
 
-Android APK (home widgets + in-app update): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+Android APK (**0.9.29-gtech.26**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
-If Android says **App not installed** over an older PhoneBox: **uninstall** the old app once (signature changed), then install this APK and pair again. Later updates from this fork keep the same signing key.
+Download page: https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html
+
+If Android says **App not installed** over an older PhoneBox: **uninstall** the old app once (signature changed), then install this APK and pair again.
 
 ### Android home-screen widgets
 
