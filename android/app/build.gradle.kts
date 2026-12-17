@@ -17,19 +17,29 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.9.29"
+        versionCode = 57
+        versionName = "0.9.29-gtech.26"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        // Match the known-installable gtech.19 style: Android Debug keystore + (post-sign) v1+v2 only.
+        // gtech.22–24 self-signed / v3 builds failed to sideload on the user's phone.
         val storeFile = signingValue("PHONEBOX_STORE_FILE")
+        val forkDebug = rootProject.file("signing/gtech-debug.keystore")
         if (storeFile != null && file(storeFile).exists()) {
             create("release") {
                 this.storeFile = file(storeFile)
                 storePassword = signingValue("PHONEBOX_STORE_PASSWORD")
                 keyAlias = signingValue("PHONEBOX_KEY_ALIAS")
                 keyPassword = signingValue("PHONEBOX_KEY_PASSWORD")
+            }
+        } else if (forkDebug.exists()) {
+            create("release") {
+                this.storeFile = forkDebug
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
         }
     }
@@ -60,6 +70,7 @@ android {
 }
 
 dependencies {
+    // Keep deps as lean as the known-good gtech.19 APK (androidx.core pulled ProfileInstaller + extra receivers).
     implementation("androidx.webkit:webkit:1.12.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

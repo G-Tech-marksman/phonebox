@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- In-app update opens the browser to the APK URL (no REQUEST_INSTALL_PACKAGES — that blocks sideload on many phones).
+         Home widgets refresh when the app opens / inexact alarms; no BOOT_COMPLETED (keeps the APK closer to the known-good gtech.19 permission set). -->
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
@@ -44,13 +46,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Pairing without USB: the QR code on the computer's settings page. Android 12+ opens unverified https
-                 links in the browser; that page then offers phonebox://pair (the second filter). -->
+            <!-- Pairing without USB: QR / Copy use phonebox://pair. Optional https landing page is served by this
+                 fork's agent (or GitHub Pages); the page then offers phonebox://pair. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="ersinkoc.github.io" android:pathPrefix="/phonebox/pair" />
+                <data android:scheme="https" android:host="g-tech-marksman.github.io" android:pathPrefix="/phonebox/pair" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -89,5 +91,10 @@
             </intent-filter>
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
         </service>
+
+        <!-- Home-screen widgets temporarily disabled in the published APK (gtech.25): every build that
+             registered AppWidget components failed to sideload on the user's phone, while gtech.19
+             (same permissions, no AppWidgets) installs. Code stays under homewidget/ for re-enable. -->
+
     </application>
 </manifest>
