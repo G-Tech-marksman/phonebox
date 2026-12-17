@@ -820,7 +820,6 @@ class MainActivity : Activity(), SensorEventListener {
         hideSystemUi()
         sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         sensors?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        AppUpdate.resumePendingInstall(this)
         maybeCheckAppUpdate()
     }
 

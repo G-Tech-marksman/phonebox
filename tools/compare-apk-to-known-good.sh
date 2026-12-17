@@ -30,9 +30,8 @@ echo "$good_badging" | grep -q "provides-component:'app-widget'" && {
   echo "WARN: known-good unexpectedly has app-widget" >&2
 }
 
-# REQUEST_INSTALL_PACKAGES is allowed (gtech.34+): in-app Check/Update asks to install
-# verified APKs. Still refuse permissions that change background/boot behaviour.
-for perm in SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED; do
+# Match known-good gtech.19 permission set (no REQUEST_INSTALL_PACKAGES / boot / exact-alarm).
+for perm in REQUEST_INSTALL_PACKAGES SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED; do
   echo "$cand_badging" | grep -q "$perm" && {
     echo "FAIL: candidate has $perm" >&2
     exit 1

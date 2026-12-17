@@ -8,20 +8,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- In-app Check/Update: after SHA-256 verify, prompt to allow installs from this app, then open the APK via FileProvider. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- AppWidget components stay out of the published APK: gtech.30/31 advertised
-         provides-component:app-widget while known-good gtech.19/29 did not. -->
+    <!-- Permissions match known-good gtech.19/29 (no REQUEST_INSTALL_PACKAGES).
+         Check/Update opens the download URL after SHA-256 verify.
+         AppWidgets stay out: they advertised provides-component:app-widget and blocked sideload. -->
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
-        </intent>
-        <!-- Package installer for in-app APK updates -->
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
     </queries>
 
@@ -42,17 +36,6 @@
             android:exported="true"
             android:readPermission="android.permission.DUMP"
             android:writePermission="android.permission.DUMP" />
-
-        <!-- Verified APK updates from cacheDir/updates for the system package installer -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="net.oxog.phonebox.deskpanel.updates"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
         <activity
             android:name=".MainActivity"

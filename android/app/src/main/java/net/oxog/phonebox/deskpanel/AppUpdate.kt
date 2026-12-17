@@ -5,13 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,27 +18,22 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 /**
- * In-app APK updates from this fork's GitHub releases. Check compares version names;
- * Update downloads the APK, verifies SHA-256 against the release SUMS when present,
- * asks for REQUEST_INSTALL_PACKAGES / unknown-sources if needed, then opens the local
- * APK via FileProvider for the system installer.
+ * In-app APK updates from this fork's GitHub releases (lean packaging like gtech.19: no
+ * REQUEST_INSTALL_PACKAGES). Check compares version names; Update downloads the APK,
+ * verifies SHA-256 against the release SUMS when present, copies into Downloads, and
+ * opens the download URL for the system installer / browser.
  */
 object AppUpdate {
     const val REPO = "G-Tech-marksman/phonebox"
     /** Stable URL always overwritten with the newest fork APK. */
     const val CANONICAL_APK =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk"
-    private const val UPDATE_AUTHORITY = "net.oxog.phonebox.deskpanel.updates"
-    private const val PREFS = "phonebox_app_update"
-    private const val PREF_PENDING_APK = "pending_apk"
 
     private val io = Executors.newSingleThreadExecutor()
     private val checking = AtomicBoolean(false)
     private val updating = AtomicBoolean(false)
-    private val pendingInstall = AtomicReference<File?>(null)
 
     data class Offer(
         val version: String,
@@ -141,7 +133,7 @@ object AppUpdate {
                 name.equals("PhoneBox.apk", ignoreCase = true) -> {
                     plainUrl = url; plainName = name
                 }
-                // PhoneBox-<digit>.<digit>….apk only — not PhoneBox-debug-* / PhoneBox-19-content-* diagnostics
+                // PhoneBox-<digit>.<digit>….apk only — not PhoneBox-debug-* / PhoneBox-19-content-*
                 isVersionedPhoneApk(name) -> {
                     versionedUrl = url; versionedName = name
                 }
@@ -159,7 +151,7 @@ object AppUpdate {
         return Offer(ver, url, html, current, sha, apkName)
     }
 
-    /** True for release APKs like PhoneBox-0.9.29-gtech.32.apk (not debug/diagnostic names). */
+    /** True for release APKs like PhoneBox-0.9.29-gtech.35.apk (not debug/diagnostic names). */
     fun isVersionedPhoneApk(name: String): Boolean {
         if (!name.startsWith("PhoneBox-", ignoreCase = true) || !name.endsWith(".apk", ignoreCase = true)) return false
         if (name.contains("Agent", ignoreCase = true) || name.contains("Panel", ignoreCase = true)) return false
@@ -225,8 +217,7 @@ object AppUpdate {
 
     /**
      * Downloads the APK, verifies SHA-256 when SUMS exist, refuses a same-version payload,
-     * copies into Downloads when possible, requests install permission if needed, then
-     * opens the local APK with the system package installer.
+     * copies into Downloads when possible, then opens the download URL (no REQUEST_INSTALL_PACKAGES).
      */
     fun downloadAndInstall(activity: Context, offer: Offer) {
         if (!updating.compareAndSet(false, true)) {
@@ -255,116 +246,26 @@ object AppUpdate {
                     }
                 }
                 copyToDownloads(file)
-                rememberPending(app, file)
-                Handler(Looper.getMainLooper()).post {
-                    if (!ensureInstallPermission(activity, file)) {
-                        updating.set(false)
-                        return@post
+                openBrowser(app, offer.apkUrl.ifBlank { CANONICAL_APK })
+                toast(
+                    app,
+                    buildString {
+                        append("PhoneBox ${offer.version}")
+                        if (offer.sha256 != null) append(" SHA-256 OK")
+                        append(" — open the APK to install")
                     }
-                    try {
-                        launchInstaller(activity, file)
-                        toast(
-                            app,
-                            buildString {
-                                append("PhoneBox ${offer.version}")
-                                if (offer.sha256 != null) append(" SHA-256 OK")
-                                append(" — confirm install")
-                            }
-                        )
-                    } catch (e: Exception) {
-                        toast(app, e.message ?: "Could not open installer")
-                        openBrowser(app, offer.apkUrl.ifBlank { CANONICAL_APK })
-                    } finally {
-                        updating.set(false)
-                    }
-                }
+                )
             } catch (e: Exception) {
                 try {
                     openBrowser(app, offer.apkUrl.ifBlank { CANONICAL_APK })
                     toast(app, "Opened download for ${offer.version}: ${e.message}")
                 } catch (_: Exception) {
                     toast(app, e.message ?: "Update failed")
-                } finally {
-                    updating.set(false)
                 }
+            } finally {
+                updating.set(false)
             }
         }
-    }
-
-    /**
-     * After the user returns from Settings › Install unknown apps, resume a pending install.
-     * Call from [android.app.Activity.onResume].
-     */
-    fun resumePendingInstall(activity: Context) {
-        val file = pendingInstall.get()
-            ?: activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(PREF_PENDING_APK, null)?.let { File(it) }
-            ?: return
-        if (!file.isFile || file.length() < 10_000) {
-            clearPending(activity)
-            return
-        }
-        if (!canInstallPackages(activity)) return
-        try {
-            launchInstaller(activity, file)
-            clearPending(activity)
-            toast(activity, "Continue install for ${file.name}")
-        } catch (e: Exception) {
-            toast(activity, e.message ?: "Could not open installer")
-        }
-    }
-
-    fun canInstallPackages(ctx: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= 26) {
-            ctx.packageManager.canRequestPackageInstalls()
-        } else {
-            true
-        }
-    }
-
-    /** Opens the system “allow from this source” screen when needed; returns true when install can proceed now. */
-    private fun ensureInstallPermission(ctx: Context, file: File): Boolean {
-        if (canInstallPackages(ctx)) return true
-        rememberPending(ctx, file)
-        toast(ctx, "Allow PhoneBox to install updates, then return here")
-        try {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${ctx.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ctx.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            ctx.startActivity(
-                Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-        return false
-    }
-
-    private fun launchInstaller(ctx: Context, file: File) {
-        val uri = FileProvider.getUriForFile(ctx, UPDATE_AUTHORITY, file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        ctx.startActivity(intent)
-    }
-
-    private fun rememberPending(ctx: Context, file: File) {
-        pendingInstall.set(file)
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(PREF_PENDING_APK, file.absolutePath)
-            .apply()
-    }
-
-    private fun clearPending(ctx: Context) {
-        pendingInstall.set(null)
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .remove(PREF_PENDING_APK)
-            .apply()
     }
 
     private fun downloadToCache(ctx: Context, offer: Offer): File {
@@ -391,7 +292,7 @@ object AppUpdate {
             if (!dir.exists()) dir.mkdirs()
             file.copyTo(File(dir, file.name), overwrite = true)
         } catch (_: Exception) {
-            // cache copy + FileProvider install is enough
+            // cache copy + browser URL is enough
         }
     }
 
@@ -415,7 +316,7 @@ object AppUpdate {
             ?: "\n(no SUMS on that release — still version-checked)"
         AlertDialog.Builder(activity)
             .setTitle("Update available")
-            .setMessage("Installed: $current\nLatest: ${offer.version}$hashLine\n\nDownload, verify, allow install permission if asked, then confirm install?")
+            .setMessage("Installed: $current\nLatest: ${offer.version}$hashLine\n\nDownload, verify, then install?")
             .setPositiveButton("Update") { _, _ -> downloadAndInstall(activity, offer) }
             .setNeutralButton("Open release") { _, _ ->
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(offer.releaseUrl)))
