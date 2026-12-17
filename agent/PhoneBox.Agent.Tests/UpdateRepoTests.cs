@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -105,6 +107,112 @@ public sealed class UpdateRepoTests
         var picked = UpdateService.PickAgentRelease(doc.RootElement, "win-x64");
         Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
     }
+
+    [Fact]
+    public void SelectAssetsAcceptsPlainPhoneBoxApk()
+    {
+        using var doc = JsonDocument.Parse("""
+            {
+              "tag_name": "v0.9.29-gtech.26",
+              "html_url": "https://example/r/26",
+              "assets": [
+                { "name": "PhoneBox.apk", "browser_download_url": "https://example/PhoneBox.apk" }
+              ]
+            }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("https://example/PhoneBox.apk", r.Apk);
+        Assert.Equal("PhoneBox.apk", UpdateService.AssetName(r.Apk!));
+        Assert.Equal("PhoneBox.apk", UpdateService.ApkLocalName(r));
+    }
+
+    [Fact]
+    public void SelectAssetsPrefersVersionedApkOverPlain()
+    {
+        using var doc = JsonDocument.Parse("""
+            {
+              "tag_name": "v0.9.29-gtech.27",
+              "html_url": "https://example/r/27",
+              "assets": [
+                { "name": "PhoneBox.apk", "browser_download_url": "https://example/PhoneBox.apk" },
+                { "name": "PhoneBox-0.9.29-gtech.27.apk", "browser_download_url": "https://example/versioned.apk" }
+              ]
+            }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("https://example/versioned.apk", r.Apk);
+        Assert.Equal("PhoneBox-0.9.29-gtech.27.apk", UpdateService.ApkLocalName(r));
+    }
+
+    [Fact]
+    public void PickApkReleaseSkipsApkOnlyMirrorTagsAndPicksNewestVersioned()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "apk-manual-pair-3124",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/mirror",
+                "assets": [
+                  { "name": "PhoneBox.apk", "browser_download_url": "https://example/mirror.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.26",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/26",
+                "assets": [
+                  { "name": "PhoneBox-0.9.29-gtech.26.apk", "browser_download_url": "https://example/26.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.27",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/27",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" },
+                  { "name": "PhoneBox-0.9.29-gtech.27.apk", "browser_download_url": "https://example/27.apk" }
+                ]
+              }
+            ]
+            """);
+        var picked = UpdateService.PickApkRelease(doc.RootElement);
+        Assert.NotNull(picked);
+        Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/27.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
+    }
+
+    [Fact]
+    public void PickApkReleaseCanDifferFromAgentRelease()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v0.9.29-gtech.28",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/28",
+                "assets": [
+                  { "name": "PhoneBox-0.9.29-gtech.28.apk", "browser_download_url": "https://example/28.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.27",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/27",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.27", UpdateService.PickAgentRelease(doc.RootElement, "win-x64")!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("v0.9.29-gtech.28", UpdateService.PickApkRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+    }
 }
 
 public sealed class LanAdvertiseTests
@@ -184,6 +292,67 @@ public sealed class LanAdvertiseTests
         }
         Assert.True(Lan.TryProbeBind(System.Net.IPAddress.Loopback, port));
         Assert.False(Lan.TryProbeBind(System.Net.IPAddress.Loopback, 1)); // typically privileged / refused
+    }
+
+    [Theory]
+    [InlineData(0, 100, 0)]
+    [InlineData(50, 100, 50)]
+    [InlineData(100, 100, 100)]
+    [InlineData(1, 3, 33)]
+    public void ProgressPercentMapsBytesTo0Through100(long read, long total, int expected) =>
+        Assert.Equal(expected, UpdateService.ProgressPercent(read, total));
+
+    [Fact]
+    public void ProgressPercentIsNullWithoutATotal() =>
+        Assert.Null(UpdateService.ProgressPercent(10, null));
+
+    [Fact]
+    public void InstallAgentFromZipSwapsFilesInPlace()
+    {
+        var root = Directory.CreateTempSubdirectory("phonebox-zip-upd-").FullName;
+        // Match UpdateService's platform exe name (PhoneBoxAgent.exe on Windows).
+        var exe = OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent";
+        try
+        {
+            var install = Path.Combine(root, "app");
+            var downloads = Path.Combine(root, "updates");
+            Directory.CreateDirectory(install);
+            Directory.CreateDirectory(downloads);
+            File.WriteAllText(Path.Combine(install, exe), "old");
+            File.WriteAllText(Path.Combine(install, "keep.txt"), "stay");
+
+            var staging = Path.Combine(root, "pack");
+            Directory.CreateDirectory(staging);
+            File.WriteAllText(Path.Combine(staging, exe), "new");
+            File.WriteAllText(Path.Combine(staging, "extra.txt"), "added");
+            var zip = Path.Combine(root, "agent.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(staging, zip);
+
+            var cfgPath = Path.Combine(root, "config.json");
+            File.WriteAllText(cfgPath, "{}");
+            var cfg = new ConfigStore(cfgPath);
+            var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
+            var svc = new UpdateService(cfg, adb, new NoopLifetime(), NullLogger<UpdateService>.Instance)
+            {
+                DownloadsDir = downloads,
+                InstallDir = install,
+            };
+            svc.InstallAgentFromZip(zip, "test");
+
+            Assert.Equal("new", File.ReadAllText(Path.Combine(install, exe)));
+            Assert.Equal("added", File.ReadAllText(Path.Combine(install, "extra.txt")));
+            Assert.Equal("stay", File.ReadAllText(Path.Combine(install, "keep.txt")));
+            Assert.True(File.Exists(Path.Combine(install, exe + ".old")));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    private sealed class NoopLifetime : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+        public void StopApplication() { }
     }
 
     [Fact]

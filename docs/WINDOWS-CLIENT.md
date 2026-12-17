@@ -9,25 +9,28 @@ This fork ships **two** Windows desktop programs. They are not interchangeable:
 
 Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
 
-## Download (v0.9.29-gtech.27)
+## Download (v0.9.29-gtech.40)
 
 ### Agent (on the PC being monitored)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.27/PhoneBoxAgent-0.9.29-gtech.27-win-x64.exe) | Portable agent EXE |
-| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.27/PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip) | Agent + third-party notices (**use this for Updates / setup**) |
+| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.40/PhoneBoxAgent-0.9.29-gtech.40-win-x64.exe) | Portable agent EXE |
+| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.40/PhoneBoxAgent-0.9.29-gtech.40-win-x64.zip) | Agent + third-party notices (**use this for Updates / setup.ps1**) |
+| `PhoneBox-…-win-x64-setup.exe` | Per-user Inno setup (from `release-windows-fork` once that workflow is on `main`) |
+
+Settings › Updates: upload that zip (percent progress) or apply from GitHub (same progress bar); the agent restarts after.
 
 ### Panel / monitor client (Windows desk UI — like the APK)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxPanel-0.9.29-gtech.19-win-x64.exe) | Portable panel client from gtech.19 (WebView2) |
-| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBoxPanel-0.9.29-gtech.19-win-x64.zip) | Same panel + sibling `www` folder |
+| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.40/PhoneBoxPanel-0.9.29-gtech.40-win-x64.exe) | Portable panel client (WebView2) |
+| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.40/PhoneBoxPanel-0.9.29-gtech.40-win-x64.zip) | Same panel + sibling `www` folder |
 
-Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.27
+Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.40
 
-Android APK (**0.9.29-gtech.27**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+Android APK (canonical **gtech.19**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
 Download page: https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html
 
@@ -57,7 +60,7 @@ The app checks GitHub for a newer release. When one exists, the clock status lin
 Optional PowerShell (agent):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.ps1))) -Yes -Version 0.9.29-gtech.20
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/main/setup.ps1))) -Yes -Version 0.9.29-gtech.40
 ```
 
 ## Install the Windows panel (monitor client)

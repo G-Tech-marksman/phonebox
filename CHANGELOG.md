@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.40 — 2026-12-17
+
+**Settings › Updates**
+- Restored **Check now / Update now** (GitHub agent + phone) alongside zip upload.
+- Restored **Check latest APK / Download latest APK** for sideload (no USB).
+- Zip upload, percent progress (zip + GitHub), and restart after successful updates remain.
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build.
+
+## 0.9.29-gtech.39 — 2026-12-17
+
+**Settings › Updates**
+- Upload a `PhoneBoxAgent-*-*.zip` from this PC with a percent progress bar.
+- GitHub release downloads show the same percent progress while applying an update.
+- The agent restarts after a successful update (GitHub apply or zip upload).
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build; this release ships Windows agent installers for the Updates work.
+
 **Widgets**
 - Discord on Windows: **Choose on PC** (screen share) brings Discord's window to the front. Discord draws its picker
   inside its own window, so with Discord minimized, behind other windows or in the tray the button seemed to do
