@@ -130,38 +130,20 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             var updates = cfg.Get().Updates;
             var repo = NormalizeRepo(updates.Repo) ?? "G-Tech-marksman/phonebox";
             var branch = string.IsNullOrWhiteSpace(updates.Branch) ? null : updates.Branch.Trim();
-            JsonElement r;
-            if (branch is null)
+            // Never trust /releases/latest alone: APK-only tags (gtech.20+) were marked Latest and left the
+            // agent with no zip, so Update now could not move past the last agent-capable release (gtech.19).
+            using var list = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases?per_page=40", ct));
+            JsonElement? r = PickAgentRelease(list.RootElement, AppPaths.Rid, branch);
+            if (r is null)
             {
-                using var doc = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
-                r = doc.RootElement.Clone();
+                using var latest = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
+                r = latest.RootElement.Clone();
             }
-            else
-            {
-                // Prefer a release built from the configured branch; otherwise fall back to the repo's latest.
-                using var list = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases?per_page=30", ct));
-                JsonElement? match = null;
-                foreach (var item in list.RootElement.EnumerateArray())
-                {
-                    if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
-                    var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
-                    if (string.Equals(target, branch, StringComparison.OrdinalIgnoreCase))
-                    {
-                        match = item.Clone();
-                        break;
-                    }
-                }
-                if (match is { } found) r = found;
-                else
-                {
-                    using var latest = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
-                    r = latest.RootElement.Clone();
-                }
-            }
-            foreach (var a in r.GetProperty("assets").EnumerateArray())
+            var release = r.Value;
+            foreach (var a in release.GetProperty("assets").EnumerateArray())
                 if (a.GetProperty("browser_download_url").GetString() is { } url && a.TryGetProperty("url", out var api) && api.GetString() is { } apiUrl)
                     _apiUrls[url] = apiUrl;
-            _latest = SelectAssets(r, AppPaths.Rid);
+            _latest = SelectAssets(release, AppPaths.Rid);
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _error = null;
             _state = "idle";
@@ -173,6 +155,40 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             _error = "Update check failed: " + RedactToken(ex.Message);
             _state = "idle";
         }
+    }
+
+    /// <summary>
+    /// Newest non-draft release that includes a PhoneBoxAgent zip (or macOS dmg) for <paramref name="rid"/>.
+    /// When <paramref name="branch"/> is set, only releases targeting that commitish are considered first; if none
+    /// have an agent package, falls back to any branch.
+    /// </summary>
+    public static JsonElement? PickAgentRelease(JsonElement releases, string rid, string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? bestAny = null;
+        string? bestAnyVer = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, rid);
+            var hasAgent = selected.AgentZip is not null || selected.AgentDmg is not null;
+            if (!hasAgent) continue;
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+            if (bestAnyVer is null || Newer(selected.Version, bestAnyVer))
+            {
+                bestAny = item.Clone();
+                bestAnyVer = selected.Version;
+            }
+        }
+        return best ?? bestAny;
     }
 
     /// <summary>

@@ -134,15 +134,8 @@ function Get-LatestVersion {
             if (Test-AgentReleaseAsset $release) { return [string]$release.tag_name }
         }
     } catch { }
-    # The API allows 60 requests an hour per address; the release page redirects to the newest tag as well.
-    $request = [System.Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
-    $request.AllowAutoRedirect = $false
-    $request.Method = 'HEAD'
-    $request.UserAgent = 'phonebox-setup'
-    $response = $request.GetResponse()
-    try { $location = [string]$response.Headers['Location'] } finally { $response.Close() }
-    if ($location -match '/tag/([^/?#]+)$') { return $Matches[1] }
-    throw "Could not find a PhoneBox agent release on https://github.com/$Repo/releases. Check the internet connection, or pass -Version (for example -Version 0.9.29)."
+    # Do not fall back to /releases/latest by redirect: that tag may be APK-only (no PhoneBoxAgent zip).
+    throw "Could not find a PhoneBox agent release (a tag with PhoneBoxAgent-*-win-x64.zip) on https://github.com/$Repo/releases. Check the internet connection, or pass -Version (for example -Version 0.9.29-gtech.19)."
 }
 
 function Assert-Checksum([string]$File, [string]$SumsFile) {

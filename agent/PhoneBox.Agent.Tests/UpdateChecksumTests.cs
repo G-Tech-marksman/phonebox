@@ -401,6 +401,9 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var u = request.RequestUri!.AbsoluteUri;
+            // CheckCoreAsync lists /releases?per_page=… first (skip APK-only tags), then may fall back to /releases/latest.
+            if (u.Contains("/releases?", StringComparison.Ordinal) || u.EndsWith("/releases", StringComparison.Ordinal))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[" + relJson + "]", Encoding.UTF8, "application/json") });
             if (u.EndsWith("/releases/latest"))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(relJson, Encoding.UTF8, "application/json") });
             if (u.EndsWith(".txt"))
