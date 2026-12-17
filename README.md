@@ -40,39 +40,21 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
+**Working build (use this):** known-good **gtech.19** — verified on-device (TRY1).
 
-**Signing hard limit (confirmed TRY1-only installs):** the gtech.19 / TRY1 private key (`f947…`) is **gone**. Check/Update cannot be shipped under that cert without the keystore. Widgets are **cancelled**. Practical options: (1) stay on TRY1/g19; (2) try [TRY5 new app id Check/Update](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.38/TRY5-CheckUpdate-new-appid-gtech38.apk) (`net.oxog.phonebox.gtech`); (3) if you still have the old `~/.android/debug.keystore` that produced `f947…`, provide it and we re-sign Check/Update under TRY1 cert.
-
-**gtech.36 failed after uninstall.** Use the install try-pack (uninstall PhoneBox first, try in order):
-
-1. [TRY1 known-good g19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY1-KNOWN-INSTALLS-gtech19.apk) — must install
-2. [TRY2 g19 content + release cert](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY2-g19-content-release-signed.apk)
-3. [TRY3 gtech.37 Check/Update](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY3-gtech37-checkupdate-pinned.apk)
-
-Tell us which TRY number installs. Widgets still parked.
-
-**On gtech.19 now?** Its signing key (`f947…`) is **gone** — you cannot update-over to Check/Update without a **one-time uninstall**. Then install **gtech.36** (pinned key `8976…`); later Check/Update needs no uninstall. Home widgets stay parked (they blocked sideload vs g19).
-
-1. Settings → Apps → PhoneBox → **Uninstall**
-2. Install: [PhoneBox-0.9.29-gtech.36.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk)
-3. In the app: **Check for update** (version + SHA-256)
-
-Still need the old APK only: [gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) (SHA-256 `c6af5b66…`).
-
-**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
-**[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
+**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)**
 
 | Link | What it is |
 |---|---|
-| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.36 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk) | Same APK, versioned filename |
-| [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Known-good gtech.19 (`apk-manual-pair-3124`) |
+| [v0.9.29-gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Same APK on the version tag |
 
-**Signing (update-over-install):** every APK from **gtech.21** onward is pinned to one fork certificate (`89764cf7…`). Install/update those over each other without uninstalling. **gtech.19** used a different ephemeral key (`f94704f2…`, private key not recoverable) — if that build is still installed, uninstall **once**, then install this APK; later Check/Update stays on the pinned key.
+SHA-256: `c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87` · cert `f94704f2…`
+
+Later fork builds (Check/Update / widgets / other signing keys) **do not install** on this phone — experiments stopped. Stay on gtech.19.
 
 Allow **Install unknown apps** for your browser/Files app.
 
-Fallback that still uses the old key (no in-app Check for update): [gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk).
 
 <p align="center">
   <a href="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml"><img src="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
