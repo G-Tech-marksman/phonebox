@@ -15,9 +15,9 @@ Keep the Android APK; keep the agent. The panel is the Windows counterpart of th
 
 | Artifact | Use |
 |---|---|
-| [PhoneBox-…-win-x64-setup.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.39/PhoneBox-0.9.29-gtech.39-win-x64-setup.exe) | Per-user setup EXE (no admin) |
 | [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.39/PhoneBoxAgent-0.9.29-gtech.39-win-x64.exe) | Portable agent EXE |
 | [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.39/PhoneBoxAgent-0.9.29-gtech.39-win-x64.zip) | Agent + third-party notices (**use this for Updates / setup.ps1**) |
+| `PhoneBox-…-win-x64-setup.exe` | Per-user Inno setup (from `release-windows-fork` once that workflow is on `main`) |
 
 Settings › Updates: upload that zip (percent progress) or apply from GitHub (same progress bar); the agent restarts after.
 
