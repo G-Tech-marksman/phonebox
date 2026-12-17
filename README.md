@@ -40,7 +40,11 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Canonical download (installs):** known-good **gtech.19** APK (same bytes that already work on this phone). Later fork builds (gtech.21+) use a different signing key — “App not installed” when updating over g19 is a signature conflict; uninstall once before migrating.
+**Canonical download (installs):** known-good **gtech.19** (verified SHA-256 `c6af5b66…`).
+
+If the phone still says **App not installed**: uninstall PhoneBox first (a newer versionCode blocks downgrade), then use the cache-busting file:
+[PhoneBox-INSTALL-gtech19-c6af5b66.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox-INSTALL-gtech19-c6af5b66.apk)
+or `adb uninstall net.oxog.phonebox.deskpanel` then `adb install -r` that APK.
 
 **[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
 **[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
