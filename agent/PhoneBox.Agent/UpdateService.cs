@@ -771,19 +771,39 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// </summary>
     internal static Release SelectAssets(JsonElement release, string rid)
     {
-        string? apk = null, zip = null, sums = null, dmg = null;
+        string? apkVersioned = null, apkPlain = null, zip = null, sums = null, dmg = null;
         foreach (var a in release.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
             var url = a.GetProperty("browser_download_url").GetString();
-            if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) apk = url;
+            // Prefer PhoneBox-<semver>.apk over PhoneBox.apk. Ignore PhoneBox-debug-* /
+            // PhoneBox-19-content-* diagnostics (they match a naive PhoneBox-*.apk prefix and break SUMS checks).
+            if (IsPhoneBoxApkAsset(name))
+            {
+                if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) apkPlain = url;
+                else apkVersioned = url;
+            }
             if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.zip", StringComparison.OrdinalIgnoreCase)) zip = url;
             if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.dmg", StringComparison.OrdinalIgnoreCase)) dmg = url;
             if (name.StartsWith("SHA256SUMS-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) sums = url;
+            // Canonical mirror releases may ship a plain SHA256SUMS.txt next to PhoneBox.apk
+            if (sums is null && name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = url;
         }
         var tag = release.GetProperty("tag_name").GetString() ?? "";
-        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk, zip, sums, dmg);
+        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apkVersioned ?? apkPlain, zip, sums, dmg);
     }
+
+    /// <summary>
+    /// True for <c>PhoneBox.apk</c> or <c>PhoneBox-&lt;digit&gt;.&lt;digit&gt;…apk</c> (release builds).
+    /// False for diagnostics like <c>PhoneBox-debug-*.apk</c> or <c>PhoneBox-19-content-*.apk</c>.
+    /// </summary>
+    internal static bool IsPhoneBoxApkAsset(string name) =>
+        name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+            && name.Length > "PhoneBox-X.Y.apk".Length
+            && char.IsAsciiDigit(name["PhoneBox-".Length])
+            && name.IndexOf('.', "PhoneBox-".Length) > "PhoneBox-".Length);
 
     /// <summary>
     /// The phones to update: all connected ones, or, when the app the phones report is already current, only those whose

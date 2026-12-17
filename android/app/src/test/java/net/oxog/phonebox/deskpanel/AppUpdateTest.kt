@@ -34,4 +34,14 @@ class AppUpdateTest {
         )
         assertNull(AppUpdate.parseSums(text, "PhoneBox.apk"))
     }
+
+    @Test
+    fun versionedPhoneApkIgnoresDiagnostics() {
+        assertTrue(AppUpdate.isVersionedPhoneApk("PhoneBox-0.9.29-gtech.32.apk"))
+        assertTrue(AppUpdate.isVersionedPhoneApk("PhoneBox-0.9.9.apk"))
+        assertFalse(AppUpdate.isVersionedPhoneApk("PhoneBox.apk"))
+        assertFalse(AppUpdate.isVersionedPhoneApk("PhoneBox-debug-manual-pair.apk"))
+        assertFalse(AppUpdate.isVersionedPhoneApk("PhoneBox-19-content-pinned-key.apk"))
+        assertFalse(AppUpdate.isVersionedPhoneApk("PhoneBoxAgent-0.9.29-gtech.32-win-x64.zip"))
+    }
 }

@@ -1,0 +1,4 @@
+# Pinned fork APK signing certificate (SHA-256, lowercase hex, no colons).
+# All published PhoneBox APKs must match this fingerprint so updates install over the previous build.
+# Do not rotate this key. gtech.19 used a different ephemeral VM debug key (f94704f2…) that is not recoverable.
+89764cf74fd55f02dc6849eb53d23ebdab1d21f632368e31b9f5b45ef30f9db4

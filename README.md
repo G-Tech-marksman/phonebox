@@ -40,20 +40,21 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Latest for this fork (0.9.29-gtech.29):** lean APK (gtech.19-style) + in-app **Check for update** (version + SHA-256).
+**Working build (use this):** known-good **gtech.19** — verified on-device (TRY1).
 
-**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
-**[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
+**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)**
 
 | Link | What it is |
 |---|---|
-| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
-| [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Known-good gtech.19 (`apk-manual-pair-3124`) |
+| [v0.9.29-gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Same APK on the version tag |
 
-**If install fails (“App not installed”):** Settings → Apps → **PhoneBox** → **Uninstall**, then install again. Older gtech.19 used a different signing key; Android blocks update-install across keys. This is one-time — later updates keep the same key. Allow **Install unknown apps** for your browser/Files app.
+SHA-256: `c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87` · cert `f94704f2…`
 
-Fallback that still uses the old key (no in-app Check for update): [gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk).
+Later fork builds (Check/Update / widgets / other signing keys) **do not install** on this phone — experiments stopped. Stay on gtech.19.
+
+Allow **Install unknown apps** for your browser/Files app.
+
 
 <p align="center">
   <a href="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml"><img src="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml/badge.svg" alt="Build status"></a>

@@ -8,8 +8,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- In-app Check/Update: version compare + SHA-256 when SUMS exist; opens the download URL
-         (no REQUEST_INSTALL_PACKAGES — that blocked sideload on the user's phone). Lean like gtech.19. -->
+    <!-- Permissions match known-good gtech.19/29 (no REQUEST_INSTALL_PACKAGES).
+         Check/Update opens the download URL after SHA-256 verify.
+         AppWidgets stay out: they advertised provides-component:app-widget and blocked sideload. -->
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
@@ -91,6 +92,11 @@
             </intent-filter>
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
         </service>
+
+        <!-- Home-screen AppWidgets intentionally not registered in the published APK (gtech.32+).
+             Known-good gtech.19/29 have no provides-component:app-widget; gtech.30/31 that
+             registered HomeWidgetProvider failed to install on the user's phone. Source remains
+             under homewidget/ for a later re-enable after a clean sideload is confirmed. -->
 
     </application>
 </manifest>
