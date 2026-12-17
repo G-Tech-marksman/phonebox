@@ -1049,6 +1049,10 @@ nav a.on::before { color: var(--accent); }
         <p class="hint" style="margin:8px 0 0"><span data-i18n="s.upd.checking">Checking</span> <code id="updRepo">—</code> <span id="updBranchHint"></span></p>
         <dl id="updInfo"></dl>
         <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.apkTitle">Phone app (APK)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Same GitHub releases as agent updates, but for the latest PhoneBox.apk or PhoneBox-version.apk asset. Check finds it; Download saves the APK on this PC for sideload (no USB required).</p>
+        <dl id="updApkInfo"></dl>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updApkCheck" data-i18n="s.upd.apkCheck">Check latest APK</button><button class="btn primary" id="updApkDownload" hidden data-i18n="s.upd.apkDownload">Download latest APK</button><span class="hint" id="updApkState"></span></div>
       </div>
     </section>
 
@@ -4299,6 +4303,7 @@ function renderUpdate(u) {
     ? t('s.upd.branchActive', { branch: u.branch || cfg.updates.branch })
     : (u.hasToken || cfg.updates?.token ? t('s.upd.tokenSet') : '');
   const line = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
+  const apkVer = s.apkLatest || null;
   $('updInfo').replaceChildren(
     ...line(t('s.upd.currentAgent'), s.agentVersion + (u.installed ? '' : ' · ' + t('s.adv.notInstalledCopy'))),
     ...line(t('s.upd.currentApp'), s.appVersion || t('s.adv.notSeenYet')),
@@ -4307,13 +4312,22 @@ function renderUpdate(u) {
       : '—'),
     ...line(t('s.adv.agent'), s.agentUpdate ? `${s.agentVersion} → ${s.latest}` : t('s.adv.upToDate')),
     ...line(t('s.adv.phoneApp'), s.appVersion
-      ? (s.appUpdate ? `${s.appVersion} → ${s.latest} ` + t('s.adv.needsUsb') : t('s.adv.upToDate'))
+      ? (s.appUpdate ? `${s.appVersion} → ${apkVer || s.latest} ` + t('s.adv.needsUsb') : t('s.adv.upToDate'))
       : t('s.adv.notSeenYet')),
     ...line(t('s.adv.lastCheck'), s.lastCheck ? new Date(s.lastCheck).toLocaleString() : t('s.adv.notYet')));
+  const apkLines = [];
+  if (apkVer) {
+    apkLines.push(...line(t('s.upd.apkAvailable'), apkVer + (s.apkName ? ` · ${s.apkName}` : '')));
+    if (s.appVersion) apkLines.push(...line(t('s.upd.apkOnPhone'), s.appUpdate ? `${s.appVersion} → ${apkVer}` : t('s.adv.upToDate')));
+  } else {
+    apkLines.push(...line(t('s.upd.apkAvailable'), t('s.adv.notYet')));
+  }
+  $('updApkInfo').replaceChildren(...apkLines);
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
   const canApply = agentUpdate || !!s.appUpdate;
   $('updApply').hidden = !canApply;
+  $('updApkDownload').hidden = !s.apkUrl;
   // portable / non-install folder: offer the GitHub release page so the user can still download
   const open = $('updOpen');
   const showOpen = !!(s.releaseUrl && s.agentUpdate && !u.installed);
@@ -4328,11 +4342,13 @@ function renderUpdate(u) {
   top.replaceChildren(icon('download', 'm'), h('span', { class: 'lbl' }, label));
   top.setAttribute('aria-label', label);
   top.title = [agentUpdate && `${t('s.adv.agent')}: ${s.agentVersion} → ${s.latest}`,
-    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${s.latest}`].filter(Boolean).join('\n');
+    s.appUpdate && `${t('s.adv.phoneApp')}: ${s.appVersion} → ${apkVer || s.latest}`].filter(Boolean).join('\n');
   let state = s.error ? s.error : s.state !== 'idle' ? s.state + '…' : '';
   if (!state && s.agentUpdate && !u.installed)
     state = 'This copy is not in the install folder, so it cannot update itself — use Open on GitHub or run setup.ps1.';
   $('updState').textContent = state;
+  if (s.state === 'downloading phone app') $('updApkState').textContent = t('s.upd.apkDownloading');
+  else if (!$('updApkState').dataset.sticky) $('updApkState').textContent = '';
 }
 $('updCheck').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
@@ -4340,11 +4356,50 @@ $('updCheck').onclick = async () => {
   await fetch('/api/update/check', { method: 'POST' });
   loadInfo();
 };
+$('updApkCheck').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  delete $('updApkState').dataset.sticky;
+  $('updApkState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updApkState').textContent = s?.apkLatest
+    ? t('s.upd.apkFound', { v: s.apkLatest, name: s.apkName || 'PhoneBox.apk' })
+    : (s?.error || t('s.upd.apkNone'));
+};
+$('updApkDownload').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  const btn = $('updApkDownload');
+  btn.disabled = true;
+  $('updApkState').dataset.sticky = '1';
+  $('updApkState').textContent = t('s.upd.apkDownloading');
+  try {
+    const r = await fetch('/api/update/apk');
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      $('updApkState').textContent = j.error || t('s.upd.apkFail');
+      return;
+    }
+    const blob = await r.blob();
+    const name = (r.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/i)?.[1]
+      || lastUpdateStatus?.status?.apkName || 'PhoneBox.apk';
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+    $('updApkState').textContent = t('s.upd.apkSaved', { name });
+    toast(t('s.upd.apkSaved', { name }));
+  } catch (_) {
+    $('updApkState').textContent = t('s.upd.apkFail');
+  } finally {
+    btn.disabled = false;
+    loadInfo();
+  }
+};
 async function confirmAndApplyUpdate() {
   // the agent restarts when it updates: unsaved changes would be lost
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
   const s = lastUpdateStatus?.status;
-  const ver = s?.latest || '?';
+  const ver = (s?.agentUpdate && lastUpdateStatus?.installed ? s.latest : null) || s?.apkLatest || s?.latest || '?';
   if (!window.confirm(t('s.upd.confirm', { v: ver }))) return;
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
