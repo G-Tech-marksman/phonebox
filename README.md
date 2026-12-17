@@ -40,15 +40,17 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Latest PhoneBox APK for this fork (0.9.29-gtech.26):**
+**Latest for this fork (0.9.29-gtech.27):**
 
-**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)**
+**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
+**[⬇ Windows agent zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.27/PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip)**
 
 | Link | What it is |
 |---|---|
-| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable build (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.26](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.26/PhoneBox-0.9.29-gtech.26.apk) | Same build, versioned filename |
-| [Known-good gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer build will not install |
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
+| [v0.9.29-gtech.27 agent](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.27/PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip) | Windows agent (Settings → Updates / setup) |
+| [v0.9.29-gtech.27 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.27/PhoneBox-0.9.29-gtech.27.apk) | Same APK, versioned filename |
+| [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
 
 Uninstall any existing PhoneBox before installing a build with a different signing certificate. Allow **Install unknown apps** for your browser/files app.
 

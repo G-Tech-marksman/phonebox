@@ -169,14 +169,7 @@ for r in releases:
       print(r.get("tag_name") or ""); sys.exit(0)
 ' 2>/dev/null)" || v=""
   fi
-  if [ -z "$v" ]; then
-    v="$(download_text "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
-      | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)" || v=""
-  fi
-  # the API allows 60 requests an hour per address; the release page redirects to the newest tag as well
-  if [ -z "$v" ] && have curl; then
-    v="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null | sed -n 's#.*/tag/##p')" || v=""
-  fi
+  # Do not fall back to /releases/latest: that tag may be APK-only (no PhoneBoxAgent zip).
   printf '%s' "$v"
 }
 

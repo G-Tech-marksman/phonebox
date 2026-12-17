@@ -42,6 +42,69 @@ public sealed class UpdateRepoTests
         Assert.False(UpdateService.AppCurrentOn("versionName=0.9.29-gtech.14", "0.9.29-gtech.15"));
         Assert.True(UpdateService.AppCurrentOn("versionName=0.9.30", "0.9.29-gtech.15"));
     }
+
+    [Fact]
+    public void PickAgentReleaseSkipsApkOnlyLatest()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v0.9.29-gtech.26",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/26",
+                "assets": [
+                  { "name": "PhoneBox-0.9.29-gtech.26.apk", "browser_download_url": "https://example/26.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.19",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/19",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.19-win-x64.zip", "browser_download_url": "https://example/19.zip" },
+                  { "name": "PhoneBox-0.9.29-gtech.19.apk", "browser_download_url": "https://example/19.apk" }
+                ]
+              }
+            ]
+            """);
+        var picked = UpdateService.PickAgentRelease(doc.RootElement, "win-x64");
+        Assert.NotNull(picked);
+        Assert.Equal("v0.9.29-gtech.19", picked!.Value.GetProperty("tag_name").GetString());
+        var assets = UpdateService.SelectAssets(picked.Value, "win-x64");
+        Assert.NotNull(assets.AgentZip);
+        Assert.Equal("0.9.29-gtech.19", assets.Version);
+    }
+
+    [Fact]
+    public void PickAgentReleasePrefersNewerAgentCapableBuild()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v0.9.29-gtech.27",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/27",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.19",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/19",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.19-win-x64.zip", "browser_download_url": "https://example/19.zip" }
+                ]
+              }
+            ]
+            """);
+        var picked = UpdateService.PickAgentRelease(doc.RootElement, "win-x64");
+        Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
+    }
 }
 
 public sealed class LanAdvertiseTests
