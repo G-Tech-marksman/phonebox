@@ -40,6 +40,14 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
+**gtech.36 failed after uninstall.** Use the install try-pack (uninstall PhoneBox first, try in order):
+
+1. [TRY1 known-good g19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY1-KNOWN-INSTALLS-gtech19.apk) — must install
+2. [TRY2 g19 content + release cert](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY2-g19-content-release-signed.apk)
+3. [TRY3 gtech.37 Check/Update](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY3-gtech37-checkupdate-pinned.apk)
+
+Tell us which TRY number installs. Widgets still parked.
+
 **On gtech.19 now?** Its signing key (`f947…`) is **gone** — you cannot update-over to Check/Update without a **one-time uninstall**. Then install **gtech.36** (pinned key `8976…`); later Check/Update needs no uninstall. Home widgets stay parked (they blocked sideload vs g19).
 
 1. Settings → Apps → PhoneBox → **Uninstall**
