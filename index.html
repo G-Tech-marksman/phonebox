@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PhoneBox — G-Tech fork</title>
+  <title>PhoneBox — install try-pack</title>
   <style>
     :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background: radial-gradient(1200px 600px at 20% -10%, #1c2a3a, var(--bg)); color: var(--fg); min-height: 100vh; }
     main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-    h1 { font-size: 2.2rem; margin: 0 0 .4rem; }
+    h1 { font-size: 2rem; margin: 0 0 .4rem; }
     p, li { color: var(--muted); line-height: 1.5; }
     .card { background: var(--card); border: 1px solid #2a3644; border-radius: 12px; padding: 1.25rem 1.35rem; margin: 1.25rem 0; }
-    .btn { display:inline-block; margin: .4rem .5rem .4rem 0; padding: .7rem 1.1rem; border-radius: 8px; background: var(--accent); color: #061018; text-decoration: none; font-weight: 650; }
+    .btn { display:inline-block; margin: .35rem .45rem .35rem 0; padding: .65rem 1rem; border-radius: 8px; background: var(--accent); color: #061018; text-decoration: none; font-weight: 650; }
     .btn.secondary { background: transparent; color: var(--fg); border: 1px solid #3a4a5c; }
-    .meta, code { font-size: .92rem; }
+    .meta, code { font-size: .88rem; }
     a { color: var(--accent); }
     .warn { border-color: #5a4a20; background: #2a2414; }
     .warn p, .warn li { color: #e8d9a8; }
@@ -22,31 +22,42 @@
 </head>
 <body>
 <main>
-  <h1>PhoneBox</h1>
-  <p>G-Tech-marksman fork — Android APK.</p>
+  <h1>PhoneBox install try-pack</h1>
+  <p>gtech.36 still said <b>App not installed</b> after uninstall. Try these in order. Uninstall PhoneBox before each try.</p>
 
   <div class="card warn">
-    <p><b>Want Check for update?</b> gtech.19’s signing key is <b>not recoverable</b>. You cannot update-over from g19.</p>
-    <ol>
-      <li>Settings → Apps → <b>PhoneBox</b> → <b>Uninstall</b> (once)</li>
-      <li>Install <b>gtech.36</b> below (pinned key)</li>
-      <li>Later updates: in-app <b>Check for update</b> — no more uninstall</li>
-    </ol>
-    <p>Home widgets stay off in this build (they previously blocked install). Can re-enable after you’re stable on the pinned key.</p>
+    <p><b>Please reply with which TRY number installs</b> (1, 2, 2b, 3, or 4). That tells us if the problem is leftover package, signing, or Check/Update content.</p>
   </div>
 
   <div class="card">
-    <p><b>After uninstall → Check/Update (gtech.36)</b></p>
-    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk">⬇ Install gtech.36</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox-AFTER-UNINSTALL-gtech.36.apk">Same APK (alternate name)</a>
-    <p class="meta">SHA-256: <code>4a1a6381706b12935dd28069a50b1e6c5ae850da1a7add268989e597d75d51db</code><br>
-      Cert: <code>89764cf7…</code> · adb: <code>adb uninstall net.oxog.phonebox.deskpanel</code> then <code>adb install -r PhoneBox-0.9.29-gtech.36.apk</code></p>
+    <p><b>TRY1 — known-good gtech.19</b> (must work)</p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY1-KNOWN-INSTALLS-gtech19.apk">⬇ TRY1</a>
+    <p class="meta">SHA-256 <code>c6af5b66…</code> · if this fails, PhoneBox is not fully removed</p>
+  </div>
+  <div class="card">
+    <p><b>TRY2 — g19 content + PhoneBox release cert</b></p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY2-g19-content-release-signed.apk">⬇ TRY2</a>
+    <p class="meta">Same bytes as g19, different signature (not Android Debug)</p>
+  </div>
+  <div class="card">
+    <p><b>TRY2b — g19 content + pinned debug cert</b></p>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY2b-g19-content-pinned-debug.apk">⬇ TRY2b</a>
+  </div>
+  <div class="card">
+    <p><b>TRY3 — gtech.37 Check/Update</b> (g19 packaging shape, rebuilt from g29)</p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY3-gtech37-checkupdate-pinned.apk">⬇ TRY3</a>
+    <p class="meta">SHA-256 <code>1d987170e57fe5893724b61a98a7a3fa5a9dabdde1f3ad606a221279df9b22d5</code></p>
+  </div>
+  <div class="card">
+    <p><b>TRY4 — gtech.37 + release cert</b></p>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY4-gtech37-checkupdate-release.apk">⬇ TRY4</a>
   </div>
 
   <div class="card">
-    <p><b>Stay on known-good gtech.19</b> (no Check/Update)</p>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Download gtech.19</a>
-    <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code></p>
+    <p><b>adb</b></p>
+    <p><code>adb uninstall net.oxog.phonebox.deskpanel</code><br>
+       <code>adb shell pm list packages | grep phonebox</code> ← must print nothing<br>
+       <code>adb install -r TRY1-KNOWN-INSTALLS-gtech19.apk</code></p>
   </div>
 </main>
 </body>
