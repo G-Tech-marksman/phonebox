@@ -732,6 +732,7 @@
       'wx.severeHail': 'Severe hail',
       'wx.feelsLike': 'Feels like {deg}°',
       'status.waitingCount': '{n} waiting',
+      'panel.checkUpdate': 'Check for update',
       'status.updateUsb': '⬆ {version}: plug in USB to update',
       'status.updateAvailable': '⬆ {version} available',
       'status.updateDownload': '⬇ tap to install {version}',

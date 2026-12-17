@@ -284,9 +284,11 @@ body.offline #offline { display: flex; align-items: center; gap: 5px; }
 #manualPair { top: 38px; }
 #wake { top: 38px; }
 body.offline #manualPair:not([hidden]) ~ #wake:not([hidden]) { top: 90px; }
-body.night #manualPair, body.night #wake { z-index: 31; }
-#manualPair[hidden], #wake[hidden] { display: none; }
-#manualPair button, #wake button { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1); color: var(--text); font-size: 14px; font-weight: 600; }
+body.night #manualPair, body.night #wake, body.night #appUpdate { z-index: 31; }
+#manualPair[hidden], #wake[hidden], #appUpdate[hidden] { display: none; }
+#manualPair button, #wake button, #appUpdate button { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1); color: var(--text); font-size: 14px; font-weight: 600; }
+/* In-app APK Check/Update — always reachable on Android, away from the offline stack */
+#appUpdate { position: fixed; right: var(--pad-r); bottom: 16px; z-index: 6; display: flex; flex-direction: column; align-items: flex-end; max-width: 280px; }
 #wake button:disabled { opacity: .6; }
 /* opaque backing: the note is the one message that says what to check, and it can sit over the media widget's own text */
 #wake .note { font-size: 12px; color: var(--text); text-align: start; padding: 8px 12px; border-radius: 12px; background: rgba(24, 24, 28, .96); border: 1px solid rgba(255, 255, 255, .16); }

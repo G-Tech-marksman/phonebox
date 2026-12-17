@@ -2694,6 +2694,12 @@ function manualPairRender() {
   const offline = document.body.classList.contains('offline');
   box.hidden = !(offline && bridge?.openManualPair);
 }
+function appUpdateRender() {
+  const box = $('appUpdate');
+  if (!box) return;
+  // Always available on the Android app (native bridge); hidden in desktop/preview.
+  box.hidden = !(bridge?.checkAppUpdate);
+}
 $('wake')?.querySelector('button').addEventListener('click', () => {
   if (Date.now() - wakeAt < WAKE_COOLDOWN_MS) return;
   const pc = pairedPcs().find((p) => p.active);
@@ -2710,12 +2716,25 @@ $('manualPair')?.querySelector('button').addEventListener('click', () => {
   haptic();
   bridge.openManualPair();
 });
+$('appUpdate')?.querySelector('button').addEventListener('click', () => {
+  if (!bridge?.checkAppUpdate) return;
+  haptic();
+  try { bridge.checkAppUpdate(); }
+  catch (_) {
+    try { Android.checkAppUpdate(window.__phoneboxKey || ''); } catch (__) {}
+  }
+});
+// Show Check for update once the native bridge is ready (Android only).
+appUpdateRender();
+setTimeout(appUpdateRender, 400);
+setTimeout(appUpdateRender, 1500);
 
 export function setOnline(on) {
   document.body.classList.toggle('offline', !on);
   if (on) { wakeAt = 0; clearInterval(wakeTicker); wakeTicker = 0; }
   wakeRender();
   manualPairRender();
+  appUpdateRender();
   if (on && online !== true) { loadConfig(); loadQuotas(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
   if (!on && changed) unreachableSince = unreachableSince || Date.now();
