@@ -51,7 +51,9 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 | [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
 
-Uninstall any existing PhoneBox before installing a build with a different signing certificate. Allow **Install unknown apps** for your browser/files app.
+**If install fails (“App not installed”):** Settings → Apps → **PhoneBox** → **Uninstall**, then install again. Older gtech.19 used a different signing key; Android blocks update-install across keys. This is one-time — later updates keep the same key. Allow **Install unknown apps** for your browser/Files app.
+
+Fallback that still uses the old key (no in-app Check for update): [gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk).
 
 <p align="center">
   <a href="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml"><img src="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
