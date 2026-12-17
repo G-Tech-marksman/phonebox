@@ -17,7 +17,7 @@
     .meta { font-size: .92rem; }
     a { color: var(--accent); }
     .warn { border-color: #5a4a20; background: #2a2414; }
-    .warn p { color: #e8d9a8; }
+    .warn p, .warn li { color: #e8d9a8; }
   </style>
 </head>
 <body>
@@ -26,19 +26,21 @@
   <p>G-Tech-marksman fork — Android APK and Windows agent.</p>
 
   <div class="card warn">
-    <p><b>If install says “App not installed”</b> — you still have an older PhoneBox signed with a different key (gtech.19). Android blocks the update.</p>
-    <ol>
-      <li>Settings → Apps → <b>PhoneBox</b> → <b>Uninstall</b></li>
-      <li>Download and open the APK below</li>
-    </ol>
+    <p><b>“App not installed”</b> on newer fork builds = signing-key conflict with the APK already on the phone (gtech.19 uses a different key than gtech.21+).</p>
+    <p>The download below is the <b>original known-good gtech.19</b> APK — same bytes that already install on this phone.</p>
   </div>
 
   <div class="card">
-    <p><b>Latest APK:</b> 0.9.29-gtech.35 (g19 packaging parity; minimal Check/Update)</p>
+    <p><b>Installable APK:</b> known-good gtech.19</p>
     <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download PhoneBox.apk</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Known-good gtech.19 (no in-app update)</a>
-    <p class="meta">Versioned: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.35/PhoneBox-0.9.29-gtech.35.apk">PhoneBox-0.9.29-gtech.35.apk</a>
-      · Checksums: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+    <p class="meta">Checksums: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/SHA256SUMS.txt">SHA256SUMS.txt</a>
+      · Same file: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">v0.9.29-gtech.19</a></p>
+  </div>
+
+  <div class="card">
+    <p><b>Optional later builds</b> (pinned fork key) — only after uninstalling gtech.19 once:</p>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.35/PhoneBox-0.9.29-gtech.35.apk">gtech.35 (Check/Update)</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.35/PhoneBox-g19-content-pinned.apk">g19 content + pinned key</a>
   </div>
 </main>
 </body>
