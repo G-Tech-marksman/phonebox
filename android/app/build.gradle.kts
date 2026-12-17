@@ -1,13 +1,28 @@
+import java.io.ByteArrayOutputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-// Release signing: values come from ~/.gradle/gradle.properties or environment variables
-// (PHONEBOX_STORE_FILE, PHONEBOX_STORE_PASSWORD, PHONEBOX_KEY_ALIAS, PHONEBOX_KEY_PASSWORD).
-// Without them, release builds fall back to the debug key so the project still builds anywhere.
+// Optional override: PHONEBOX_STORE_* must still produce the pinned fork cert
+// (android/signing/EXPECTED_CERT_SHA256). Otherwise publish/update-over-install breaks.
 fun signingValue(name: String): String? =
     (project.findProperty(name) as String?) ?: System.getenv(name)
+
+val forkDebugKeystore = rootProject.file("signing/gtech-debug.keystore")
+val expectedCertFile = rootProject.file("signing/EXPECTED_CERT_SHA256")
+val expectedCertSha256: String =
+    expectedCertFile.takeIf { it.exists() }
+        ?.readLines()
+        ?.map { it.trim() }
+        ?.firstOrNull { it.matches(Regex("[0-9a-fA-F]{64}")) }
+        ?.lowercase()
+        ?: error("Missing pinned cert in ${expectedCertFile.path}")
+
+if (!forkDebugKeystore.exists()) {
+    error("Pinned fork keystore missing: ${forkDebugKeystore.path}")
+}
 
 android {
     namespace = "net.oxog.phonebox.deskpanel"
@@ -17,37 +32,40 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 60
-        versionName = "0.9.29-gtech.30"
+        versionCode = 61
+        versionName = "0.9.29-gtech.31"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        // Match the known-installable gtech.19 style: Android Debug keystore + (post-sign) v1+v2 only.
-        // gtech.22–24 self-signed / v3 builds failed to sideload on the user's phone.
+        // Forever-stable fork key (same cert as gtech.21–30). Never fall back to an
+        // ephemeral ~/.android/debug.keystore — that caused the gtech.19 → later mismatch.
+        create("fork") {
+            storeFile = forkDebugKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         val storeFile = signingValue("PHONEBOX_STORE_FILE")
-        val forkDebug = rootProject.file("signing/gtech-debug.keystore")
         if (storeFile != null && file(storeFile).exists()) {
-            create("release") {
+            create("releaseOverride") {
                 this.storeFile = file(storeFile)
                 storePassword = signingValue("PHONEBOX_STORE_PASSWORD")
                 keyAlias = signingValue("PHONEBOX_KEY_ALIAS")
                 keyPassword = signingValue("PHONEBOX_KEY_PASSWORD")
             }
-        } else if (forkDebug.exists()) {
-            create("release") {
-                this.storeFile = forkDebug
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            }
         }
     }
 
     buildTypes {
+        debug {
+            // Debug and release share the pinned cert so sideload updates never flip keys.
+            signingConfig = signingConfigs.getByName("fork")
+        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("releaseOverride")
+                ?: signingConfigs.getByName("fork")
         }
     }
 
@@ -77,4 +95,62 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // android.jar's org.json is a stub on the JVM; the real one lets the unit tests build and read JSON
     testImplementation("org.json:json:20240303")
+}
+
+fun sdkBuildTool(name: String): File? {
+    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: return null
+    val dir = file("$sdk/build-tools")
+    if (!dir.isDirectory) return null
+    return dir.listFiles()?.sortedBy { it.name }?.reversed()
+        ?.map { File(it, name) }
+        ?.firstOrNull { it.exists() }
+}
+
+fun verifyApkCert(apk: File) {
+    val apksigner = sdkBuildTool("apksigner")
+        ?: error("apksigner not found; set ANDROID_HOME to verify the pinned signing cert")
+    val stdout = ByteArrayOutputStream()
+    exec {
+        commandLine(apksigner.absolutePath, "verify", "--print-certs", apk.absolutePath)
+        standardOutput = stdout
+    }
+    val out = stdout.toString("UTF-8")
+    val got = Regex("""Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})""")
+        .find(out)?.groupValues?.get(1)?.lowercase()
+        ?: error("Could not read signer digest from $apk")
+    if (got != expectedCertSha256) {
+        error(
+            "APK signer $got != pinned $expectedCertSha256. " +
+                "Refusing a key change — Android would require uninstall for updates."
+        )
+    }
+    exec {
+        commandLine(
+            "python3", "-c",
+            "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); " +
+                "i=z.getinfo('resources.arsc'); sys.exit(0 if i.compress_type==0 else 1)",
+            apk.absolutePath,
+        )
+    }
+}
+
+tasks.register("verifyForkApkSigning") {
+    group = "verification"
+    description = "Ensure release/debug APKs use the pinned fork signing certificate"
+    doLast {
+        val releaseApk = file("build/outputs/apk/release/app-release.apk")
+        val debugApk = file("build/outputs/apk/debug/app-debug.apk")
+        when {
+            releaseApk.exists() -> verifyApkCert(releaseApk)
+            debugApk.exists() -> verifyApkCert(debugApk)
+            else -> error("No APK under build/outputs/apk/{release,debug}; assemble first")
+        }
+        logger.lifecycle("Pinned fork cert OK ($expectedCertSha256)")
+    }
+}
+
+afterEvaluate {
+    listOf("assembleRelease", "assembleDebug").forEach { name ->
+        tasks.findByName(name)?.finalizedBy("verifyForkApkSigning")
+    }
 }
