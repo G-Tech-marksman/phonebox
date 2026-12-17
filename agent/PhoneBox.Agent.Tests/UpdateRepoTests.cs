@@ -107,6 +107,112 @@ public sealed class UpdateRepoTests
         var picked = UpdateService.PickAgentRelease(doc.RootElement, "win-x64");
         Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
     }
+
+    [Fact]
+    public void SelectAssetsAcceptsPlainPhoneBoxApk()
+    {
+        using var doc = JsonDocument.Parse("""
+            {
+              "tag_name": "v0.9.29-gtech.26",
+              "html_url": "https://example/r/26",
+              "assets": [
+                { "name": "PhoneBox.apk", "browser_download_url": "https://example/PhoneBox.apk" }
+              ]
+            }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("https://example/PhoneBox.apk", r.Apk);
+        Assert.Equal("PhoneBox.apk", UpdateService.AssetName(r.Apk!));
+        Assert.Equal("PhoneBox.apk", UpdateService.ApkLocalName(r));
+    }
+
+    [Fact]
+    public void SelectAssetsPrefersVersionedApkOverPlain()
+    {
+        using var doc = JsonDocument.Parse("""
+            {
+              "tag_name": "v0.9.29-gtech.27",
+              "html_url": "https://example/r/27",
+              "assets": [
+                { "name": "PhoneBox.apk", "browser_download_url": "https://example/PhoneBox.apk" },
+                { "name": "PhoneBox-0.9.29-gtech.27.apk", "browser_download_url": "https://example/versioned.apk" }
+              ]
+            }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("https://example/versioned.apk", r.Apk);
+        Assert.Equal("PhoneBox-0.9.29-gtech.27.apk", UpdateService.ApkLocalName(r));
+    }
+
+    [Fact]
+    public void PickApkReleaseSkipsApkOnlyMirrorTagsAndPicksNewestVersioned()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "apk-manual-pair-3124",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/mirror",
+                "assets": [
+                  { "name": "PhoneBox.apk", "browser_download_url": "https://example/mirror.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.26",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/26",
+                "assets": [
+                  { "name": "PhoneBox-0.9.29-gtech.26.apk", "browser_download_url": "https://example/26.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.27",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/27",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" },
+                  { "name": "PhoneBox-0.9.29-gtech.27.apk", "browser_download_url": "https://example/27.apk" }
+                ]
+              }
+            ]
+            """);
+        var picked = UpdateService.PickApkRelease(doc.RootElement);
+        Assert.NotNull(picked);
+        Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/27.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
+    }
+
+    [Fact]
+    public void PickApkReleaseCanDifferFromAgentRelease()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v0.9.29-gtech.28",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/28",
+                "assets": [
+                  { "name": "PhoneBox-0.9.29-gtech.28.apk", "browser_download_url": "https://example/28.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.27",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/27",
+                "assets": [
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.27", UpdateService.PickAgentRelease(doc.RootElement, "win-x64")!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("v0.9.29-gtech.28", UpdateService.PickApkRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+    }
 }
 
 public sealed class LanAdvertiseTests

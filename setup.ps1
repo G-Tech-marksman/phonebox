@@ -16,7 +16,7 @@
   With options (must use scriptblock form; plain iex cannot pass parameters):
 
     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/main/setup.ps1))) -NoPhone
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/main/setup.ps1))) -Repo G-Tech-marksman/phonebox -Version 0.9.29-gtech.39
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/main/setup.ps1))) -Repo G-Tech-marksman/phonebox -Version 0.9.29-gtech.40
 
   Or set $env:PHONEBOX_REPO = 'G-Tech-marksman/phonebox' before running.
 
@@ -135,7 +135,7 @@ function Get-LatestVersion {
         }
     } catch { }
     # Do not fall back to /releases/latest by redirect: that tag may be APK-only (no PhoneBoxAgent zip).
-    throw "Could not find a PhoneBox agent release (a tag with PhoneBoxAgent-*-win-x64.zip) on https://github.com/$Repo/releases. Check the internet connection, or pass -Version (for example -Version 0.9.29-gtech.39)."
+    throw "Could not find a PhoneBox agent release (a tag with PhoneBoxAgent-*-win-x64.zip) on https://github.com/$Repo/releases. Check the internet connection, or pass -Version (for example -Version 0.9.29-gtech.40)."
 }
 
 function Assert-Checksum([string]$File, [string]$SumsFile) {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.40 — 2026-12-17
+
+**Settings › Updates**
+- Restored **Check now / Update now** (GitHub agent + phone) alongside zip upload.
+- Restored **Check latest APK / Download latest APK** for sideload (no USB).
+- Zip upload, percent progress (zip + GitHub), and restart after successful updates remain.
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build.
+
 ## 0.9.29-gtech.39 — 2026-12-17
 
 **Settings › Updates**
