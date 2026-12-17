@@ -10,7 +10,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- In-app Check/Update: version compare + SHA-256 when SUMS exist; opens the download URL
          (no REQUEST_INSTALL_PACKAGES — that blocked sideload on the user's phone).
-         Home widgets refresh via inexact alarms / app open — no BOOT_COMPLETED / SCHEDULE_EXACT_ALARM. -->
+         AppWidget components stay out of the published APK: gtech.30/31 advertised
+         provides-component:app-widget while known-good gtech.19/29 did not. -->
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
@@ -93,29 +94,10 @@
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
         </service>
 
-        <!-- Home-screen widgets: selectable PhoneBox panels (system, quotas, sessions, music, …), resizable.
-             Same permission set as gtech.19/29 (no install/boot/exact-alarm). -->
-        <receiver
-            android:name=".homewidget.HomeWidgetProvider"
-            android:exported="true"
-            android:label="@string/home_widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="net.oxog.phonebox.deskpanel.HOME_WIDGET_REFRESH" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/home_widget_info" />
-        </receiver>
-
-        <activity
-            android:name=".homewidget.HomeWidgetConfigureActivity"
-            android:exported="true"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
+        <!-- Home-screen AppWidgets intentionally not registered in the published APK (gtech.32+).
+             Known-good gtech.19/29 have no provides-component:app-widget; gtech.30/31 that
+             registered HomeWidgetProvider failed to install on the user's phone. Source remains
+             under homewidget/ for a later re-enable after a clean sideload is confirmed. -->
 
     </application>
 </manifest>

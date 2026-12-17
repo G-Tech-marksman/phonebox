@@ -22,8 +22,8 @@ All builds from **gtech.21** onward share this fingerprint so an installed APK c
 1. Sign with **v1 + v2 only** (`apksigner --v3-signing-enabled false`). gtech.19 has no v3.
 2. **Never unzip/rezip the APK** before signing — that deflates `resources.arsc` and older Android reports “App not installed.” Sign the Gradle (or zipalign) output in place.
 3. Keep the permission set identical to gtech.19 (no `REQUEST_INSTALL_PACKAGES` / exact-alarm / boot).
-4. Home widgets use inexact refresh only; still no `REQUEST_INSTALL_PACKAGES`.
-5. Before upload: `tools/verify-phonebox-apk.sh dist/PhoneBox.apk [previous.apk]`
+4. Do **not** register AppWidget receivers in the published APK until sideload is confirmed — known-good gtech.19/29 have no `provides-component:app-widget`; gtech.30/31 that did failed to install here.
+5. Before upload: `tools/verify-phonebox-apk.sh dist/PhoneBox.apk [previous.apk]` and `tools/compare-apk-to-known-good.sh dist/PhoneBox.apk`
 
 ## Install notes
 

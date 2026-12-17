@@ -27,7 +27,7 @@ Keep the Android APK; keep the agent. The panel is the Windows counterpart of th
 
 Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.27
 
-Android APK (**0.9.29-gtech.31**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+Android APK (**0.9.29-gtech.32**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
 Download page: https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html
 
@@ -35,11 +35,7 @@ If Android says **App not installed** over an older PhoneBox: **uninstall** the 
 
 ### Android home-screen widgets
 
-1. Long-press the home screen → **Widgets** → **PhoneBox**.
-2. Place it, then pick what to show (System, GPU, Sensors, Processes, Sessions, AI quotas, Music, Shortcuts, Network, Overview). You can select several.
-3. Resize by long-pressing the widget and dragging the handles.
-4. Tap the widget to open PhoneBox; tap **⚙** to change the selection.
-5. Data comes from the same paired agent as the app (Wi-Fi/USB). Pair in the app first.
+Parked for now: published APKs match known-good **gtech.19/29** (no `app-widget` component). Source remains under `android/app/src/homewidgetParked/` for a later re-enable after sideload is confirmed.
 
 ### Update the APK from the phone
 
