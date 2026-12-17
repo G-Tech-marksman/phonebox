@@ -435,6 +435,10 @@ nav a { border: 1px solid transparent; padding: 10px 12px; }
 .btn.busy { position: relative; color: transparent !important; pointer-events: none; }
 .btn.busy::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
   border: 2px solid var(--accent-ink); border-right-color: transparent; animation: pb-spin .7s linear infinite; }
+.upd-progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.upd-progress-track { flex: 1; height: 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.upd-progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; transition: width .2s ease; }
+#updZipLabel { cursor: pointer; }
 
 /* moving between sections and opening dialogs: short, transform only */
 @keyframes pb-in { from { transform: translateY(6px); } }
@@ -1038,7 +1042,7 @@ nav a.on::before { color: var(--accent); }
 
     <section id="updates">
       <h2 data-i18n="s.updates.title">Updates</h2>
-      <p class="lead" data-i18n="s.upd.sourceLead">Checks your own GitHub repo for PhoneBox releases (not only the upstream project). Paste owner/name or a github.com URL, optionally a branch and a PAT for private repos. Save before Check. Applying an update asks for confirmation.</p>
+      <p class="lead" data-i18n="s.upd.sourceLead">Checks your own GitHub repo for PhoneBox releases (not only the upstream project). Paste owner/name or a github.com URL, optionally a branch and a PAT for private repos. Save before Check. Applying an update asks for confirmation. You can also upload a PhoneBoxAgent zip; progress shows for upload and GitHub downloads, then the agent restarts.</p>
       <div class="card">
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
         <div class="field"><label data-i18n="s.upd.repo">GitHub repository</label><input type="text" data-bind="updates.repo" placeholder="G-Tech-marksman/phonebox or https://github.com/…" autocomplete="off"><span class="hint" data-i18n="s.upd.repoHint">owner/name or a github.com link. Default for this fork is G-Tech-marksman/phonebox.</span></div>
@@ -1048,7 +1052,12 @@ nav a.on::before { color: var(--accent); }
         </div>
         <p class="hint" style="margin:8px 0 0"><span data-i18n="s.upd.checking">Checking</span> <code id="updRepo">—</code> <span id="updBranchHint"></span></p>
         <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
+        <div id="updProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updProgressFill"></div></div>
+          <span class="hint" id="updProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><label class="btn" id="updZipLabel" hidden><input type="file" id="updZip" accept=".zip,application/zip" hidden> <span data-i18n="s.upd.uploadZip">Upload agent zip…</span></label><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
+        <p class="hint" id="updZipHint" hidden data-i18n="s.upd.uploadZipHint">Use a PhoneBoxAgent-&lt;version&gt;-&lt;rid&gt;.zip from a GitHub release. The agent restarts after install.</p>
       </div>
     </section>
 
@@ -4291,6 +4300,46 @@ $('openPhone').onclick = async () => {
 };
 $('cityBtn').onclick = searchCity;
 let lastUpdateStatus = null;
+let updClientProgress = null; // browser-side upload % (overrides server progress while XHR runs)
+function setUpdateProgress(pct, label) {
+  const box = $('updProgress'), fill = $('updProgressFill'), lab = $('updProgressLabel');
+  if (pct == null || Number.isNaN(pct)) { box.hidden = true; return; }
+  const n = Math.max(0, Math.min(100, Math.round(pct)));
+  box.hidden = false;
+  fill.style.width = n + '%';
+  lab.textContent = (label ? label + ' · ' : '') + n + '%';
+}
+function waitForAgentRestart() {
+  toast(t('s.js.restarting'));
+  const started = Date.now();
+  const wait = async () => {
+    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+    catch (_) { if (Date.now() - started < 60000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
+  };
+  setTimeout(wait, 1500);
+}
+async function watchUpdateProgress({ expectRestart }) {
+  const started = Date.now();
+  while (Date.now() - started < 600000) {
+    let u;
+    try { u = await (await fetch('/api/update', { cache: 'no-store' })).json(); }
+    catch (_) {
+      if (expectRestart) { waitForAgentRestart(); return; }
+      await new Promise((r) => setTimeout(r, 800));
+      continue;
+    }
+    renderUpdate(u);
+    const s = u.status || {};
+    const busy = !!s.state && s.state !== 'idle' && s.state !== 'checking';
+    if (s.state === 'restarting') { waitForAgentRestart(); return; }
+    if (!busy) {
+      if (s.error) toast(s.error, true);
+      else if (expectRestart) waitForAgentRestart();
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
 function renderUpdate(u) {
   const s = u.status;
   lastUpdateStatus = u;
@@ -4314,6 +4363,9 @@ function renderUpdate(u) {
   const agentUpdate = s.agentUpdate && u.installed;
   const canApply = agentUpdate || !!s.appUpdate;
   $('updApply').hidden = !canApply;
+  const zipOk = !!u.zipUpload;
+  $('updZipLabel').hidden = !zipOk;
+  $('updZipHint').hidden = !zipOk;
   // portable / non-install folder: offer the GitHub release page so the user can still download
   const open = $('updOpen');
   const showOpen = !!(s.releaseUrl && s.agentUpdate && !u.installed);
@@ -4333,6 +4385,9 @@ function renderUpdate(u) {
   if (!state && s.agentUpdate && !u.installed)
     state = 'This copy is not in the install folder, so it cannot update itself — use Open on GitHub or run setup.ps1.';
   $('updState').textContent = state;
+  if (updClientProgress != null) setUpdateProgress(updClientProgress, t('s.upd.uploading'));
+  else if (typeof s.progress === 'number') setUpdateProgress(s.progress, busy ? s.state : '');
+  else if (!busy) setUpdateProgress(null);
 }
 $('updCheck').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
@@ -4346,10 +4401,54 @@ async function confirmAndApplyUpdate() {
   const s = lastUpdateStatus?.status;
   const ver = s?.latest || '?';
   if (!window.confirm(t('s.upd.confirm', { v: ver }))) return;
+  const expectRestart = !!(s?.agentUpdate && lastUpdateStatus?.installed);
   await fetch('/api/update/apply', { method: 'POST' });
   toast(t('s.js.updating'));
-  setTimeout(loadInfo, 3000);
+  watchUpdateProgress({ expectRestart });
 }
+$('updZip').onchange = async () => {
+  const input = $('updZip');
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  if (!window.confirm(t('s.upd.confirmZip', { name: file.name }))) return;
+  updClientProgress = 0;
+  setUpdateProgress(0, t('s.upd.uploading'));
+  $('updState').textContent = t('s.upd.uploading') + '…';
+  await new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/update/upload');
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      updClientProgress = Math.round(100 * e.loaded / e.total);
+      setUpdateProgress(updClientProgress, t('s.upd.uploading'));
+    };
+    xhr.onload = () => {
+      updClientProgress = null;
+      let err = null;
+      try { err = JSON.parse(xhr.responseText || '{}').error; } catch (_) {}
+      if (xhr.status >= 200 && xhr.status < 300) {
+        toast(t('s.js.updating'));
+        watchUpdateProgress({ expectRestart: true });
+      } else {
+        setUpdateProgress(null);
+        toast(err || t('s.upd.uploadFailed'), true);
+        loadInfo();
+      }
+      resolve();
+    };
+    xhr.onerror = () => {
+      // connection drop often means the agent already restarted after install
+      updClientProgress = null;
+      watchUpdateProgress({ expectRestart: true });
+      resolve();
+    };
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    xhr.send(fd);
+  });
+};
 $('updTop').onclick = () => confirmAndApplyUpdate();
 $('updApply').onclick = () => confirmAndApplyUpdate();
 $('lanRegen').onclick = () => {
@@ -4359,14 +4458,8 @@ $('lanRegen').onclick = () => {
 };
 $('restartBtn').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
-  toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
-  const started = Date.now();
-  const wait = async () => {
-    try { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
-    catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
-  };
-  setTimeout(wait, 1500);
+  waitForAgentRestart();
 };
 for (const name of ['codex', 'claude', 'cursor']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -184,6 +186,65 @@ public sealed class LanAdvertiseTests
         }
         Assert.True(Lan.TryProbeBind(System.Net.IPAddress.Loopback, port));
         Assert.False(Lan.TryProbeBind(System.Net.IPAddress.Loopback, 1)); // typically privileged / refused
+    }
+
+    [Theory]
+    [InlineData(0, 100, 0)]
+    [InlineData(50, 100, 50)]
+    [InlineData(100, 100, 100)]
+    [InlineData(1, 3, 33)]
+    public void ProgressPercentMapsBytesTo0Through100(long read, long total, int expected) =>
+        Assert.Equal(expected, UpdateService.ProgressPercent(read, total));
+
+    [Fact]
+    public void ProgressPercentIsNullWithoutATotal() =>
+        Assert.Null(UpdateService.ProgressPercent(10, null));
+
+    [Fact]
+    public void InstallAgentFromZipSwapsFilesInPlace()
+    {
+        var root = Directory.CreateTempSubdirectory("phonebox-zip-upd-").FullName;
+        try
+        {
+            var install = Path.Combine(root, "app");
+            var downloads = Path.Combine(root, "updates");
+            Directory.CreateDirectory(install);
+            Directory.CreateDirectory(downloads);
+            File.WriteAllText(Path.Combine(install, "PhoneBoxAgent"), "old");
+            File.WriteAllText(Path.Combine(install, "keep.txt"), "stay");
+
+            var staging = Path.Combine(root, "pack");
+            Directory.CreateDirectory(staging);
+            File.WriteAllText(Path.Combine(staging, "PhoneBoxAgent"), "new");
+            File.WriteAllText(Path.Combine(staging, "extra.txt"), "added");
+            var zip = Path.Combine(root, "agent.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(staging, zip);
+
+            var cfgPath = Path.Combine(root, "config.json");
+            File.WriteAllText(cfgPath, "{}");
+            var cfg = new ConfigStore(cfgPath);
+            var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
+            var svc = new UpdateService(cfg, adb, new NoopLifetime(), NullLogger<UpdateService>.Instance)
+            {
+                DownloadsDir = downloads,
+                InstallDir = install,
+            };
+            svc.InstallAgentFromZip(zip, "test");
+
+            Assert.Equal("new", File.ReadAllText(Path.Combine(install, "PhoneBoxAgent")));
+            Assert.Equal("added", File.ReadAllText(Path.Combine(install, "extra.txt")));
+            Assert.Equal("stay", File.ReadAllText(Path.Combine(install, "keep.txt")));
+            Assert.True(File.Exists(Path.Combine(install, "PhoneBoxAgent.old")));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    private sealed class NoopLifetime : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+        public void StopApplication() { }
     }
 
     [Fact]

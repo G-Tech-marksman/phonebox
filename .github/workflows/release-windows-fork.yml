@@ -1,0 +1,110 @@
+name: release-windows-fork
+
+# Fork Windows release: setup EXE, portable agent EXE, agent zip, panel EXE/zip.
+# Does not rebuild the Android APK — canonical phone install stays gtech.19 / apk-manual-pair-3124.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v0.9.29-gtech.39). Empty = v + Version from csproj.
+        required: false
+        type: string
+      draft:
+        description: Create as draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-fork-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Version
+        id: v
+        shell: bash
+        run: |
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/PhoneBox.Agent/PhoneBox.Agent.csproj | head -n1)
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag="v$v"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Unit tests
+        run: dotnet test agent/PhoneBox.Agent.Tests --nologo
+      - name: Publish agent (win-x64)
+        run: >
+          dotnet publish agent/PhoneBox.Agent -c Release
+          -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
+          -o out-agent --nologo
+      - name: Publish panel (win-x64)
+        run: >
+          dotnet publish client/PhoneBox.Panel -c Release
+          -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
+          -o out-panel --nologo
+      - name: Smoke-test agent
+        shell: pwsh
+        run: |
+          python tools/smoke-agent.py out-agent/PhoneBoxAgent.exe --version '${{ steps.v.outputs.version }}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Zip agent + panel
+        shell: pwsh
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out-agent/* -DestinationPath "dist/PhoneBoxAgent-$v-win-x64.zip"
+          Copy-Item out-agent/PhoneBoxAgent.exe "dist/PhoneBoxAgent-$v-win-x64.exe"
+          Compress-Archive -Path out-panel/* -DestinationPath "dist/PhoneBoxPanel-$v-win-x64.zip"
+          Copy-Item out-panel/PhoneBoxPanel.exe "dist/PhoneBoxPanel-$v-win-x64.exe"
+      - name: Build setup EXE
+        shell: pwsh
+        run: |
+          ./tools/install-inno-setup.ps1
+          $v = '${{ steps.v.outputs.version }}'
+          ./tools/make-windows-installer.ps1 -Exe out-agent/PhoneBoxAgent.exe -Version $v -OutDir dist
+      - name: Checksums
+        shell: bash
+        working-directory: dist
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          sha256sum * > "SHA256SUMS-$v.txt"
+          cat "SHA256SUMS-$v.txt"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          tag="${{ steps.v.outputs.tag }}"
+          notes=$(mktemp)
+          cat > "$notes" <<EOF
+          PhoneBox **$v** — Settings › Updates: zip upload + % progress (zip & GitHub) + restart after.
+
+          ### Windows
+          - \`PhoneBox-$v-win-x64-setup.exe\` — per-user installer
+          - \`PhoneBoxAgent-$v-win-x64.exe\` — portable agent
+          - \`PhoneBoxAgent-$v-win-x64.zip\` — agent zip (**Settings › Updates** / setup.ps1)
+          - \`PhoneBoxPanel-$v-win-x64.exe\` / \`.zip\` — Windows panel client
+
+          ### Android APK
+          Canonical install stays **gtech.19**:
+          https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+          EOF
+          args=(release create "$tag" dist/* --title "PhoneBox $v" --notes-file "$notes" --target "${{ github.sha }}")
+          if [ "${{ inputs.draft }}" = "true" ]; then args+=(--draft); fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --title "PhoneBox $v" --notes-file "$notes"
+          else
+            gh "${args[@]}"
+          fi
