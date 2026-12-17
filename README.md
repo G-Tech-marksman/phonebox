@@ -40,7 +40,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Latest for this fork (0.9.29-gtech.33):** in-app **Check for update** (version + SHA-256). Lean like **gtech.19/29** (no AppWidgets in the published APK — those blocked sideload on this phone). Same install-safe packaging (no `REQUEST_INSTALL_PACKAGES`).
+**Latest for this fork (0.9.29-gtech.34):** in-app **Check for update** (version + SHA-256, then install via `REQUEST_INSTALL_PACKAGES` + FileProvider). Lean like **gtech.19/29** (no AppWidgets in the published APK — those blocked sideload on this phone).
 
 **[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
 **[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
@@ -48,7 +48,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 | Link | What it is |
 |---|---|
 | [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.33 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.33/PhoneBox-0.9.29-gtech.33.apk) | Same APK, versioned filename |
+| [v0.9.29-gtech.34 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.34/PhoneBox-0.9.29-gtech.34.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
 
 **Signing (update-over-install):** every APK from **gtech.21** onward is pinned to one fork certificate (`89764cf7…`). Install/update those over each other without uninstalling. **gtech.19** used a different ephemeral key (`f94704f2…`, private key not recoverable) — if that build is still installed, uninstall **once**, then install this APK; later Check/Update stays on the pinned key.
