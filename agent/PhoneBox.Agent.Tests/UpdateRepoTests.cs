@@ -310,18 +310,20 @@ public sealed class LanAdvertiseTests
     public void InstallAgentFromZipSwapsFilesInPlace()
     {
         var root = Directory.CreateTempSubdirectory("phonebox-zip-upd-").FullName;
+        // Match UpdateService's platform exe name (PhoneBoxAgent.exe on Windows).
+        var exe = OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent";
         try
         {
             var install = Path.Combine(root, "app");
             var downloads = Path.Combine(root, "updates");
             Directory.CreateDirectory(install);
             Directory.CreateDirectory(downloads);
-            File.WriteAllText(Path.Combine(install, "PhoneBoxAgent"), "old");
+            File.WriteAllText(Path.Combine(install, exe), "old");
             File.WriteAllText(Path.Combine(install, "keep.txt"), "stay");
 
             var staging = Path.Combine(root, "pack");
             Directory.CreateDirectory(staging);
-            File.WriteAllText(Path.Combine(staging, "PhoneBoxAgent"), "new");
+            File.WriteAllText(Path.Combine(staging, exe), "new");
             File.WriteAllText(Path.Combine(staging, "extra.txt"), "added");
             var zip = Path.Combine(root, "agent.zip");
             System.IO.Compression.ZipFile.CreateFromDirectory(staging, zip);
@@ -337,10 +339,10 @@ public sealed class LanAdvertiseTests
             };
             svc.InstallAgentFromZip(zip, "test");
 
-            Assert.Equal("new", File.ReadAllText(Path.Combine(install, "PhoneBoxAgent")));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(install, exe)));
             Assert.Equal("added", File.ReadAllText(Path.Combine(install, "extra.txt")));
             Assert.Equal("stay", File.ReadAllText(Path.Combine(install, "keep.txt")));
-            Assert.True(File.Exists(Path.Combine(install, "PhoneBoxAgent.old")));
+            Assert.True(File.Exists(Path.Combine(install, exe + ".old")));
         }
         finally { Directory.Delete(root, recursive: true); }
     }
