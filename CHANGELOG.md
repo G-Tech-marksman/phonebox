@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Updates (fork)**
+- Settings → Updates: **Check latest APK** and **Download latest APK** use the same GitHub releases flow as the agent,
+  picking `PhoneBox.apk` or `PhoneBox-<version>.apk` independently of the agent zip (0.9.29-gtech.28).
+
 **Widgets**
 - Discord on Windows: **Choose on PC** (screen share) brings Discord's window to the front. Discord draws its picker
   inside its own window, so with Discord minimized, behind other windows or in the tray the button seemed to do
