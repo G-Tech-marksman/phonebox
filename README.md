@@ -40,11 +40,13 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Canonical download (installs):** known-good **gtech.19** (verified SHA-256 `c6af5b66…`).
+**On gtech.19 now?** Its signing key (`f947…`) is **gone** — you cannot update-over to Check/Update without a **one-time uninstall**. Then install **gtech.36** (pinned key `8976…`); later Check/Update needs no uninstall. Home widgets stay parked (they blocked sideload vs g19).
 
-If the phone still says **App not installed**: uninstall PhoneBox first (a newer versionCode blocks downgrade), then use the cache-busting file:
-[PhoneBox-INSTALL-gtech19-c6af5b66.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox-INSTALL-gtech19-c6af5b66.apk)
-or `adb uninstall net.oxog.phonebox.deskpanel` then `adb install -r` that APK.
+1. Settings → Apps → PhoneBox → **Uninstall**
+2. Install: [PhoneBox-0.9.29-gtech.36.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk)
+3. In the app: **Check for update** (version + SHA-256)
+
+Still need the old APK only: [gtech.19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) (SHA-256 `c6af5b66…`).
 
 **[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
 **[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
@@ -52,7 +54,7 @@ or `adb uninstall net.oxog.phonebox.deskpanel` then `adb install -r` that APK.
 | Link | What it is |
 |---|---|
 | [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.35 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.35/PhoneBox-0.9.29-gtech.35.apk) | Same APK, versioned filename |
+| [v0.9.29-gtech.36 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
 
 **Signing (update-over-install):** every APK from **gtech.21** onward is pinned to one fork certificate (`89764cf7…`). Install/update those over each other without uninstalling. **gtech.19** used a different ephemeral key (`f94704f2…`, private key not recoverable) — if that build is still installed, uninstall **once**, then install this APK; later Check/Update stays on the pinned key.
