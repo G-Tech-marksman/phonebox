@@ -40,7 +40,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Latest for this fork (0.9.29-gtech.29):** lean APK (gtech.19-style) + in-app **Check for update** (version + SHA-256).
+**Latest for this fork (0.9.29-gtech.30):** in-app **Check for update** (version + SHA-256) + selectable/resizable **home-screen widgets**. Same install-safe packaging as gtech.19/29 (no `REQUEST_INSTALL_PACKAGES`).
 
 **[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
 **[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
@@ -48,7 +48,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 | Link | What it is |
 |---|---|
 | [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
-| [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
+| [v0.9.29-gtech.30 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.30/PhoneBox-0.9.29-gtech.30.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
 
 **If install fails (“App not installed”):** Settings → Apps → **PhoneBox** → **Uninstall**, then install again. Older gtech.19 used a different signing key; Android blocks update-install across keys. This is one-time — later updates keep the same key. Allow **Install unknown apps** for your browser/Files app.

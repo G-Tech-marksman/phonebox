@@ -805,6 +805,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        // Home-screen widgets share the paired agent link — refresh whenever the panel is opened
+        net.oxog.phonebox.deskpanel.homewidget.HomeWidgetProvider.requestRefresh(this)
         if (!hasWeb) return
         resumed = true
         if (standbyMode != "off") {

@@ -12,7 +12,7 @@
 1. Sign with **v1 + v2 only** (`apksigner --v3-signing-enabled false`). gtech.19 has no v3.
 2. **Never unzip/rezip the APK** before signing — that deflates `resources.arsc` and older Android reports “App not installed.” Sign the Gradle (or zipalign) output in place.
 3. Keep the permission set identical to gtech.19 (no `REQUEST_INSTALL_PACKAGES` / exact-alarm / boot).
-4. AppWidget receivers stay disabled until a clean sideload is confirmed.
+4. Home widgets (gtech.30+) use inexact refresh only; still no `REQUEST_INSTALL_PACKAGES`.
 
 ## Install notes
 
