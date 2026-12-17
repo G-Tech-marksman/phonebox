@@ -40,7 +40,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
-**Latest for this fork (0.9.29-gtech.35):** in-app **Check for update** (version + SHA-256; opens download URL like gtech.19/29 packaging). Lean like **gtech.19/29** (no AppWidgets in the published APK — those blocked sideload on this phone).
+**Canonical download (installs):** known-good **gtech.19** APK (same bytes that already work on this phone). Later fork builds (gtech.21+) use a different signing key — “App not installed” when updating over g19 is a signature conflict; uninstall once before migrating.
 
 **[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
 **[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**

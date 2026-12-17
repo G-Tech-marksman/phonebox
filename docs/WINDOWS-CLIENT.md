@@ -27,7 +27,7 @@ Keep the Android APK; keep the agent. The panel is the Windows counterpart of th
 
 Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.27
 
-Android APK (**0.9.29-gtech.35**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+Android APK (**known-good gtech.19** — installs; later gtech builds need uninstall to switch signing key): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
 Download page: https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html
 
