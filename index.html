@@ -3,36 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PhoneBox — Check/Update signing limit</title>
+  <title>PhoneBox — G-Tech fork</title>
   <style>
     :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; }
-    body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background: radial-gradient(1200px 600px at 20% -10%, #1c2a3a, var(--bg)); color: var(--fg); }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background: radial-gradient(1200px 600px at 20% -10%, #1c2a3a, var(--bg)); color: var(--fg); min-height: 100vh; }
     main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-    p, li { color: var(--muted); line-height: 1.5; }
-    .card { background: var(--card); border: 1px solid #2a3644; border-radius: 12px; padding: 1.2rem 1.3rem; margin: 1.1rem 0; }
-    .btn { display:inline-block; margin:.35rem .4rem .35rem 0; padding:.65rem 1rem; border-radius:8px; background:var(--accent); color:#061018; text-decoration:none; font-weight:650; }
-    .btn.secondary { background:transparent; color:var(--fg); border:1px solid #3a4a5c; }
-    .warn { border-color:#5a4a20; background:#2a2414; }
-    .warn p, .warn li { color:#e8d9a8; }
-    code { font-size:.88rem; }
+    h1 { font-size: 2.2rem; margin: 0 0 .4rem; }
+    p { color: var(--muted); line-height: 1.5; }
+    .card { background: var(--card); border: 1px solid #2a3644; border-radius: 12px; padding: 1.25rem 1.35rem; margin: 1.25rem 0; }
+    .btn { display:inline-block; margin: .4rem .5rem .4rem 0; padding: .7rem 1.1rem; border-radius: 8px; background: var(--accent); color: #061018; text-decoration: none; font-weight: 650; }
+    .btn.secondary { background: transparent; color: var(--fg); border: 1px solid #3a4a5c; }
+    .meta, code { font-size: .92rem; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>
 <main>
   <h1>PhoneBox</h1>
-  <div class="card warn">
-    <p><b>Cannot keep TRY1/g19 signature on Check/Update.</b> That private key (<code>f947…</code>) is not recoverable. Patching the TRY1 APK would break its signature; re-signing needs the missing keystore. Widgets are cancelled.</p>
-    <p>If you still have the old <code>~/.android/debug.keystore</code> from the machine that built g19, send it — then we can ship Check/Update under the TRY1 cert.</p>
-  </div>
+  <p>G-Tech-marksman fork — Android APK.</p>
+
   <div class="card">
-    <p><b>Works today (TRY1 / g19)</b></p>
-    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY1-KNOWN-INSTALLS-gtech19.apk">⬇ TRY1 gtech.19</a>
-  </div>
-  <div class="card">
-    <p><b>TRY5 — Check/Update, no widgets, new app id</b> (<code>net.oxog.phonebox.gtech</code>)</p>
-    <p>May install if the phone only blocks new certs for the old package name. Runs beside g19; not an in-place update of TRY1.</p>
-    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.38/TRY5-CheckUpdate-new-appid-gtech38.apk">⬇ TRY5 Check/Update</a>
-    <p><code>SHA-256 4067da022672454f0f0cc5d225eb9548bfb99aae3ea697c6aa75a52dd95afe2d</code></p>
+    <p><b>Working APK:</b> known-good <b>gtech.19</b> (verified on-device).</p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download PhoneBox.apk</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Same file on v0.9.29-gtech.19</a>
+    <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code><br>
+      Checksums: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+    <p class="meta">Later Check/Update / widgets / other signing-key builds do not install on this phone — stick with gtech.19.</p>
   </div>
 </main>
 </body>
