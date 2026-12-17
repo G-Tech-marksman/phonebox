@@ -26,27 +26,27 @@
   <p>G-Tech-marksman fork — Android APK.</p>
 
   <div class="card warn">
-    <p><b>“App not installed”</b> even with the known-good file usually means:</p>
+    <p><b>Want Check for update?</b> gtech.19’s signing key is <b>not recoverable</b>. You cannot update-over from g19.</p>
     <ol>
-      <li>A <b>newer</b> PhoneBox is still on the phone (downgrade blocked), or</li>
-      <li>The browser <b>cached</b> an older <code>PhoneBox.apk</code> from this same URL</li>
+      <li>Settings → Apps → <b>PhoneBox</b> → <b>Uninstall</b> (once)</li>
+      <li>Install <b>gtech.36</b> below (pinned key)</li>
+      <li>Later updates: in-app <b>Check for update</b> — no more uninstall</li>
     </ol>
-    <p><b>Do this:</b> Settings → Apps → PhoneBox → <b>Uninstall</b>, then download the unique filename below (not the cached name).</p>
+    <p>Home widgets stay off in this build (they previously blocked install). Can re-enable after you’re stable on the pinned key.</p>
   </div>
 
   <div class="card">
-    <p><b>Verified installable APK</b> (original gtech.19)</p>
-    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox-INSTALL-gtech19-c6af5b66.apk">⬇ Download (cache-busting name)</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Alternate: v0.9.29-gtech.19</a>
-    <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code><br>
-      applicationId: <code>net.oxog.phonebox.deskpanel</code> · versionCode 50</p>
+    <p><b>After uninstall → Check/Update (gtech.36)</b></p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.36/PhoneBox-0.9.29-gtech.36.apk">⬇ Install gtech.36</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox-AFTER-UNINSTALL-gtech.36.apk">Same APK (alternate name)</a>
+    <p class="meta">SHA-256: <code>4a1a6381706b12935dd28069a50b1e6c5ae850da1a7add268989e597d75d51db</code><br>
+      Cert: <code>89764cf7…</code> · adb: <code>adb uninstall net.oxog.phonebox.deskpanel</code> then <code>adb install -r PhoneBox-0.9.29-gtech.36.apk</code></p>
   </div>
 
   <div class="card">
-    <p><b>USB / adb</b></p>
-    <p><code>adb uninstall net.oxog.phonebox.deskpanel</code><br>
-       <code>adb install -r PhoneBox-INSTALL-gtech19-c6af5b66.apk</code></p>
-    <p class="meta">If adb prints <code>INSTALL_FAILED_*</code>, send that exact line.</p>
+    <p><b>Stay on known-good gtech.19</b> (no Check/Update)</p>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Download gtech.19</a>
+    <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code></p>
   </div>
 </main>
 </body>
