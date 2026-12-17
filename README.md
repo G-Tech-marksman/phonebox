@@ -40,6 +40,9 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 ## Download Android APK
 
+
+**Signing hard limit (confirmed TRY1-only installs):** the gtech.19 / TRY1 private key (`f947…`) is **gone**. Check/Update cannot be shipped under that cert without the keystore. Widgets are **cancelled**. Practical options: (1) stay on TRY1/g19; (2) try [TRY5 new app id Check/Update](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.38/TRY5-CheckUpdate-new-appid-gtech38.apk) (`net.oxog.phonebox.gtech`); (3) if you still have the old `~/.android/debug.keystore` that produced `f947…`, provide it and we re-sign Check/Update under TRY1 cert.
+
 **gtech.36 failed after uninstall.** Use the install try-pack (uninstall PhoneBox first, try in order):
 
 1. [TRY1 known-good g19](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.37/TRY1-KNOWN-INSTALLS-gtech19.apk) — must install
