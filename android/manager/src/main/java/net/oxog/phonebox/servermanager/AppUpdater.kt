@@ -1,5 +1,6 @@
 package net.oxog.phonebox.servermanager
 
+import org.json.JSONArray
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -8,28 +9,110 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
- * Checks / downloads the latest PhoneBox Server Manager APK (app version 1.0.x).
- * Version file: releases/download/downloads/PhoneBox-Server-Manager.version
- * APK:          releases/download/downloads/PhoneBox-Server-Manager.apk
+ * Checks / downloads PhoneBox artifacts from GitHub (Manager app, desk-panel APK, Windows agent EXE).
  */
 object AppUpdater {
-    private const val VERSION_URL =
+    private const val RELEASES_API =
+        "https://api.github.com/repos/G-Tech-marksman/phonebox/releases?per_page=40"
+    private const val MANAGER_VERSION_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.version"
-    private const val APK_URL =
+    private const val MANAGER_APK_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk"
+    private const val AGENT_EXE_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe"
 
-    data class Latest(val version: String, val downloadUrl: String)
+    enum class Kind { MANAGER, PHONE_APK, AGENT_EXE }
 
-    fun checkLatest(): Latest? {
-        val ver = fetchText(VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+    data class Latest(
+        val kind: Kind,
+        val version: String,
+        val downloadUrl: String,
+        val fileName: String,
+    )
+
+    /** Manager channel: stable downloads/.version + .apk (always latest published Manager). */
+    fun checkManager(): Latest? {
+        val ver = fetchText(MANAGER_VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
         if (ver.isEmpty()) return null
-        return Latest(ver, APK_URL)
+        return Latest(Kind.MANAGER, ver, MANAGER_APK_URL, "PhoneBox-Server-Manager-$ver.apk")
     }
+
+    /** Desk-panel APK + Windows EXE from recent GitHub releases (same idea as Settings › Updates). */
+    fun checkCatalog(): Map<Kind, Latest> {
+        val out = linkedMapOf<Kind, Latest>()
+        checkManager()?.let { out[Kind.MANAGER] = it }
+        val raw = fetchText(RELEASES_API) ?: return out
+        val list = runCatching { JSONArray(raw) }.getOrNull() ?: return out
+
+        var bestApk: Latest? = null
+        var bestApkVer: String? = null
+        var bestExe: Latest? = null
+        var bestExeVer: String? = null
+        var downloadsExe: Latest? = null
+
+        for (i in 0 until list.length()) {
+            val rel = list.optJSONObject(i) ?: continue
+            if (rel.optBoolean("draft", false)) continue
+            val tag = rel.optString("tag_name").trim().trimStart('v', 'V')
+            val assets = rel.optJSONArray("assets") ?: continue
+            var apkUrl: String? = null
+            var apkName: String? = null
+            var plainApk: String? = null
+            var exeUrl: String? = null
+            var plainExe: String? = null
+            for (j in 0 until assets.length()) {
+                val a = assets.optJSONObject(j) ?: continue
+                val name = a.optString("name")
+                val url = a.optString("browser_download_url")
+                if (name.isEmpty() || url.isEmpty()) continue
+                when {
+                    isManagerApk(name) -> { /* skip — Manager uses downloads channel */ }
+                    name.equals("PhoneBox.apk", true) -> plainApk = url
+                    isDeskApk(name) -> { apkUrl = url; apkName = name }
+                    name.equals("PhoneBoxAgent.exe", true) -> plainExe = url
+                    name.startsWith("PhoneBoxAgent-", true) && name.endsWith("-win-x64.exe", true) -> exeUrl = url
+                }
+            }
+            val deskUrl = apkUrl ?: plainApk
+            if (deskUrl != null && looksLikePhoneBoxVersion(tag)) {
+                if (bestApkVer == null || compareSemver(tag, bestApkVer!!) > 0) {
+                    bestApkVer = tag
+                    bestApk = Latest(
+                        Kind.PHONE_APK, tag, deskUrl,
+                        apkName ?: "PhoneBox-$tag.apk",
+                    )
+                }
+            }
+            val agentUrl = exeUrl ?: plainExe
+            if (agentUrl != null) {
+                if (tag.equals("downloads", true)) {
+                    downloadsExe = Latest(Kind.AGENT_EXE, "latest", AGENT_EXE_URL, "PhoneBoxAgent.exe")
+                } else if (looksLikePhoneBoxVersion(tag)) {
+                    if (bestExeVer == null || compareSemver(tag, bestExeVer!!) > 0) {
+                        bestExeVer = tag
+                        bestExe = Latest(
+                            Kind.AGENT_EXE, tag, agentUrl,
+                            if (exeUrl != null) nameFromUrl(agentUrl) else "PhoneBoxAgent-$tag-win-x64.exe",
+                        )
+                    }
+                }
+            }
+        }
+        bestApk?.let { out[Kind.PHONE_APK] = it }
+        (bestExe ?: downloadsExe)?.let { out[Kind.AGENT_EXE] = it }
+            ?: out.put(
+                Kind.AGENT_EXE,
+                Latest(Kind.AGENT_EXE, "latest", AGENT_EXE_URL, "PhoneBoxAgent.exe"),
+            )
+        return out
+    }
+
+    /** @deprecated use [checkManager] */
+    fun checkLatest(): Latest? = checkManager()
 
     fun isNewer(latest: String, current: String): Boolean =
         compareSemver(latest.trim(), current.trim()) > 0
 
-    /** Download with 0–100 progress callbacks. */
     fun downloadTo(file: File, url: String, onProgress: ((Int) -> Unit)? = null): Boolean {
         file.parentFile?.mkdirs()
         val tmp = File(file.absolutePath + ".part")
@@ -76,13 +159,31 @@ object AppUpdater {
         }
     }
 
+    private fun isManagerApk(name: String) =
+        name.equals("PhoneBox-Server-Manager.apk", true)
+            || (name.startsWith("PhoneBox-", true) && name.endsWith(".apk", true)
+            && name.contains("Server-Manager", true))
+
+    private fun isDeskApk(name: String) =
+        name.startsWith("PhoneBox-", true) && name.endsWith(".apk", true)
+            && !name.contains("Agent", true) && !name.contains("Panel", true)
+            && !name.contains("Server-Manager", true) && !name.contains("ServerManager", true)
+
+    private fun looksLikePhoneBoxVersion(tag: String): Boolean {
+        val s = tag.trim().trimStart('v', 'V')
+        val core = s.substringBefore('-').substringBefore('+')
+        return core.split('.').all { it.toIntOrNull() != null } && core.contains('.')
+    }
+
+    private fun nameFromUrl(url: String) = url.substringAfterLast('/').ifEmpty { "download.bin" }
+
     private fun fetchText(url: String): String? {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
-            readTimeout = 15_000
+            readTimeout = 20_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "PhoneBox-ServerManager/${BuildConfig.VERSION_NAME}")
-            setRequestProperty("Accept", "text/plain,*/*")
+            setRequestProperty("Accept", "application/vnd.github+json,text/plain,*/*")
         }
         return try {
             if (conn.responseCode !in 200..299) null
@@ -94,7 +195,6 @@ object AppUpdater {
         }
     }
 
-    /** Semver-ish: 1.0.2 > 1.0.1 > 1.0.0 */
     fun compareSemver(a: String, b: String): Int {
         fun parts(s: String) = s.trimStart('v', 'V').split('.', '-', '+')
             .map { it.takeWhile { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }

@@ -743,11 +743,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             _state = "downloading phone manager";
             SetProgress(null);
-            if (ManagerApkSource?.ManagerApk is null)
-            {
-                await CheckCoreAsync(ct);
-                _state = "downloading phone manager";
-            }
+            // Always refresh so version + URL match GitHub (avoids a stale in-memory pick).
+            await CheckCoreAsync(ct);
+            _state = "downloading phone manager";
             var release = ManagerApkSource;
             if (release?.ManagerApk is null)
                 return (null, null, "could not find PhoneBox-Server-Manager.apk in the GitHub releases");
@@ -804,7 +802,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     internal static string ManagerApkLocalName(Release release)
     {
         var asset = release.ManagerApk is not null ? AssetName(release.ManagerApk) : "PhoneBox-Server-Manager.apk";
-        if (asset.Equals("PhoneBox-Server-Manager.apk", StringComparison.OrdinalIgnoreCase)) return asset;
+        if (!asset.Equals("PhoneBox-Server-Manager.apk", StringComparison.OrdinalIgnoreCase)) return asset;
+        var ver = release.Version?.Trim() ?? "";
+        if (ver.Length > 0
+            && !ver.Equals("downloads", StringComparison.OrdinalIgnoreCase)
+            && (TryParseManagerAppVersion("manager-v" + ver, out _) || TryParsePhoneBoxVersion(ver, out _)))
+            return $"PhoneBox-Server-Manager-{ver}.apk";
         return asset;
     }
 
@@ -1026,7 +1029,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     {
         Directory.CreateDirectory(DownloadsDir);
         var path = Path.Combine(DownloadsDir, name);
-        if (File.Exists(path)) return path;
+        var meta = path + ".url";
+        // Reuse only when the same URL was fetched before — a stable name like PhoneBox-Server-Manager.apk
+        // used to keep serving an older APK after Check showed a newer Manager version.
+        if (File.Exists(path) && File.Exists(meta)
+            && string.Equals((await File.ReadAllTextAsync(meta, ct)).Trim(), url, StringComparison.Ordinal))
+            return path;
+        if (File.Exists(path)) File.Delete(path);
+        if (File.Exists(meta)) File.Delete(meta);
         var tmp = path + ".part";
         try { await DownloadToAsync(url, null, tmp, ct); }
         catch (Exception ex) when (Transient(ex, ct) && _apiUrls.TryGetValue(url, out var api))
@@ -1042,6 +1052,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
         }
         File.Move(tmp, path, true);
+        await File.WriteAllTextAsync(meta, url, ct);
         return path;
     }
 

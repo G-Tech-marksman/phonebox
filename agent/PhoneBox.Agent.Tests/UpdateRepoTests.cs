@@ -151,6 +151,17 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
+    public void ManagerApkLocalNameIncludesVersion()
+    {
+        var r = new UpdateService.Release("1.0.2", "https://example/r", null, null, null,
+            ManagerApk: "https://example/PhoneBox-Server-Manager.apk");
+        Assert.Equal("PhoneBox-Server-Manager-1.0.2.apk", UpdateService.ManagerApkLocalName(r));
+        var plain = new UpdateService.Release("downloads", "https://example/r", null, null, null,
+            ManagerApk: "https://example/PhoneBox-Server-Manager.apk");
+        Assert.Equal("PhoneBox-Server-Manager.apk", UpdateService.ManagerApkLocalName(plain));
+    }
+
+    [Fact]
     public void PickManagerApkPrefersManagerTagThenDownloadsOverGtechBundle()
     {
         using var doc = JsonDocument.Parse("""

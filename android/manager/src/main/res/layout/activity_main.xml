@@ -39,62 +39,47 @@
         </LinearLayout>
 
         <Button
-            android:id="@+id/btnCheckUpdate"
+            android:id="@+id/btnCheckAll"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/check_app_update"
+            android:text="@string/check_all_updates"
             android:textColor="#FFFFFF"
             android:backgroundTint="#0B7F70" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/updatePanel"
+    <ScrollView
+        android:id="@+id/downloadsScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:background="#FFFFFF"
-        android:visibility="gone">
+        android:fillViewport="false"
+        android:maxHeight="320dp">
 
-        <TextView
-            android:id="@+id/updateState"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#14171C"
-            android:textSize="13sp"
-            android:layout_marginBottom="6dp" />
+            android:orientation="vertical"
+            android:paddingBottom="4dp">
 
-        <ProgressBar
-            android:id="@+id/updateProgress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="10dp"
-            android:max="100"
-            android:progress="0"
-            android:visibility="gone" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/downloads_title"
+                android:textStyle="bold"
+                android:textSize="12sp"
+                android:textColor="#6B7280"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="4dp" />
 
-        <TextView
-            android:id="@+id/updatePct"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#6B7280"
-            android:textSize="12sp"
-            android:layout_marginTop="4dp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnDownloadUpdate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/download_app_update"
-            android:backgroundTint="#0F9D8A"
-            android:textColor="#FFFFFF"
-            android:layout_marginTop="8dp"
-            android:visibility="gone" />
-    </LinearLayout>
+            <!-- Manager self-update -->
+            <include layout="@layout/download_row" android:id="@+id/rowManager" />
+            <!-- Phone desk-panel APK -->
+            <include layout="@layout/download_row" android:id="@+id/rowPhone" />
+            <!-- Windows agent EXE -->
+            <include layout="@layout/download_row" android:id="@+id/rowExe" />
+        </LinearLayout>
+    </ScrollView>
 
     <WebView
         android:id="@+id/web"

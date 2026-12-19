@@ -26,8 +26,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * WebView launcher (embedded HTML → native Settings shell per server).
- * Saves username/password per host:port via [CredentialStore].
+ * WebView launcher + Downloads hub (Manager / Phone APK / Windows EXE).
  */
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -35,16 +34,13 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var appVersion: TextView
-    private lateinit var updatePanel: View
-    private lateinit var updateState: TextView
-    private lateinit var updateProgress: ProgressBar
-    private lateinit var updatePct: TextView
-    private lateinit var btnCheckUpdate: Button
-    private lateinit var btnDownloadUpdate: Button
     private lateinit var creds: CredentialStore
+    private lateinit var rowManager: DownloadRow
+    private lateinit var rowPhone: DownloadRow
+    private lateinit var rowExe: DownloadRow
 
     private val homeUrl = "file:///android_asset/index.html"
-    private var pendingLatest: AppUpdater.Latest? = null
+    private val pending = mutableMapOf<AppUpdater.Kind, AppUpdater.Latest>()
 
     private val currentVersion: String
         get() = try {
@@ -53,6 +49,16 @@ class MainActivity : Activity() {
             BuildConfig.VERSION_NAME
         }
 
+    private data class DownloadRow(
+        val root: View,
+        val title: TextView,
+        val state: TextView,
+        val progress: ProgressBar,
+        val pct: TextView,
+        val check: Button,
+        val download: Button,
+    )
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,17 +66,14 @@ class MainActivity : Activity() {
         creds = CredentialStore(this)
 
         appVersion = findViewById(R.id.appVersion)
-        updatePanel = findViewById(R.id.updatePanel)
-        updateState = findViewById(R.id.updateState)
-        updateProgress = findViewById(R.id.updateProgress)
-        updatePct = findViewById(R.id.updatePct)
-        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
-        btnDownloadUpdate = findViewById(R.id.btnDownloadUpdate)
         web = findViewById(R.id.web)
-
         appVersion.text = getString(R.string.app_version_label, currentVersion)
-        btnCheckUpdate.setOnClickListener { checkAppUpdate() }
-        btnDownloadUpdate.setOnClickListener { downloadAppUpdate() }
+
+        rowManager = bindRow(findViewById(R.id.rowManager), getString(R.string.dl_manager_title), AppUpdater.Kind.MANAGER)
+        rowPhone = bindRow(findViewById(R.id.rowPhone), getString(R.string.dl_phone_title), AppUpdater.Kind.PHONE_APK)
+        rowExe = bindRow(findViewById(R.id.rowExe), getString(R.string.dl_exe_title), AppUpdater.Kind.AGENT_EXE)
+
+        findViewById<Button>(R.id.btnCheckAll).setOnClickListener { checkAll() }
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -89,6 +92,178 @@ class MainActivity : Activity() {
         }
         if (savedInstanceState == null) web.loadUrl(homeUrl)
         else web.restoreState(savedInstanceState)
+    }
+
+    private fun bindRow(root: View, title: String, kind: AppUpdater.Kind): DownloadRow {
+        val row = DownloadRow(
+            root = root,
+            title = root.findViewById(R.id.dlTitle),
+            state = root.findViewById(R.id.dlState),
+            progress = root.findViewById(R.id.dlProgress),
+            pct = root.findViewById(R.id.dlPct),
+            check = root.findViewById(R.id.dlCheck),
+            download = root.findViewById(R.id.dlDownload),
+        )
+        row.title.text = title
+        row.state.setText(R.string.dl_tap_check)
+        row.download.isEnabled = false
+        row.check.setOnClickListener { checkOne(kind) }
+        row.download.setOnClickListener { downloadOne(kind) }
+        return row
+    }
+
+    private fun rowFor(kind: AppUpdater.Kind) = when (kind) {
+        AppUpdater.Kind.MANAGER -> rowManager
+        AppUpdater.Kind.PHONE_APK -> rowPhone
+        AppUpdater.Kind.AGENT_EXE -> rowExe
+    }
+
+    private fun checkAll() {
+        for (k in AppUpdater.Kind.entries) {
+            val r = rowFor(k)
+            r.state.setText(R.string.dl_checking)
+            r.download.isEnabled = false
+            r.progress.visibility = View.GONE
+            r.pct.visibility = View.GONE
+        }
+        io.execute {
+            val catalog = runCatching { AppUpdater.checkCatalog() }.getOrDefault(emptyMap())
+            main.post {
+                for (k in AppUpdater.Kind.entries) {
+                    applyCheckResult(k, catalog[k])
+                }
+            }
+        }
+    }
+
+    private fun checkOne(kind: AppUpdater.Kind) {
+        val row = rowFor(kind)
+        row.state.setText(R.string.dl_checking)
+        row.download.isEnabled = false
+        row.progress.visibility = View.GONE
+        row.pct.visibility = View.GONE
+        io.execute {
+            val latest = runCatching {
+                when (kind) {
+                    AppUpdater.Kind.MANAGER -> AppUpdater.checkManager()
+                    else -> AppUpdater.checkCatalog()[kind]
+                }
+            }.getOrNull()
+            main.post { applyCheckResult(kind, latest) }
+        }
+    }
+
+    private fun applyCheckResult(kind: AppUpdater.Kind, latest: AppUpdater.Latest?) {
+        val row = rowFor(kind)
+        if (latest == null) {
+            pending.remove(kind)
+            row.state.setText(R.string.dl_err_check)
+            row.download.isEnabled = false
+            return
+        }
+        pending[kind] = latest
+        row.download.isEnabled = true
+        when (kind) {
+            AppUpdater.Kind.MANAGER -> {
+                if (AppUpdater.isNewer(latest.version, currentVersion)) {
+                    row.state.text = getString(R.string.dl_available, latest.version)
+                } else {
+                    row.state.text = getString(R.string.dl_up_to_date, currentVersion)
+                }
+            }
+            else -> row.state.text = getString(R.string.dl_found, latest.version)
+        }
+    }
+
+    private fun downloadOne(kind: AppUpdater.Kind) {
+        val latest = pending[kind] ?: return
+        val row = rowFor(kind)
+        val isApk = kind == AppUpdater.Kind.MANAGER || kind == AppUpdater.Kind.PHONE_APK
+        if (isApk && Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, R.string.allow_unknown_apps, Toast.LENGTH_LONG).show()
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            }
+            return
+        }
+
+        row.check.isEnabled = false
+        row.download.isEnabled = false
+        row.progress.visibility = View.VISIBLE
+        row.pct.visibility = View.VISIBLE
+        row.progress.progress = 0
+        row.pct.text = getString(R.string.download_pct, 0)
+        row.state.text = getString(R.string.dl_downloading, 0)
+
+        io.execute {
+            val dir = File(cacheDir, "downloads").also { it.mkdirs() }
+            val out = File(dir, latest.fileName)
+            val ok = AppUpdater.downloadTo(out, latest.downloadUrl) { pct ->
+                main.post {
+                    row.progress.progress = pct
+                    row.pct.text = getString(R.string.download_pct, pct)
+                    row.state.text = getString(R.string.dl_downloading, pct)
+                }
+            }
+            main.post {
+                row.check.isEnabled = true
+                row.download.isEnabled = true
+                if (!ok) {
+                    row.state.setText(R.string.dl_err_download)
+                    return@post
+                }
+                row.progress.progress = 100
+                row.pct.text = getString(R.string.download_pct, 100)
+                if (isApk) {
+                    row.state.setText(R.string.dl_ready_install)
+                    installApk(out, row)
+                } else {
+                    row.state.text = getString(R.string.dl_ready_file, latest.fileName)
+                    shareFile(out, "application/vnd.microsoft.portable-executable")
+                }
+            }
+        }
+    }
+
+    private fun installApk(apk: File, row: DownloadRow) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+        } catch (e: Exception) {
+            row.state.text = e.message ?: getString(R.string.dl_err_install)
+            Toast.makeText(this, R.string.dl_err_install, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun shareFile(file: File, mime: String) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = mime
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                    file.name,
+                ),
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.dl_err_download), Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onDestroy() {
@@ -134,10 +309,7 @@ class MainActivity : Activity() {
             val h = host.trim()
             if (h.isEmpty()) return
             val p = parsePort(port)
-            val n = name.trim()
-            val u = user.trim()
-            val pw = pass
-            main.post { openSettingsShell(h, p, n, u, pw) }
+            main.post { openSettingsShell(h, p, name.trim(), user.trim(), pass) }
         }
 
         @JavascriptInterface
@@ -160,102 +332,6 @@ class MainActivity : Activity() {
             if (h.isEmpty()) return ""
             val c = creds.load(h, parsePort(port)) ?: return ""
             return JSONObject().put("u", c.username).put("p", c.password).toString()
-        }
-    }
-
-    private fun checkAppUpdate() {
-        btnCheckUpdate.isEnabled = false
-        btnDownloadUpdate.visibility = View.GONE
-        pendingLatest = null
-        updatePanel.visibility = View.VISIBLE
-        updateProgress.visibility = View.GONE
-        updatePct.visibility = View.GONE
-        updateState.setText(R.string.checking_app_update)
-        io.execute {
-            val latest = runCatching { AppUpdater.checkLatest() }.getOrNull()
-            main.post {
-                btnCheckUpdate.isEnabled = true
-                if (latest == null) {
-                    updateState.setText(R.string.err_check_app_update)
-                    return@post
-                }
-                if (AppUpdater.isNewer(latest.version, currentVersion)) {
-                    pendingLatest = latest
-                    btnDownloadUpdate.visibility = View.VISIBLE
-                    updateState.text = getString(R.string.app_update_available, latest.version)
-                } else {
-                    pendingLatest = null
-                    btnDownloadUpdate.visibility = View.GONE
-                    updateState.text = getString(R.string.app_up_to_date_fmt, currentVersion)
-                }
-            }
-        }
-    }
-
-    private fun downloadAppUpdate() {
-        val latest = pendingLatest ?: return
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(this, R.string.allow_unknown_apps, Toast.LENGTH_LONG).show()
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-            }
-            return
-        }
-
-        btnDownloadUpdate.isEnabled = false
-        btnCheckUpdate.isEnabled = false
-        updatePanel.visibility = View.VISIBLE
-        updateProgress.visibility = View.VISIBLE
-        updatePct.visibility = View.VISIBLE
-        updateProgress.progress = 0
-        updatePct.text = getString(R.string.download_pct, 0)
-        updateState.setText(R.string.downloading_app_update)
-
-        io.execute {
-            val dir = File(cacheDir, "updates").also { it.mkdirs() }
-            val apk = File(dir, "PhoneBox-Server-Manager.apk")
-            val ok = AppUpdater.downloadTo(apk, latest.downloadUrl) { pct ->
-                main.post {
-                    updateProgress.progress = pct
-                    updatePct.text = getString(R.string.download_pct, pct)
-                    updateState.text = getString(R.string.downloading_app_pct, pct)
-                }
-            }
-            main.post {
-                btnDownloadUpdate.isEnabled = true
-                btnCheckUpdate.isEnabled = true
-                if (!ok) {
-                    updateState.setText(R.string.err_download_app_update)
-                    return@post
-                }
-                updateProgress.progress = 100
-                updatePct.text = getString(R.string.download_pct, 100)
-                updateState.setText(R.string.installing_app_update)
-                installApk(apk)
-            }
-        }
-    }
-
-    private fun installApk(apk: File) {
-        try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            startActivity(
-                Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-            )
-        } catch (e: Exception) {
-            updateState.text = e.message ?: getString(R.string.err_install_app_update)
-            Toast.makeText(this, R.string.err_install_app_update, Toast.LENGTH_LONG).show()
         }
     }
 }

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## Server Manager 1.0.3 — 2026-12-19
+
+**Downloads hub + fresh Manager APK**
+- Home screen Downloads: Server Manager, Phone app (desk panel), and Windows agent — each with Check / Download and a progress bar.
+- Website Manager Download no longer reuses a stale cached APK when Check already showed 1.0.x (agent gtech.55).
+
+## 0.9.29-gtech.55 — 2026-12-19
+
+**Updates: fresh Manager APK download**
+- Settings › Updates Download for Phone manager re-fetches when the GitHub URL changes (no more serving an old cached `PhoneBox-Server-Manager.apk`).
+- Saved filename includes the Manager version (e.g. `PhoneBox-Server-Manager-1.0.2.apk`).
+
 ## 0.9.29-gtech.54 — 2026-12-19
 
 **Updates: Manager APK uses Manager channel**
