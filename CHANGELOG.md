@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.45 — 2026-12-19
+
+**Phone remote manager**
+- New phone-friendly **Manager** at `http://<host>:1766/manager` (link from Settings header).
+- Multi-server list stored in the phone browser (`localStorage`); add host + port (default **1766**).
+- Opening a server navigates to that agent’s `/manager` (same-origin session cookie + real Settings APIs).
+- Login uses existing **POST** `/api/auth/login` (no credentials in the URL). Dashboard: status, LAN/pairing hosts,
+  Updates check/apply, advertise-hosts edit (Admin), link to full Settings. Canonical APK unchanged.
+
 ## 0.9.29-gtech.44 — 2026-12-19
 
 **Wi-Fi pairing — manual offer hosts**

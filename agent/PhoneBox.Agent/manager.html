@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f9d8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="PhoneBox remote manager — control one or more agents from your phone.">
+<title>PhoneBox Manager</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/manager/manifest.webmanifest">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
+  --accent: #0f9d8a; --accent-ink: #ffffff; --danger: #dc2626; --ok: #16a34a; --warn: #d97706;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
+    --accent: #2dd4bf; --accent-ink: #062b26; --shadow: none; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+  min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom);
+}
+button, input { font: inherit; color: inherit; }
+header {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+header img { width: 28px; height: 28px; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header .ver { color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+main { max-width: 560px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 16px;
+}
+.card h2 { margin: 0 0 4px; font-size: 17px; }
+.lead { color: var(--muted); margin: 0 0 14px; font-size: 13.5px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.field label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.field input {
+  border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px;
+  padding: 11px 12px; font-size: 16px; width: 100%;
+}
+.btn {
+  border: 1px solid var(--line); background: var(--panel); padding: 10px 14px;
+  border-radius: 10px; cursor: pointer; min-height: 44px; white-space: nowrap;
+}
+.btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.btn.danger { color: var(--danger); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.block { width: 100%; }
+.err { color: var(--danger); font-size: 13px; min-height: 1.2em; margin: 0 0 8px; }
+.ok { color: var(--ok); }
+.muted { color: var(--muted); }
+.pill {
+  font-size: 12px; padding: 4px 10px; border-radius: 99px; background: var(--panel-2);
+  border: 1px solid var(--line); display: inline-flex; gap: 6px; align-items: center;
+}
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.on i { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.server {
+  display: flex; align-items: center; gap: 10px; padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.server:last-child { border-bottom: 0; padding-bottom: 0; }
+.server:first-child { padding-top: 0; }
+.server .meta { flex: 1; min-width: 0; }
+.server .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server .addr { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 13.5px; }
+.kv dt { color: var(--muted); margin: 0; }
+.kv dd { margin: 0; word-break: break-word; }
+.hosts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  font-size: 12.5px; padding: 6px 10px; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--line); font-family: ui-monospace, monospace;
+}
+.tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+.tabs button {
+  flex: 1; min-height: 44px; border: 1px solid var(--line); background: var(--panel-2);
+  border-radius: 10px; cursor: pointer; font-weight: 600;
+}
+.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.hidden { display: none !important; }
+.note {
+  font-size: 12.5px; color: var(--muted); background: var(--panel-2); border: 1px dashed var(--line);
+  border-radius: 10px; padding: 10px 12px; margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="/favicon.ico" alt="" width="28" height="28" onerror="this.style.display='none'">
+  <div>
+    <h1>PhoneBox Manager</h1>
+    <div class="ver" id="hdrVer"></div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="connPill" hidden><i></i><span id="connText">…</span></span>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" id="tabServers" data-tab="servers">Servers</button>
+    <button type="button" id="tabThis" data-tab="this" hidden>This PC</button>
+  </div>
+
+  <section id="viewServers" class="card">
+    <h2>Your servers</h2>
+    <p class="lead">Add each PhoneBox agent by host and port. Opening a server loads that agent’s manager (same-origin login &amp; APIs). Default port is <b>1766</b>.</p>
+    <div id="serverList"></div>
+    <p class="muted" id="serverEmpty" hidden>No servers yet — add one below.</p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <h2 style="font-size:15px;margin:0 0 10px">Add server</h2>
+    <div class="field"><label for="srvName">Name (optional)</label><input id="srvName" type="text" placeholder="Home PC" maxlength="64" autocomplete="off"></div>
+    <div class="field"><label for="srvHost">Host / IP</label><input id="srvHost" type="text" placeholder="192.168.1.220 or vpn.example.com" required autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="srvPort">Port</label><input id="srvPort" type="number" min="1" max="65535" value="1766" required></div>
+    <p class="err" id="addErr" role="alert"></p>
+    <button class="btn primary block" type="button" id="addBtn">Add server</button>
+    <p class="note" style="margin-top:14px">
+      <b>Cookies &amp; CORS:</b> login uses an HTTP-only session cookie on each agent (POST JSON, never credentials in the URL).
+      Switching servers navigates to that host so the cookie stays same-origin. Cross-origin API calls from a phone browser are not used (plain HTTP cannot set <code>SameSite=None; Secure</code>).
+      The server list is stored in this browser (<code>localStorage</code>) and copied via the URL hash when you open another server — no passwords in the list or hash.
+    </p>
+  </section>
+
+  <section id="viewThis" class="hidden">
+    <div class="card" id="authCard">
+      <h2 id="authTitle">Sign in</h2>
+      <p class="lead" id="authLead">Sign in to manage this agent. Uses the same Settings accounts (Admin / User).</p>
+      <form id="authForm" method="post" action="/api/auth/login" autocomplete="on">
+        <div class="field"><label for="authUser">Username</label><input id="authUser" name="username" type="text" autocomplete="username" required maxlength="64"></div>
+        <div class="field"><label for="authPass">Password</label><input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></div>
+        <div class="field hidden" id="authPass2Wrap"><label for="authPass2">Confirm password</label><input id="authPass2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="200"></div>
+        <p class="err" id="authErr" role="alert"></p>
+        <button class="btn primary block" type="submit" id="authSubmit">Sign in</button>
+      </form>
+    </div>
+
+    <div class="card hidden" id="dashCard">
+      <div class="row" style="margin-bottom:10px">
+        <h2 style="margin:0;flex:1">This agent</h2>
+        <button class="btn" type="button" id="logoutBtn">Log out</button>
+      </div>
+      <p class="lead" id="whoLine" style="margin-bottom:12px"></p>
+      <dl class="kv" id="infoKv"></dl>
+      <div class="row" style="margin-top:14px">
+        <a class="btn primary" id="openSettings" href="/">Full Settings</a>
+        <button class="btn" type="button" id="refreshBtn">Refresh</button>
+        <button class="btn danger" type="button" id="restartBtn">Restart agent</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="lanCard">
+      <h2>LAN / pairing hosts</h2>
+      <p class="lead">Hosts this agent offers for Wi‑Fi pairing (port 1766).</p>
+      <div id="lanBody"></div>
+    </div>
+
+    <div class="card hidden" id="updCard">
+      <h2>Updates</h2>
+      <p class="lead">Same APIs as Settings › Updates.</p>
+      <dl class="kv" id="updKv"></dl>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" type="button" id="updCheck">Check now</button>
+        <button class="btn primary" type="button" id="updApply" disabled>Update now</button>
+      </div>
+      <p class="err" id="updMsg" role="status"></p>
+    </div>
+
+    <div class="card hidden" id="hostsCard">
+      <h2>Remote hosts to advertise</h2>
+      <p class="lead">Saved on this server via <code>PUT /api/settings</code> (Admin).</p>
+      <div class="hosts" id="advHosts"></div>
+      <div class="field" style="margin-top:12px"><label for="advInput">Add host</label><input id="advInput" type="text" placeholder="vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <p class="err" id="advErr" role="alert"></p>
+      <button class="btn primary" type="button" id="advAdd">Add &amp; save</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const STORAGE_KEY = 'pb-manager-servers';
+const HASH_KEY = 'pb-servers';
+const DEFAULT_PORT = 1766;
+const $ = (id) => document.getElementById(id);
+
+let servers = [];
+let needsSetup = false;
+let currentUser = null;
+let configVersion = null;
+let agentReachable = false;
+
+function uid() {
+  return (crypto.randomUUID && crypto.randomUUID()) || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+}
+
+function loadServers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    servers = Array.isArray(list) ? list.filter(s => s && s.host) : [];
+  } catch (_) { servers = []; }
+}
+
+function saveServers() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(servers)); } catch (_) {}
+}
+
+/** Merge server list from #pb-servers=… when opening another host (no credentials). */
+function ingestHashServers() {
+  const hash = location.hash.replace(/^#/, '');
+  if (!hash) return;
+  const params = new URLSearchParams(hash.includes('=') ? hash : '');
+  // also support plain #pb-servers=...
+  let payload = params.get(HASH_KEY);
+  if (!payload && hash.startsWith(HASH_KEY + '=')) payload = decodeURIComponent(hash.slice(HASH_KEY.length + 1));
+  if (!payload) return;
+  try {
+    const incoming = JSON.parse(decodeURIComponent(payload));
+    if (!Array.isArray(incoming)) return;
+    for (const s of incoming) {
+      if (!s || !s.host) continue;
+      const host = String(s.host).trim();
+      const port = clampPort(s.port);
+      const name = String(s.name || '').trim();
+      const existing = servers.find(x => x.host.toLowerCase() === host.toLowerCase() && x.port === port);
+      if (existing) {
+        if (name && !existing.name) existing.name = name;
+      } else {
+        servers.push({ id: uid(), name, host, port });
+      }
+    }
+    saveServers();
+  } catch (_) {}
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+function clampPort(p) {
+  const n = parseInt(p, 10);
+  return Number.isFinite(n) && n >= 1 && n <= 65535 ? n : DEFAULT_PORT;
+}
+
+function serverUrl(s, path = '/manager') {
+  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host;
+  return `http://${host}:${s.port}${path}`;
+}
+
+function openServer(s) {
+  const payload = encodeURIComponent(JSON.stringify(servers.map(({ name, host, port }) => ({ name, host, port }))));
+  location.href = serverUrl(s) + '#' + HASH_KEY + '=' + payload;
+}
+
+function renderServers() {
+  const box = $('serverList');
+  box.replaceChildren();
+  $('serverEmpty').hidden = servers.length > 0;
+  for (const s of servers) {
+    const row = document.createElement('div');
+    row.className = 'server';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = s.name || s.host;
+    const addr = document.createElement('div');
+    addr.className = 'addr';
+    addr.textContent = `${s.host}:${s.port}`;
+    meta.append(name, addr);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn primary';
+    open.textContent = 'Open';
+    open.onclick = () => openServer(s);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn danger';
+    del.textContent = 'Remove';
+    del.onclick = () => {
+      servers = servers.filter(x => x.id !== s.id);
+      saveServers();
+      renderServers();
+    };
+    row.append(meta, open, del);
+    box.append(row);
+  }
+}
+
+function ensureCurrentInList() {
+  if (!agentReachable || location.protocol === 'file:') return;
+  const host = location.hostname;
+  const port = clampPort(location.port || DEFAULT_PORT);
+  if (!host) return;
+  if (!servers.some(s => s.host.toLowerCase() === host.toLowerCase() && s.port === port)) {
+    servers.unshift({ id: uid(), name: host, host, port });
+    saveServers();
+  }
+}
+
+async function probeAgent() {
+  try {
+    const r = await fetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) return false;
+    const st = await r.json();
+    agentReachable = true;
+    needsSetup = !!st.needsSetup;
+    currentUser = st.authenticated ? st.user : null;
+    return true;
+  } catch (_) {
+    agentReachable = false;
+    return false;
+  }
+}
+
+function setTab(name) {
+  $('tabServers').classList.toggle('on', name === 'servers');
+  $('tabThis').classList.toggle('on', name === 'this');
+  $('viewServers').classList.toggle('hidden', name !== 'servers');
+  $('viewThis').classList.toggle('hidden', name !== 'this');
+}
+
+function showAuth() {
+  $('authCard').classList.remove('hidden');
+  $('dashCard').classList.add('hidden');
+  $('lanCard').classList.add('hidden');
+  $('updCard').classList.add('hidden');
+  $('hostsCard').classList.add('hidden');
+  needsSetup = !!needsSetup;
+  $('authTitle').textContent = needsSetup ? 'Create admin' : 'Sign in';
+  $('authLead').textContent = needsSetup
+    ? 'First-time setup: create the Admin account for Settings / Manager on this agent.'
+    : 'Sign in to manage this agent. Uses the same Settings accounts (Admin / User).';
+  $('authPass2Wrap').classList.toggle('hidden', !needsSetup);
+  $('authForm').action = needsSetup ? '/api/auth/setup' : '/api/auth/login';
+  $('authSubmit').textContent = needsSetup ? 'Create admin' : 'Sign in';
+  $('authErr').textContent = '';
+}
+
+function showDash() {
+  $('authCard').classList.add('hidden');
+  $('dashCard').classList.remove('hidden');
+  $('lanCard').classList.remove('hidden');
+  $('updCard').classList.remove('hidden');
+  const isAdmin = currentUser?.role === 'Admin';
+  $('hostsCard').classList.toggle('hidden', !isAdmin);
+  $('whoLine').textContent = currentUser
+    ? `Signed in as ${currentUser.username} (${currentUser.role})`
+    : '';
+  $('connPill').hidden = false;
+  $('connPill').classList.add('on');
+  $('connText').textContent = currentUser?.username || 'Signed in';
+}
+
+async function loadDashboard() {
+  const infoKv = $('infoKv');
+  infoKv.replaceChildren();
+  try {
+    const info = await (await fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })).json();
+    $('hdrVer').textContent = info.version || '';
+    const rows = [
+      ['Version', info.version],
+      ['OS', info.os],
+      ['Phone', info.connected ? (`Connected` + (info.via ? ` · ${info.via}` : '')) : 'Not connected'],
+      ['Config', info.configPath],
+    ];
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v ?? '—';
+      infoKv.append(dt, dd);
+    }
+  } catch (e) {
+    infoKv.textContent = 'Could not load /api/info';
+  }
+
+  try {
+    const lan = await (await fetch('/api/lan', { credentials: 'same-origin', cache: 'no-store' })).json();
+    const body = $('lanBody');
+    body.replaceChildren();
+    const status = document.createElement('p');
+    status.className = 'lead';
+    status.style.marginBottom = '8px';
+    status.textContent = lan.enabled === false
+      ? 'Wi‑Fi / Tailscale is off on this agent.'
+      : `Listening · port ${lan.port ?? DEFAULT_PORT}` + (lan.pc ? ` · ${lan.pc}` : '');
+    body.append(status);
+    const hosts = document.createElement('div');
+    hosts.className = 'hosts';
+    for (const h of (lan.hosts || lan.addresses || [])) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = h;
+      hosts.append(chip);
+    }
+    if (!hosts.childElementCount) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'No advertised hosts yet.';
+      body.append(empty);
+    } else body.append(hosts);
+  } catch (_) {
+    $('lanBody').textContent = 'Could not load /api/lan (need Admin, or Wi‑Fi section).';
+  }
+
+  await loadUpdates();
+  if (currentUser?.role === 'Admin') await loadAdvertiseHosts();
+}
+
+async function loadUpdates() {
+  const kv = $('updKv');
+  kv.replaceChildren();
+  $('updMsg').textContent = '';
+  try {
+    const u = await (await fetch('/api/update', { credentials: 'same-origin', cache: 'no-store' })).json();
+    const rows = [
+      ['Agent', u.agentVersion || u.version || '—'],
+      ['Latest', u.latest || '—'],
+      ['Phone app', u.appVersion || '—'],
+      ['Ready', u.agentUpdate ? 'Agent update available' : (u.phoneUpdate ? 'Phone update available' : 'Up to date')],
+    ];
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      kv.append(dt, dd);
+    }
+    $('updApply').disabled = !u.agentUpdate;
+  } catch (_) {
+    kv.textContent = 'Could not load /api/update';
+    $('updApply').disabled = true;
+  }
+}
+
+async function loadAdvertiseHosts() {
+  $('advErr').textContent = '';
+  const box = $('advHosts');
+  box.replaceChildren();
+  try {
+    const r = await fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' });
+    configVersion = r.headers.get('X-Config-Version');
+    const cfg = await r.json();
+    const list = cfg?.lan?.advertiseHosts || [];
+    if (!list.length) {
+      const empty = document.createElement('span');
+      empty.className = 'muted';
+      empty.textContent = 'None — add a VPN / DDNS hostname.';
+      box.append(empty);
+      return;
+    }
+    for (const h of list) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.textContent = h + ' ×';
+      chip.title = 'Remove and save';
+      chip.onclick = () => saveAdvertiseHosts(list.filter(x => x !== h));
+      box.append(chip);
+    }
+  } catch (_) {
+    $('advErr').textContent = 'Could not load settings (Admin + same-origin required).';
+  }
+}
+
+async function saveAdvertiseHosts(next) {
+  $('advErr').textContent = '';
+  try {
+    const r = await fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' });
+    configVersion = r.headers.get('X-Config-Version');
+    const cfg = await r.json();
+    if (!cfg.lan) cfg.lan = {};
+    cfg.lan.advertiseHosts = next;
+    const put = await fetch('/api/settings', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(configVersion ? { 'X-Config-Version': configVersion } : {}),
+      },
+      body: JSON.stringify(cfg),
+    });
+    if (!put.ok) {
+      const err = await put.json().catch(() => ({}));
+      throw new Error(err.error || `Save failed (${put.status})`);
+    }
+    const body = await put.json().catch(() => ({}));
+    if (body.version) configVersion = String(body.version);
+    await loadAdvertiseHosts();
+    await loadDashboard();
+  } catch (e) {
+    $('advErr').textContent = e.message || String(e);
+  }
+}
+
+$('addBtn').onclick = () => {
+  $('addErr').textContent = '';
+  const host = $('srvHost').value.trim();
+  const port = clampPort($('srvPort').value);
+  const name = $('srvName').value.trim();
+  if (!host) { $('addErr').textContent = 'Host is required'; return; }
+  if (/\s/.test(host) || host.includes('/')) { $('addErr').textContent = 'Enter a hostname or IP only (no URL path)'; return; }
+  if (servers.some(s => s.host.toLowerCase() === host.toLowerCase() && s.port === port)) {
+    $('addErr').textContent = 'That server is already in the list'; return;
+  }
+  servers.push({ id: uid(), name, host, port });
+  saveServers();
+  $('srvHost').value = '';
+  $('srvName').value = '';
+  $('srvPort').value = String(DEFAULT_PORT);
+  renderServers();
+};
+
+$('tabServers').onclick = () => setTab('servers');
+$('tabThis').onclick = () => setTab('this');
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authErr').textContent = '';
+  const username = $('authUser').value.trim();
+  const password = $('authPass').value;
+  if (needsSetup) {
+    const p2 = $('authPass2').value;
+    if (password !== p2) { $('authErr').textContent = 'Passwords do not match'; return; }
+  }
+  const path = needsSetup ? '/api/auth/setup' : '/api/auth/login';
+  try {
+    const r = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      $('authErr').textContent = body.error || `Failed (${r.status})`;
+      return;
+    }
+    currentUser = body.user || null;
+    needsSetup = false;
+    showDash();
+    await loadDashboard();
+  } catch (err) {
+    $('authErr').textContent = err.message || String(err);
+  }
+};
+
+$('logoutBtn').onclick = async () => {
+  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
+  currentUser = null;
+  showAuth();
+  $('connPill').hidden = true;
+};
+
+$('refreshBtn').onclick = () => loadDashboard();
+$('restartBtn').onclick = async () => {
+  if (!confirm('Restart the PhoneBox agent on this PC?')) return;
+  try { await fetch('/api/restart', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
+};
+$('updCheck').onclick = async () => {
+  $('updMsg').textContent = 'Checking…';
+  try {
+    await fetch('/api/update/check', { method: 'POST', credentials: 'same-origin' });
+    await loadUpdates();
+    $('updMsg').textContent = 'Check finished.';
+  } catch (e) { $('updMsg').textContent = e.message || String(e); }
+};
+$('updApply').onclick = async () => {
+  $('updMsg').textContent = 'Starting update…';
+  try {
+    await fetch('/api/update/apply', { method: 'POST', credentials: 'same-origin' });
+    $('updMsg').textContent = 'Update accepted — agent may restart shortly.';
+  } catch (e) { $('updMsg').textContent = e.message || String(e); }
+};
+$('advAdd').onclick = async () => {
+  const host = $('advInput').value.trim();
+  if (!host) { $('advErr').textContent = 'Enter a hostname'; return; }
+  $('advInput').value = '';
+  try {
+    const r = await fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' });
+    const cfg = await r.json();
+    const list = [...(cfg?.lan?.advertiseHosts || [])];
+    if (list.some(h => h.toLowerCase() === host.toLowerCase())) {
+      $('advErr').textContent = 'Already listed'; return;
+    }
+    list.push(host);
+    await saveAdvertiseHosts(list);
+  } catch (e) { $('advErr').textContent = e.message || String(e); }
+};
+
+(async function init() {
+  loadServers();
+  ingestHashServers();
+  renderServers();
+  const ok = await probeAgent();
+  if (!ok) {
+    $('tabThis').hidden = true;
+    setTab('servers');
+    $('hdrVer').textContent = 'Launcher — open a server to manage it';
+    return;
+  }
+  ensureCurrentInList();
+  renderServers();
+  $('tabThis').hidden = false;
+  if (currentUser || needsSetup) {
+    setTab('this');
+    if (currentUser) { showDash(); await loadDashboard(); }
+    else showAuth();
+  } else {
+    setTab('this');
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>

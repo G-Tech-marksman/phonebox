@@ -356,10 +356,10 @@ app.Use(async (ctx, next) =>
         if (!phoneOrPairExempt && !spotifyCallback && !SettingsAuth.IsAnonymousPath(ctx.Request.Path, ctx.Request.Method))
         {
             var auth = app.Services.GetRequiredService<SettingsAuth>();
-            if (auth.NeedsSetup && !(ctx.Request.Path == "/" || ctx.Request.Path.StartsWithSegments("/panel")))
+            if (auth.NeedsSetup && !SettingsAuth.IsSettingsShellPath(ctx.Request.Path))
             {
                 // Until an admin exists, only the HTML shell + auth/setup APIs are reachable (APIs gated above / below).
-                if (!(HttpMethods.IsGet(ctx.Request.Method) && (ctx.Request.Path == "/" || ctx.Request.Path.StartsWithSegments("/panel"))))
+                if (!(HttpMethods.IsGet(ctx.Request.Method) && SettingsAuth.IsSettingsShellPath(ctx.Request.Path)))
                 {
                     ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     await ctx.Response.WriteAsJsonAsync(new { error = "Setup required", needsSetup = true });
@@ -371,7 +371,7 @@ app.Use(async (ctx, next) =>
                 var sessionUser = auth.GetSessionUser(SettingsAuth.ReadSessionCookie(ctx.Request));
                 if (sessionUser is null)
                 {
-                    if (HttpMethods.IsGet(ctx.Request.Method) && (ctx.Request.Path == "/" || ctx.Request.Path.StartsWithSegments("/panel")))
+                    if (HttpMethods.IsGet(ctx.Request.Method) && SettingsAuth.IsSettingsShellPath(ctx.Request.Path))
                     {
                         // Serve the shell so the login form can load; APIs stay 401.
                     }
@@ -600,6 +600,22 @@ app.MapGet("/", (HttpRequest req) =>
     using var s = AppPaths.Resource("settings.html")!;
     using var r = new StreamReader(s);
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
+});
+// Phone remote manager: multi-server picker + same-origin control surface (reuses Settings auth/APIs).
+IResult ManagerPage()
+{
+    using var s = AppPaths.Resource("manager.html")!;
+    using var r = new StreamReader(s);
+    return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
+}
+// One path only: registering both /manager and /manager/ makes ASP.NET Core ambiguous.
+app.MapGet("/manager", ManagerPage);
+app.MapGet("/manager/index.html", ManagerPage);
+app.MapGet("/manager/manifest.webmanifest", () =>
+{
+    using var s = AppPaths.Resource("manager.webmanifest")!;
+    using var r = new StreamReader(s);
+    return Results.Content(r.ReadToEnd(), "application/manifest+json; charset=utf-8");
 });
 // The phone's panel (embedded at build time) for the live preview in the layout editor; local port only.
 app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>

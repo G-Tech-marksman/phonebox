@@ -215,6 +215,8 @@ before you install it.
 
 The desktop settings server listens on all interfaces on port **1766** (`http://127.0.0.1:1766` locally;
 `http://<LAN-or-VPN-IP>:1766` from another machine) and requires a Settings username/password (Admin or User role).
+From a phone browser, open **`http://<host>:1766/manager`** for the multi-server remote manager (Add to Home Screen
+supported); full Settings remains at `/`. An offline server-list launcher is at [`extras/phonebox-remote-manager.html`](extras/phonebox-remote-manager.html).
 USB reaches the agent through `adb reverse` on a loopback port of its own, over TLS with a key the phone app makes
 and the agent reads over adb. Optional Wi-Fi on this fork uses the same TCP **1766** over HTTP with a paired token
 (HTTPS when the Wi-Fi port differs). The phone requests configured actions by ID; commands and integration credentials stay on the computer.
