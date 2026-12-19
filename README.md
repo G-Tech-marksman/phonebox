@@ -33,23 +33,29 @@ PC stats, AI coding sessions, music and touch controls over USB or Wi-Fi.<br>
 Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</p>
 
 <p align="center">
-  <a href="#download-android-apk"><b>⬇ Download Android APK</b></a> ·
-  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html"><b>Download page</b></a> ·
+  <a href="#downloads"><b>⬇ Downloads</b></a> ·
+  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html"><b>Download page</b></a> (APK · Server Manager · Windows EXE) ·
   <a href="#quick-start"><b>Quick start</b></a>
 </p>
 
-## Download Android APK
+## Downloads
 
-**Latest for this fork (0.9.29-gtech.29):** lean APK (gtech.19-style) + in-app **Check for update** (version + SHA-256).
-
-**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
-**[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
+**[⬇ PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
+**[⬇ PhoneBox Server Manager](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk)** ·
+**[⬇ Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe)** ·
+**[⬇ Manager HTML](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html)** ·
+**[⬇ Latest release](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
 
 | Link | What it is |
 |---|---|
-| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Desk panel APK (`apk-manual-pair-3124`) — install name **PhoneBox** |
+| [PhoneBox Server Manager APK](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk) | Separate app — install name **PhoneBox Server Manager** (remote multi-server control) |
+| [Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable filename for the latest fork Windows agent (portable) |
+| [Phone remote manager (HTML)](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html) | Offline multi-server launcher — open on the phone, then jump to each PC’s `/manager` |
 | [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
+
+After installing the agent, open **`http://<host>:1766/manager`** on your phone (Add to Home Screen). Manager can also **Check / Download APK** and **Update agent** with a progress bar.
 
 **If install fails (“App not installed”):** Settings → Apps → **PhoneBox** → **Uninstall**, then install again. Older gtech.19 used a different signing key; Android blocks update-install across keys. This is one-time — later updates keep the same key. Allow **Install unknown apps** for your browser/Files app.
 
@@ -215,6 +221,8 @@ before you install it.
 
 The desktop settings server listens on all interfaces on port **1766** (`http://127.0.0.1:1766` locally;
 `http://<LAN-or-VPN-IP>:1766` from another machine) and requires a Settings username/password (Admin or User role).
+From a phone browser, open **`http://<host>:1766/manager`** for the multi-server remote manager (Add to Home Screen
+supported); full Settings remains at `/`. An offline server-list launcher is at [`extras/phonebox-remote-manager.html`](extras/phonebox-remote-manager.html).
 USB reaches the agent through `adb reverse` on a loopback port of its own, over TLS with a key the phone app makes
 and the agent reads over adb. Optional Wi-Fi on this fork uses the same TCP **1766** over HTTP with a paired token
 (HTTPS when the Wi-Fi port differs). The phone requests configured actions by ID; commands and integration credentials stay on the computer.

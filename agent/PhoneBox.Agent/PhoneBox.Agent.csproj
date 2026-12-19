@@ -14,7 +14,7 @@
     <Product>PhoneBox</Product>
     <Company>PhoneBox</Company>
     <Description>PhoneBox desktop agent: feeds the PhoneBox Android desk panel over USB or Wi-Fi.</Description>
-    <Version>0.9.29-gtech.44</Version>
+    <Version>0.9.29-gtech.48</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -61,6 +61,9 @@
     <EmbeddedResource Include="config.default.macos.json" LogicalName="config.default.macos.json" />
     <EmbeddedResource Include="phonebox.ico" LogicalName="phonebox.ico" />
     <EmbeddedResource Include="settings.html" LogicalName="settings.html" />
+    <EmbeddedResource Include="manager.html" LogicalName="manager.html" />
+    <EmbeddedResource Include="manager.webmanifest" LogicalName="manager.webmanifest" />
+    <EmbeddedResource Include="..\..\extras\phonebox-remote-manager.html" LogicalName="phonebox-remote-manager.html" />
     <EmbeddedResource Include="pair.html" LogicalName="pair.html" />
     <EmbeddedResource Include="widgets.json" LogicalName="widgets.json" />
     <EmbeddedResource Include="templates.json" LogicalName="templates.json" />

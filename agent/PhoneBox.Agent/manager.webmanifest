@@ -1,0 +1,16 @@
+{
+  "name": "PhoneBox Manager",
+  "short_name": "PhoneBox",
+  "description": "Manage PhoneBox agents from your phone",
+  "start_url": "/manager",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#0f9d8a",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

@@ -243,12 +243,20 @@ public sealed class SettingsAuth
         }
     }
 
+    /// <summary>
+    /// HTML shells served without a session so the login / manager UI can load (APIs stay gated).
+    /// </summary>
+    public static bool IsSettingsShellPath(PathString path) =>
+        path == "/" || path.StartsWithSegments("/panel") || path.StartsWithSegments("/manager");
+
     public static bool IsAnonymousPath(PathString path, string method)
     {
         if (path == "/api/auth/status") return HttpMethods.IsGet(method);
         if (path == "/api/auth/login" || path == "/api/auth/setup") return HttpMethods.IsPost(method);
         if (path == "/api/info") return HttpMethods.IsGet(method); // setup.ps1 health check
         if (path == "/favicon.ico") return HttpMethods.IsGet(method);
+        // PWA manifest for the phone manager (no secrets).
+        if (path == "/manager/manifest.webmanifest") return HttpMethods.IsGet(method);
         return false;
     }
 
@@ -263,7 +271,7 @@ public sealed class SettingsAuth
             return false;
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method))
         {
-            if (path == "/" || path.StartsWithSegments("/panel") || path == "/favicon.ico") return true;
+            if (path == "/" || path.StartsWithSegments("/panel") || path.StartsWithSegments("/manager") || path == "/favicon.ico") return true;
             if (path.StartsWithSegments("/api/auth")) return true;
             if (path == "/api/settings" || path == "/api/info" || path == "/api/catalog") return true;
             if (path == "/api/state" || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/art")

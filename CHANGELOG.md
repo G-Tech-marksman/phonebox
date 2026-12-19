@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.48 — 2026-12-19
+
+**Manager = full Settings website**
+- `/manager` embeds the real Settings UI (`/`) in a same-origin iframe (login + every section).
+- Server list still switches hosts; **Full Settings** tab is the complete control surface for that agent.
+- `X-Frame-Options` allows same-origin framing of `/` and `/manager` so the phone Manager can show the site.
+
+## 0.9.29-gtech.47 — 2026-12-19
+
+**PhoneBox Server Manager APK**
+- Separate installable app **PhoneBox Server Manager** (`net.oxog.phonebox.servermanager`) — WebView shell for the
+  multi-server remote manager. Does **not** replace the desk-panel APK (canonical g19 / `apk-manual-pair-3124`).
+- Stable download: `releases/download/downloads/PhoneBox-Server-Manager.apk` (signed v1+v2 with fork debug keystore).
+
+## 0.9.29-gtech.46 — 2026-12-19
+
+**Manager downloads + update progress**
+- Web downloads (README / Pages / Manager): stable **PhoneBoxAgent.exe** and **phonebox-remote-manager.html**
+  beside the canonical APK (`releases/download/downloads/…`).
+- Manager UI: agent update **progress bar** (polls `/api/update`), **Check / Download APK** with transfer progress
+  (same `/api/update/apk` as Settings). Launcher also served from the agent at `/manager/phonebox-remote-manager.html`.
+
+## 0.9.29-gtech.45 — 2026-12-19
+
+**Phone remote manager**
+- New phone-friendly **Manager** at `http://<host>:1766/manager` (link from Settings header).
+- Multi-server list stored in the phone browser (`localStorage`); add host + port (default **1766**).
+- Opening a server navigates to that agent’s `/manager` (same-origin session cookie + real Settings APIs).
+- Login uses existing **POST** `/api/auth/login` (no credentials in the URL). Dashboard: status, LAN/pairing hosts,
+  Updates check/apply, advertise-hosts edit (Admin), link to full Settings. Canonical APK unchanged.
+
 ## 0.9.29-gtech.44 — 2026-12-19
 
 **Wi-Fi pairing — manual offer hosts**

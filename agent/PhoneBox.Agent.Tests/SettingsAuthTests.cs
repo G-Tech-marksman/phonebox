@@ -57,9 +57,17 @@ public sealed class SettingsAuthTests
         Assert.False(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "PUT", "/api/settings"));
         Assert.True(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "GET", "/api/settings"));
         Assert.True(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "GET", "/panel/index.html"));
+        Assert.True(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "GET", "/manager"));
+        Assert.True(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "GET", "/manager/manifest.webmanifest"));
         Assert.False(SettingsAuth.IsAllowedForRole(SettingsAuth.RoleUser, "GET", "/api/users"));
         Assert.True(SettingsAuth.IsAnonymousPath("/api/info", "GET"));
         Assert.True(SettingsAuth.IsAnonymousPath("/api/auth/login", "POST"));
+        Assert.True(SettingsAuth.IsAnonymousPath("/manager/manifest.webmanifest", "GET"));
+        Assert.True(SettingsAuth.IsSettingsShellPath("/"));
+        Assert.True(SettingsAuth.IsSettingsShellPath("/manager"));
+        Assert.True(SettingsAuth.IsSettingsShellPath("/manager/"));
+        Assert.True(SettingsAuth.IsSettingsShellPath("/panel/index.html"));
+        Assert.False(SettingsAuth.IsSettingsShellPath("/api/info"));
     }
 
     [Fact]

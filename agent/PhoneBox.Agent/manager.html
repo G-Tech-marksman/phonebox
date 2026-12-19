@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f9d8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="PhoneBox remote manager — full Settings for each server from your phone.">
+<title>PhoneBox Manager</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/manager/manifest.webmanifest">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
+  --accent: #0f9d8a; --accent-ink: #ffffff; --danger: #dc2626; --ok: #16a34a;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  --bar: 52px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0c0e12; --panel: #14171d; --panel-2: #1a1e25; --line: #262b34; --text: #e8ecf1; --muted: #8a94a3;
+    --accent: #2dd4bf; --accent-ink: #062b26; --shadow: none; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+  min-height: 100dvh; display: flex; flex-direction: column;
+}
+button, input { font: inherit; color: inherit; }
+header {
+  flex: none; z-index: 10; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  min-height: var(--bar);
+  padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top));
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+header img { width: 26px; height: 26px; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+header .ver { color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+.btn {
+  border: 1px solid var(--line); background: var(--panel); padding: 8px 12px;
+  border-radius: 10px; cursor: pointer; min-height: 40px; white-space: nowrap;
+  text-decoration: none; color: inherit; display: inline-flex; align-items: center; justify-content: center;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.btn.danger { color: var(--danger); }
+.btn.block { width: 100%; }
+.tabs { display: flex; gap: 6px; width: 100%; }
+.tabs button {
+  flex: 1; min-height: 40px; border: 1px solid var(--line); background: var(--panel-2);
+  border-radius: 10px; cursor: pointer; font-weight: 600;
+}
+.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+#stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panel { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 16px; max-width: 640px; margin: 0 auto; width: 100%; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px;
+}
+.card h2 { margin: 0 0 4px; font-size: 17px; }
+.lead { color: var(--muted); margin: 0 0 14px; font-size: 13.5px; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.field label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.field input {
+  border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px;
+  padding: 11px 12px; font-size: 16px; width: 100%;
+}
+.err { color: var(--danger); font-size: 13px; min-height: 1.2em; margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+.note {
+  font-size: 12.5px; color: var(--muted); background: var(--panel-2); border: 1px dashed var(--line);
+  border-radius: 10px; padding: 10px 12px; margin: 0;
+}
+.server {
+  display: flex; align-items: center; gap: 10px; padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.server:last-child { border-bottom: 0; padding-bottom: 0; }
+.server:first-child { padding-top: 0; }
+.server .meta { flex: 1; min-width: 0; }
+.server .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server .addr { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.dl-list a.btn { text-decoration: none; text-align: center; }
+#settingsWrap {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  background: var(--panel);
+}
+#settingsFrame {
+  flex: 1; width: 100%; border: 0; background: var(--bg);
+  min-height: calc(100dvh - var(--bar) - env(safe-area-inset-top) - 48px);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="/favicon.ico" alt="" width="26" height="26" onerror="this.style.display='none'">
+  <div>
+    <h1>PhoneBox Manager</h1>
+    <div class="ver" id="hdrVer"></div>
+  </div>
+  <div class="spacer"></div>
+  <a class="btn" id="openSettingsTab" href="/" target="_blank" rel="noopener" hidden>Open in tab</a>
+</header>
+
+<div id="stage">
+  <div class="panel" id="chrome">
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" id="tabServers" data-tab="servers">Servers</button>
+      <button type="button" id="tabSettings" data-tab="settings" hidden>Full Settings</button>
+      <button type="button" id="tabDownloads" data-tab="downloads">Downloads</button>
+    </div>
+
+    <section id="viewServers" class="card" style="margin-top:12px">
+      <h2>Your servers</h2>
+      <p class="lead">Add each PhoneBox agent by host and port. <b>Open</b> loads that server’s manager with the <b>full Settings website</b> (same login &amp; every section). Default port <b>1766</b>.</p>
+      <div id="serverList"></div>
+      <p class="muted" id="serverEmpty" hidden>No servers yet — add one below.</p>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <h2 style="font-size:15px;margin:0 0 10px">Add server</h2>
+      <div class="field"><label for="srvName">Name (optional)</label><input id="srvName" type="text" placeholder="Home PC" maxlength="64" autocomplete="off"></div>
+      <div class="field"><label for="srvHost">Host / IP</label><input id="srvHost" type="text" placeholder="192.168.1.220 or vpn.example.com" required autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="srvPort">Port</label><input id="srvPort" type="number" min="1" max="65535" value="1766" required></div>
+      <p class="err" id="addErr" role="alert"></p>
+      <button class="btn primary block" type="button" id="addBtn">Add server</button>
+      <p class="note" style="margin-top:14px">
+        Switching servers navigates to that host so the Settings session cookie stays same-origin.
+        Credentials are never stored in the server list or URL.
+      </p>
+    </section>
+
+    <section id="viewDownloads" class="card hidden" style="margin-top:12px">
+      <h2>Web downloads</h2>
+      <p class="lead">Stable links (same style as the desk-panel APK).</p>
+      <div class="dl-list">
+        <a class="btn primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">⬇ PhoneBox Server Manager (APK)</a>
+        <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Desk panel PhoneBox.apk</a>
+        <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">⬇ Windows agent EXE</a>
+        <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">⬇ Manager launcher (HTML)</a>
+      </div>
+    </section>
+  </div>
+
+  <div id="settingsWrap" class="hidden">
+    <iframe id="settingsFrame" title="PhoneBox Settings" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'pb-manager-servers';
+const HASH_KEY = 'pb-servers';
+const DEFAULT_PORT = 1766;
+const $ = (id) => document.getElementById(id);
+
+let servers = [];
+let agentReachable = false;
+
+function uid() {
+  return (crypto.randomUUID && crypto.randomUUID()) || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+}
+
+function loadServers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    servers = Array.isArray(list) ? list.filter(s => s && s.host) : [];
+  } catch (_) { servers = []; }
+}
+
+function saveServers() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(servers)); } catch (_) {}
+}
+
+function ingestHashServers() {
+  const hash = location.hash.replace(/^#/, '');
+  if (!hash) return;
+  const params = new URLSearchParams(hash.includes('=') ? hash : '');
+  let payload = params.get(HASH_KEY);
+  if (!payload && hash.startsWith(HASH_KEY + '=')) payload = decodeURIComponent(hash.slice(HASH_KEY.length + 1));
+  if (!payload) return;
+  try {
+    const incoming = JSON.parse(decodeURIComponent(payload));
+    if (!Array.isArray(incoming)) return;
+    for (const s of incoming) {
+      if (!s || !s.host) continue;
+      const host = String(s.host).trim();
+      const port = clampPort(s.port);
+      const name = String(s.name || '').trim();
+      const existing = servers.find(x => x.host.toLowerCase() === host.toLowerCase() && x.port === port);
+      if (existing) {
+        if (name && !existing.name) existing.name = name;
+      } else {
+        servers.push({ id: uid(), name, host, port });
+      }
+    }
+    saveServers();
+  } catch (_) {}
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+function clampPort(p) {
+  const n = parseInt(p, 10);
+  return Number.isFinite(n) && n >= 1 && n <= 65535 ? n : DEFAULT_PORT;
+}
+
+function serverUrl(s, path = '/manager') {
+  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host;
+  return `http://${host}:${s.port}${path}`;
+}
+
+function openServer(s) {
+  const payload = encodeURIComponent(JSON.stringify(servers.map(({ name, host, port }) => ({ name, host, port }))));
+  location.href = serverUrl(s) + '#' + HASH_KEY + '=' + payload;
+}
+
+function renderServers() {
+  const box = $('serverList');
+  box.replaceChildren();
+  $('serverEmpty').hidden = servers.length > 0;
+  for (const s of servers) {
+    const row = document.createElement('div');
+    row.className = 'server';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = s.name || s.host;
+    const addr = document.createElement('div');
+    addr.className = 'addr';
+    addr.textContent = `${s.host}:${s.port}`;
+    meta.append(name, addr);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn primary';
+    open.textContent = 'Open';
+    open.onclick = () => openServer(s);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn danger';
+    del.textContent = 'Remove';
+    del.onclick = () => {
+      servers = servers.filter(x => x.id !== s.id);
+      saveServers();
+      renderServers();
+    };
+    row.append(meta, open, del);
+    box.append(row);
+  }
+}
+
+function ensureCurrentInList() {
+  if (!agentReachable || location.protocol === 'file:') return;
+  const host = location.hostname;
+  const port = clampPort(location.port || DEFAULT_PORT);
+  if (!host) return;
+  if (!servers.some(s => s.host.toLowerCase() === host.toLowerCase() && s.port === port)) {
+    servers.unshift({ id: uid(), name: host, host, port });
+    saveServers();
+  }
+}
+
+async function probeAgent() {
+  try {
+    const r = await fetch('/api/auth/status', { credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) return false;
+    agentReachable = true;
+    try {
+      const info = await (await fetch('/api/info', { credentials: 'same-origin', cache: 'no-store' })).json();
+      $('hdrVer').textContent = (info.version || '') + (info.os ? ` · ${info.os}` : '');
+    } catch (_) {}
+    return true;
+  } catch (_) {
+    agentReachable = false;
+    return false;
+  }
+}
+
+function setTab(name) {
+  $('tabServers').classList.toggle('on', name === 'servers');
+  $('tabSettings').classList.toggle('on', name === 'settings');
+  $('tabDownloads').classList.toggle('on', name === 'downloads');
+  $('viewServers').classList.toggle('hidden', name !== 'servers');
+  $('viewDownloads').classList.toggle('hidden', name !== 'downloads');
+  const showSettings = name === 'settings';
+  $('chrome').classList.toggle('hidden', showSettings);
+  $('settingsWrap').classList.toggle('hidden', !showSettings);
+  $('openSettingsTab').hidden = !showSettings;
+  if (showSettings) {
+    const frame = $('settingsFrame');
+    // Full Settings website (login gate + every section) — same-origin iframe.
+    if (frame.dataset.loaded !== '1') {
+      frame.src = '/';
+      frame.dataset.loaded = '1';
+    }
+  }
+}
+
+$('addBtn').onclick = () => {
+  $('addErr').textContent = '';
+  const host = $('srvHost').value.trim();
+  const port = clampPort($('srvPort').value);
+  const name = $('srvName').value.trim();
+  if (!host) { $('addErr').textContent = 'Host is required'; return; }
+  if (/\s/.test(host) || host.includes('/')) { $('addErr').textContent = 'Enter a hostname or IP only (no URL path)'; return; }
+  if (servers.some(s => s.host.toLowerCase() === host.toLowerCase() && s.port === port)) {
+    $('addErr').textContent = 'That server is already in the list'; return;
+  }
+  servers.push({ id: uid(), name, host, port });
+  saveServers();
+  $('srvHost').value = '';
+  $('srvName').value = '';
+  $('srvPort').value = String(DEFAULT_PORT);
+  renderServers();
+};
+
+$('tabServers').onclick = () => setTab('servers');
+$('tabSettings').onclick = () => setTab('settings');
+$('tabDownloads').onclick = () => setTab('downloads');
+
+(async function init() {
+  loadServers();
+  ingestHashServers();
+  renderServers();
+  const ok = await probeAgent();
+  if (!ok) {
+    $('tabSettings').hidden = true;
+    setTab('servers');
+    $('hdrVer').textContent = 'Launcher — open a server for full Settings';
+    return;
+  }
+  ensureCurrentInList();
+  renderServers();
+  $('tabSettings').hidden = false;
+  // Land on full Settings for this server (everything like the website).
+  setTab('settings');
+})();
+</script>
+</body>
+</html>
