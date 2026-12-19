@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.48 — 2026-12-19
+
+**Manager = full Settings website**
+- `/manager` embeds the real Settings UI (`/`) in a same-origin iframe (login + every section).
+- Server list still switches hosts; **Full Settings** tab is the complete control surface for that agent.
+- `X-Frame-Options` allows same-origin framing of `/` and `/manager` so the phone Manager can show the site.
+
 ## 0.9.29-gtech.47 — 2026-12-19
 
 **PhoneBox Server Manager APK**

@@ -411,8 +411,14 @@ app.Use(async (ctx, next) =>
     if (ctx.Request.Headers.TryGetValue("X-PhoneBox-App", out var appVersion) && appVersion.ToString().Length is > 0 and < 32)
         UpdateService.AppVersion = appVersion.ToString();
     ctx.Response.Headers.CacheControl = "no-store";
-    // only the panel may be framed, and only by the settings page itself (the live preview)
-    ctx.Response.Headers["X-Frame-Options"] = ctx.Request.Path.StartsWithSegments("/panel") ? "SAMEORIGIN" : "DENY";
+    // Panel: framed by Settings live preview. Settings `/` and `/manager`: same-origin iframe so the
+    // phone Manager can embed the full Settings website for the selected server.
+    ctx.Response.Headers["X-Frame-Options"] =
+        ctx.Request.Path.StartsWithSegments("/panel")
+        || ctx.Request.Path == "/"
+        || ctx.Request.Path.StartsWithSegments("/manager")
+            ? "SAMEORIGIN"
+            : "DENY";
     await next();
 });
 
