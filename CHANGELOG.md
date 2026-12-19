@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.43 — 2026-12-19
+
+**Wi-Fi pairing — LAN + public host**
+- Pairing offers (QR / USB `/api/pair` / claim) keep auto LAN/Tailscale addresses and, when
+  **Remote hosts to advertise** is empty, also append `vpn.g-tech.tech` if that name reaches this PC
+  on port **1766** (VPN or port-forward). User-configured advertise hosts still win and stay first.
+- Same-LAN pairing stays fast: the auto public host is listed **after** LAN IPs. Phones still get both
+  in one `h=` list on FixedPort 1766.
+- Settings › Wi-Fi shows the full offered list (marks auto public hosts). Canonical APK unchanged
+  (`apk-manual-pair-3124` / gtech.19).
+
 ## 0.9.29-gtech.42 — 2026-12-19
 
 **Settings › Updates + secure login**

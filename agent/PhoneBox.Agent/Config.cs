@@ -325,7 +325,8 @@ public sealed class LanConfig
     /// <summary>
     /// Extra hosts put in the pairing link and offered to the phone: public IP, DDNS name, or Tailscale MagicDNS.
     /// The agent still listens on all interfaces; the user must forward this port or use Tailscale. Empty = LAN/Tailscale
-    /// interface addresses only.
+    /// addresses plus, when reachable, the fork default <see cref="Lan.DefaultPublicHost"/> (<c>vpn.g-tech.tech</c>) on
+    /// <see cref="FixedPort"/>.
     /// </summary>
     public List<string> AdvertiseHosts { get; set; } = [];
     /// <summary>Shared secret handed to the phone over USB. Empty = generate a new one (forces re-pairing).</summary>

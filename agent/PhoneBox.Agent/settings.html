@@ -1034,8 +1034,8 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="field" style="margin-top:8px">
           <label data-i18n="s.wifi.advertiseHosts">Remote hosts to advertise</label>
-          <textarea id="lanAdvertiseHosts" rows="2" data-bind="lan.advertiseHosts" data-type="host-list" placeholder="vpn2-g-tech.tech&#10;desk.tailnet.ts.net&#10;home.example.com"></textarea>
-          <span class="hint" data-i18n="s.wifi.advertiseHostsHint">Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). The agent listens on all interfaces — you must make that host:port reach this PC (VPN, Tailscale, or port forward). Pairing stays TLS-pinned with a one-time code.</span>
+          <textarea id="lanAdvertiseHosts" rows="2" data-bind="lan.advertiseHosts" data-type="host-list" placeholder="vpn.g-tech.tech&#10;desk.tailnet.ts.net&#10;home.example.com"></textarea>
+          <span class="hint" data-i18n="s.wifi.advertiseHostsHint">Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). When empty, the agent also offers <code>vpn.g-tech.tech</code> if that name reaches this PC on port 1766 (VPN / port forward), after the LAN addresses — so same-LAN pairing stays fast and phones on VPN still get a public host. The agent listens on all interfaces. Pairing stays TLS-pinned with a one-time code.</span>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
@@ -4185,10 +4185,16 @@ async function loadInfo() {
       addIgnore.disabled = !ignore.value;
     };
     const lan = await (await fetch('/api/lan')).json();
-    const auto = (lan.hosts || []).map((a) => a.startsWith('100.') ? a + ' (Tailscale)' : a);
-    const remote = lan.advertiseHosts || [];
-    $('lanHosts').textContent = auto.length || remote.length
-      ? [...auto, ...remote.map((a) => a + ' (remote)')].join(', ')
+    const autoSet = new Set(lan.hosts || []);
+    const remoteSet = new Set((lan.advertiseHosts || []).map((a) => a.toLowerCase()));
+    const offered = lan.advertised || [];
+    $('lanHosts').textContent = offered.length
+      ? offered.map((a) => {
+          if (a.startsWith('100.')) return a + ' (Tailscale)';
+          if (remoteSet.has(a.toLowerCase())) return a + ' (remote)';
+          if (!autoSet.has(a)) return a + ' (public)';
+          return a;
+        }).join(', ')
       : tc('No LAN or Tailscale address found');
     lanInfo = lan;
     renderLanStatus();

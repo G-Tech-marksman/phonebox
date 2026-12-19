@@ -663,7 +663,7 @@
       's.pair.copied': 'Copied',
       's.pair.copyFailed': 'Could not copy',
       's.wifi.advertiseHosts': 'Remote hosts to advertise',
-      's.wifi.advertiseHostsHint': 'Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). The agent listens on all interfaces — you must make that host:port reach this PC (VPN, Tailscale, or port forward). Pairing stays TLS-pinned with a one-time code.',
+      's.wifi.advertiseHostsHint': 'Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). When empty, the agent also offers vpn.g-tech.tech if that name reaches this PC on port 1766 (VPN / port forward), after the LAN addresses — so same-LAN pairing stays fast and phones on VPN still get a public host. The agent listens on all interfaces. Pairing stays TLS-pinned with a one-time code.',
       's.nav.wifi': 'Wi-Fi & Tailscale',
       's.wifi.movedHint': 'Pairing, listen port, Tailscale and remote hosts live under the <a href="#wifi">Wi-Fi &amp; Tailscale</a> sidebar item.',
       's.wifi.sectionLead': 'Connect the phone without USB: same LAN, Tailscale, or a public IP / DDNS with port forwarding. Pairing still uses TLS certificate pinning and a one-time code.',
