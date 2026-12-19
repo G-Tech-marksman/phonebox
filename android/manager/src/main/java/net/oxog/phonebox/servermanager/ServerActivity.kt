@@ -76,6 +76,9 @@ class ServerActivity : Activity() {
         findViewById<Button>(R.id.btnLogout).setOnClickListener { doLogout() }
         findViewById<Button>(R.id.btnCheckUpdate).setOnClickListener { checkUpdate() }
         btnApply.setOnClickListener { applyUpdate() }
+        findViewById<Button>(R.id.btnFullSettings)?.setOnClickListener {
+            openFullSettings(client.sessionCookiePair())
+        }
 
         findViewById<Button>(R.id.btnDlManager).setOnClickListener {
             openUrl(URL_MANAGER_APK)
@@ -164,8 +167,20 @@ class ServerActivity : Activity() {
                 Toast.makeText(this, R.string.signed_in, Toast.LENGTH_SHORT).show()
                 showLoggedIn()
                 refreshAll()
+                openFullSettings(client.sessionCookiePair())
             }
         }
+    }
+
+    private fun openFullSettings(cookiePair: String?) {
+        startActivity(
+            Intent(this, SettingsShellActivity::class.java)
+                .putExtra(SettingsShellActivity.EXTRA_ID, server.id)
+                .putExtra(SettingsShellActivity.EXTRA_NAME, server.name)
+                .putExtra(SettingsShellActivity.EXTRA_HOST, server.host)
+                .putExtra(SettingsShellActivity.EXTRA_PORT, server.port)
+                .putExtra(SettingsShellActivity.EXTRA_COOKIE, cookiePair),
+        )
     }
 
     private fun doLogout() {

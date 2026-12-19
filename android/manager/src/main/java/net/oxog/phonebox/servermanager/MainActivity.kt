@@ -54,12 +54,13 @@ class MainActivity : Activity() {
             row.findViewById<TextView>(R.id.serverName).text = s.label()
             row.findViewById<TextView>(R.id.serverAddr).text = s.address()
             row.findViewById<Button>(R.id.btnOpen).setOnClickListener {
+                // Full Settings website for this agent, with a native side menu (all sections).
                 startActivity(
-                    Intent(this, ServerActivity::class.java)
-                        .putExtra(ServerActivity.EXTRA_ID, s.id)
-                        .putExtra(ServerActivity.EXTRA_NAME, s.name)
-                        .putExtra(ServerActivity.EXTRA_HOST, s.host)
-                        .putExtra(ServerActivity.EXTRA_PORT, s.port),
+                    Intent(this, SettingsShellActivity::class.java)
+                        .putExtra(SettingsShellActivity.EXTRA_ID, s.id)
+                        .putExtra(SettingsShellActivity.EXTRA_NAME, s.name)
+                        .putExtra(SettingsShellActivity.EXTRA_HOST, s.host)
+                        .putExtra(SettingsShellActivity.EXTRA_PORT, s.port),
                 )
             }
             row.findViewById<Button>(R.id.btnRemove).setOnClickListener {

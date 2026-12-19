@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.51 — 2026-12-19
+
+**Server Manager: full Settings + side menu**
+- **Manage** opens the real Settings UI for that agent with a native side menu (Pages, Shortcuts, Rules, Webhooks, General, Wi-Fi, Updates, Users, Advanced) — same sections as the website.
+- Website’s own sidebar is hidden; the app drawer drives navigation.
+
 ## 0.9.29-gtech.50 — 2026-12-19
 
 **Native PhoneBox Server Manager**

@@ -30,6 +30,15 @@ class AgentClient(private val baseUrl: String) {
         sessionCookie.set(null)
     }
 
+    /** Full `name=value` cookie pair for WebView CookieManager, or null. */
+    fun sessionCookiePair(): String? = sessionCookie.get()
+
+    fun sessionToken(): String? {
+        val pair = sessionCookie.get() ?: return null
+        val i = pair.indexOf('=')
+        return if (i >= 0) pair.substring(i + 1) else null
+    }
+
     fun get(path: String, timeoutMs: Int = 12_000): Result =
         request("GET", path, null, timeoutMs)
 
