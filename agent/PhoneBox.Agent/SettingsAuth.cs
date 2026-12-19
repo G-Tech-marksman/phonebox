@@ -313,6 +313,37 @@ public sealed class SettingsAuth
     public static string? ReadSessionCookie(HttpRequest req) =>
         req.Cookies.TryGetValue(CookieName, out var v) ? v : null;
 
+    /// <summary>Username/password for Settings login or setup (never logged).</summary>
+    public sealed record Credentials(string? Username, string? Password);
+
+    /// <summary>
+    /// Username/password from a JSON body or an HTML form POST. Query-string credentials are never read —
+    /// they must not be used for auth (they leak into history, Referer and logs).
+    /// </summary>
+    public static async Task<Credentials?> ReadCredentialsAsync(HttpRequest req)
+    {
+        if (req.HasFormContentType)
+        {
+            var form = await req.ReadFormAsync();
+            return new Credentials(form["username"].ToString(), form["password"].ToString());
+        }
+        var contentType = req.ContentType ?? "";
+        if (contentType.IndexOf("json", StringComparison.OrdinalIgnoreCase) < 0)
+            return null; // never fall back to query-string credentials
+        try
+        {
+            return await req.ReadFromJsonAsync<Credentials>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     internal static string HashPassword(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(16);

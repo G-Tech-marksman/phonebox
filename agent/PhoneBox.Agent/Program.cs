@@ -512,6 +512,8 @@ app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg) =>
         status = upd.Status(),
         auto = u.Auto,
         installed = UpdateService.CanUpdateAgent,
+        // zip self-update needs the install folder (not a macOS .app / portable build folder)
+        zipUpload = UpdateService.RunningInstalled,
         repo = UpdateService.NormalizeRepo(u.Repo) ?? u.Repo,
         branch = u.Branch,
         hasToken = !string.IsNullOrEmpty(u.Token),
@@ -522,6 +524,55 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 app.MapPost("/api/update/apply", (UpdateService upd) => { _ = Task.Run(() => upd.ApplyAsync(automatic: false)); return Results.Accepted(); });
+// Settings → Updates: download the latest PhoneBox APK (GitHub releases, same check as USB install) to the browser.
+app.MapGet("/api/update/apk", async (UpdateService upd, CancellationToken ct) =>
+{
+    var (path, fileName, error) = await upd.PrepareApkDownloadAsync(ct);
+    if (error is not null || path is null || fileName is null)
+        return Results.BadRequest(new { error = error ?? "download failed" });
+    return Results.File(path, "application/vnd.android.package-archive", fileName);
+});
+// Settings › Updates: install a PhoneBoxAgent-*-*.zip from this PC, with upload % then restart.
+app.MapPost("/api/update/upload", async (HttpRequest req, UpdateService upd) =>
+{
+    if (!UpdateService.RunningInstalled)
+        return Results.BadRequest(new { error = "this copy is not in the install folder, so it cannot update itself from a zip" });
+    var feature = req.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+    if (feature is not null) feature.MaxRequestBodySize = UpdateService.MaxUploadBytes;
+    if (req.ContentLength is > UpdateService.MaxUploadBytes)
+        return Results.BadRequest(new { error = $"the package is larger than {UpdateService.MaxUploadBytes / (1024 * 1024)} MB" });
+
+    // Prefer multipart field "file"; otherwise treat the raw body as the zip (XHR upload progress still works).
+    Stream body;
+    long? length = req.ContentLength;
+    IDisposable? owned = null;
+    if (req.HasFormContentType)
+    {
+        var form = await req.ReadFormAsync();
+        var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+        if (file is null || file.Length == 0) return Results.BadRequest(new { error = "choose a PhoneBoxAgent zip to upload" });
+        if (file.Length > UpdateService.MaxUploadBytes)
+            return Results.BadRequest(new { error = $"the package is larger than {UpdateService.MaxUploadBytes / (1024 * 1024)} MB" });
+        body = file.OpenReadStream();
+        owned = body;
+        length = file.Length;
+    }
+    else
+    {
+        body = req.Body;
+    }
+
+    try
+    {
+        await upd.ApplyFromZipAsync(body, length);
+        return Results.Accepted();
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    finally { owned?.Dispose(); }
+});
 
 app.MapPost("/api/restart", (IHostApplicationLifetime life) =>
 {
@@ -542,8 +593,11 @@ app.MapGet("/pair", PairLandingPage);
 app.MapGet("/pair/", PairLandingPage);
 app.MapGet("/pair/index.html", PairLandingPage);
 
-app.MapGet("/", () =>
+app.MapGet("/", (HttpRequest req) =>
 {
+    // Never leave credentials in the address bar from an old GET form submit.
+    if (req.Query.ContainsKey("username") || req.Query.ContainsKey("password") || req.Query.ContainsKey("password2"))
+        return Results.Redirect("/");
     using var s = AppPaths.Resource("settings.html")!;
     using var r = new StreamReader(s);
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
@@ -719,18 +773,20 @@ app.MapGet("/api/auth/status", (HttpRequest req, SettingsAuth auth) =>
 app.MapPost("/api/auth/setup", async (HttpRequest req, HttpResponse res, SettingsAuth auth) =>
 {
     if (!auth.NeedsSetup) return Results.Conflict(new { error = "Setup already completed" });
-    var body = await req.ReadFromJsonAsync<AuthCreds>();
+    var body = await SettingsAuth.ReadCredentialsAsync(req);
     if (body is null) return Results.BadRequest(new { error = "Invalid body" });
     if (!auth.TrySetup(body.Username, body.Password, out var user, out var error))
         return Results.BadRequest(new { error });
     var token = auth.CreateSession(user!);
     SettingsAuth.SetSessionCookie(res, token, req.IsHttps);
+    // Native HTML form POST (no fetch): land on Settings without credentials in the URL.
+    if (req.HasFormContentType) return Results.Redirect("/");
     return Results.Json(new { ok = true, user });
 });
 app.MapPost("/api/auth/login", async (HttpRequest req, HttpResponse res, SettingsAuth auth, ILogger<Program> log) =>
 {
     if (auth.NeedsSetup) return Results.BadRequest(new { error = "Setup required", needsSetup = true });
-    var body = await req.ReadFromJsonAsync<AuthCreds>();
+    var body = await SettingsAuth.ReadCredentialsAsync(req);
     if (body is null) return Results.BadRequest(new { error = "Invalid body" });
     var userName = (body.Username ?? "").Trim();
     if (!auth.TryAuthenticate(body.Username, body.Password, out var user, out var error))
@@ -741,6 +797,7 @@ app.MapPost("/api/auth/login", async (HttpRequest req, HttpResponse res, Setting
     }
     var token = auth.CreateSession(user!);
     SettingsAuth.SetSessionCookie(res, token, req.IsHttps);
+    if (req.HasFormContentType) return Results.Redirect("/");
     return Results.Json(new { ok = true, user });
 });
 app.MapPost("/api/auth/logout", (HttpRequest req, HttpResponse res, SettingsAuth auth) =>
@@ -1486,7 +1543,6 @@ static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 /// <summary>Body of POST /api/pair/claim.</summary>
 internal sealed record PairClaim(string? Code);
 
-internal sealed record AuthCreds(string? Username, string? Password);
 internal sealed record UserWrite(string? Username, string? Password, string? Role);
 
 public partial class Program

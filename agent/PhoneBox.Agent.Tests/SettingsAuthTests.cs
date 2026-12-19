@@ -1,3 +1,6 @@
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -85,5 +88,36 @@ public sealed class SettingsAuthTests
         var json = File.ReadAllText(Path.Combine(dir, "settings-users.json"));
         Assert.DoesNotContain("password1", json, StringComparison.Ordinal);
         Assert.Contains("passwordHash", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReadCredentialsAcceptsJsonAndFormButNotQuery()
+    {
+        var jsonCtx = new DefaultHttpContext();
+        jsonCtx.Request.Method = "POST";
+        jsonCtx.Request.ContentType = "application/json";
+        jsonCtx.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"username":"marksman","password":"secret-pass"}"""));
+        var fromJson = await SettingsAuth.ReadCredentialsAsync(jsonCtx.Request);
+        Assert.Equal("marksman", fromJson!.Username);
+        Assert.Equal("secret-pass", fromJson.Password);
+
+        var formCtx = new DefaultHttpContext();
+        formCtx.Request.Method = "POST";
+        formCtx.Request.ContentType = "application/x-www-form-urlencoded";
+        formCtx.Request.Form = new FormCollection(new Dictionary<string, StringValues>
+        {
+            ["username"] = "marksman",
+            ["password"] = "secret-pass",
+        });
+        var fromForm = await SettingsAuth.ReadCredentialsAsync(formCtx.Request);
+        Assert.Equal("marksman", fromForm!.Username);
+        Assert.Equal("secret-pass", fromForm.Password);
+
+        // Query-string credentials must never be treated as a login body.
+        var queryCtx = new DefaultHttpContext();
+        queryCtx.Request.Method = "GET";
+        queryCtx.Request.QueryString = new QueryString("?username=marksman&password=secret-pass");
+        var fromQuery = await SettingsAuth.ReadCredentialsAsync(queryCtx.Request);
+        Assert.Null(fromQuery);
     }
 }
