@@ -33,8 +33,8 @@ PC stats, AI coding sessions, music and touch controls over USB or Wi-Fi.<br>
 Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</p>
 
 <p align="center">
-  <a href="#download-android-apk"><b>⬇ Download Android APK</b></a> ·
-  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html"><b>Download page</b></a> ·
+  <a href="#downloads"><b>⬇ Downloads</b></a> ·
+  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html"><b>Download page</b></a> (APK · Server Manager · Windows EXE) ·
   <a href="#quick-start"><b>Quick start</b></a>
 </p>
 
