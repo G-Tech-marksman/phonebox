@@ -11,10 +11,10 @@
         android:background="#0F9D8A"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="14dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -27,7 +27,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -37,172 +37,68 @@
                 android:textColor="#D1FAF5"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/btnCheckUpdate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/check_app_update"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#0B7F70" />
     </LinearLayout>
 
-    <ScrollView
+    <LinearLayout
+        android:id="@+id/updatePanel"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="#FFFFFF"
+        android:visibility="gone">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/updateState"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:textColor="#14171C"
+            android:textSize="13sp"
+            android:layout_marginBottom="6dp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/servers_lead"
-                android:textColor="#6B7280"
-                android:textSize="13.5sp"
-                android:layout_marginBottom="12dp" />
+        <ProgressBar
+            android:id="@+id/updateProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:max="100"
+            android:progress="0"
+            android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="14dp"
-                android:layout_marginBottom="14dp">
+        <TextView
+            android:id="@+id/updatePct"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#6B7280"
+            android:textSize="12sp"
+            android:layout_marginTop="4dp"
+            android:visibility="gone" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/app_update_title"
-                    android:textStyle="bold"
-                    android:textSize="16sp"
-                    android:textColor="#14171C"
-                    android:layout_marginBottom="4dp" />
+        <Button
+            android:id="@+id/btnDownloadUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/download_app_update"
+            android:backgroundTint="#0F9D8A"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
+    </LinearLayout>
 
-                <TextView
-                    android:id="@+id/updateInfo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="#6B7280"
-                    android:textSize="13sp"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:id="@+id/updateState"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="#6B7280"
-                    android:textSize="13sp"
-                    android:minHeight="18dp" />
-
-                <Button
-                    android:id="@+id/btnCheckUpdate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/check_app_update"
-                    android:layout_marginTop="6dp" />
-
-                <Button
-                    android:id="@+id/btnDownloadUpdate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/download_app_update"
-                    android:backgroundTint="#0F9D8A"
-                    android:textColor="#FFFFFF"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/serverList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="4dp"
-                android:elevation="1dp" />
-
-            <TextView
-                android:id="@+id/empty"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/servers_empty"
-                android:textColor="#6B7280"
-                android:padding="12dp"
-                android:visibility="gone" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/add_server_title"
-                android:textStyle="bold"
-                android:textSize="16sp"
-                android:textColor="#14171C"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/label_name"
-                android:textColor="#6B7280"
-                android:textSize="12.5sp"
-                android:textStyle="bold" />
-            <EditText
-                android:id="@+id/inputName"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/hint_name"
-                android:inputType="text"
-                android:maxLength="64"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/label_host"
-                android:textColor="#6B7280"
-                android:textSize="12.5sp"
-                android:textStyle="bold" />
-            <EditText
-                android:id="@+id/inputHost"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/hint_host"
-                android:inputType="textUri"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="10dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/label_port"
-                android:textColor="#6B7280"
-                android:textSize="12.5sp"
-                android:textStyle="bold" />
-            <EditText
-                android:id="@+id/inputPort"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="number"
-                android:text="1766"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:id="@+id/addError"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#DC2626"
-                android:textSize="13sp"
-                android:minHeight="18dp" />
-
-            <Button
-                android:id="@+id/btnAdd"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/add_server"
-                android:backgroundTint="#0F9D8A"
-                android:textColor="#FFFFFF" />
-        </LinearLayout>
-    </ScrollView>
+    <WebView
+        android:id="@+id/web"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 </LinearLayout>

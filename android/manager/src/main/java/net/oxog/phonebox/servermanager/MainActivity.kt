@@ -1,5 +1,6 @@
 package net.oxog.phonebox.servermanager
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -8,11 +9,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.LayoutInflater
 import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -20,28 +24,25 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Native multi-server home for PhoneBox Server Manager.
- * Shows app version and can check / download the latest Server Manager APK.
+ * Previous PhoneBox Server Manager: WebView launcher (embedded HTML → each agent’s `/manager`).
+ * Adds app version (1.0.x) and in-app Check / Download with progress bar + percentage.
  */
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    private lateinit var store: ServerStore
-    private lateinit var listBox: LinearLayout
-    private lateinit var empty: TextView
-    private lateinit var inputName: EditText
-    private lateinit var inputHost: EditText
-    private lateinit var inputPort: EditText
-    private lateinit var addError: TextView
+    private lateinit var web: WebView
     private lateinit var appVersion: TextView
-    private lateinit var updateInfo: TextView
+    private lateinit var updatePanel: View
     private lateinit var updateState: TextView
+    private lateinit var updateProgress: ProgressBar
+    private lateinit var updatePct: TextView
     private lateinit var btnCheckUpdate: Button
     private lateinit var btnDownloadUpdate: Button
 
-    private var servers: MutableList<ManagedServer> = mutableListOf()
+    private val homeUrl = "file:///android_asset/index.html"
     private var pendingLatest: AppUpdater.Latest? = null
+
     private val currentVersion: String
         get() = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: BuildConfig.VERSION_NAME
@@ -49,93 +50,69 @@ class MainActivity : Activity() {
             BuildConfig.VERSION_NAME
         }
 
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        store = ServerStore(this)
-        listBox = findViewById(R.id.serverList)
-        empty = findViewById(R.id.empty)
-        inputName = findViewById(R.id.inputName)
-        inputHost = findViewById(R.id.inputHost)
-        inputPort = findViewById(R.id.inputPort)
-        addError = findViewById(R.id.addError)
+
         appVersion = findViewById(R.id.appVersion)
-        updateInfo = findViewById(R.id.updateInfo)
+        updatePanel = findViewById(R.id.updatePanel)
         updateState = findViewById(R.id.updateState)
+        updateProgress = findViewById(R.id.updateProgress)
+        updatePct = findViewById(R.id.updatePct)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
         btnDownloadUpdate = findViewById(R.id.btnDownloadUpdate)
+        web = findViewById(R.id.web)
 
         appVersion.text = getString(R.string.app_version_label, currentVersion)
-        updateInfo.text = getString(R.string.app_update_installed, currentVersion)
-
-        findViewById<Button>(R.id.btnAdd).setOnClickListener { addServer() }
         btnCheckUpdate.setOnClickListener { checkAppUpdate() }
         btnDownloadUpdate.setOnClickListener { downloadAppUpdate() }
-    }
 
-    override fun onResume() {
-        super.onResume()
-        servers = store.load()
-        render()
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+        web.webChromeClient = WebChromeClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url ?: return false
+                val scheme = url.scheme ?: return false
+                return !(scheme.equals("http", true) || scheme.equals("https", true) || scheme.equals("file", true))
+            }
+        }
+        if (savedInstanceState == null) web.loadUrl(homeUrl)
+        else web.restoreState(savedInstanceState)
     }
 
     override fun onDestroy() {
         io.shutdownNow()
+        web.destroy()
         super.onDestroy()
     }
 
-    private fun render() {
-        listBox.removeAllViews()
-        empty.visibility = if (servers.isEmpty()) View.VISIBLE else View.GONE
-        val inflater = LayoutInflater.from(this)
-        for (s in servers) {
-            val row = inflater.inflate(R.layout.item_server, listBox, false)
-            row.findViewById<TextView>(R.id.serverName).text = s.label()
-            row.findViewById<TextView>(R.id.serverAddr).text = s.address()
-            row.findViewById<Button>(R.id.btnOpen).setOnClickListener {
-                startActivity(
-                    Intent(this, SettingsShellActivity::class.java)
-                        .putExtra(SettingsShellActivity.EXTRA_ID, s.id)
-                        .putExtra(SettingsShellActivity.EXTRA_NAME, s.name)
-                        .putExtra(SettingsShellActivity.EXTRA_HOST, s.host)
-                        .putExtra(SettingsShellActivity.EXTRA_PORT, s.port),
-                )
-            }
-            row.findViewById<Button>(R.id.btnRemove).setOnClickListener {
-                servers = servers.filter { it.id != s.id }.toMutableList()
-                store.save(servers)
-                render()
-            }
-            listBox.addView(row)
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            web.canGoBack() -> web.goBack()
+            web.url != null && web.url != homeUrl -> web.loadUrl(homeUrl)
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
 
-    private fun addServer() {
-        addError.text = ""
-        val host = inputHost.text.toString().trim()
-        val name = inputName.text.toString().trim()
-        val port = ServerStore.clampPort(inputPort.text.toString().toIntOrNull() ?: ServerStore.DEFAULT_PORT)
-        if (host.isEmpty()) {
-            addError.setText(R.string.err_host_required)
-            return
-        }
-        if (servers.any { it.host.equals(host, true) && it.port == port }) {
-            addError.setText(R.string.err_already_listed)
-            return
-        }
-        servers.add(ManagedServer(ServerStore.newId(), name, host, port))
-        store.save(servers)
-        inputHost.setText("")
-        inputName.setText("")
-        inputPort.setText(ServerStore.DEFAULT_PORT.toString())
-        Toast.makeText(this, R.string.server_added, Toast.LENGTH_SHORT).show()
-        render()
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
     }
 
     private fun checkAppUpdate() {
         btnCheckUpdate.isEnabled = false
         btnDownloadUpdate.visibility = View.GONE
         pendingLatest = null
+        updatePanel.visibility = View.VISIBLE
+        updateProgress.visibility = View.GONE
+        updatePct.visibility = View.GONE
         updateState.setText(R.string.checking_app_update)
         io.execute {
             val latest = runCatching { AppUpdater.checkLatest() }.getOrNull()
@@ -145,11 +122,6 @@ class MainActivity : Activity() {
                     updateState.setText(R.string.err_check_app_update)
                     return@post
                 }
-                updateInfo.text = getString(
-                    R.string.app_update_status,
-                    currentVersion,
-                    latest.version,
-                )
                 if (AppUpdater.isNewer(latest.version, currentVersion)) {
                     pendingLatest = latest
                     btnDownloadUpdate.visibility = View.VISIBLE
@@ -157,7 +129,7 @@ class MainActivity : Activity() {
                 } else {
                     pendingLatest = null
                     btnDownloadUpdate.visibility = View.GONE
-                    updateState.setText(R.string.app_up_to_date)
+                    updateState.text = getString(R.string.app_up_to_date_fmt, currentVersion)
                 }
             }
         }
@@ -179,14 +151,23 @@ class MainActivity : Activity() {
             }
             return
         }
+
         btnDownloadUpdate.isEnabled = false
         btnCheckUpdate.isEnabled = false
+        updatePanel.visibility = View.VISIBLE
+        updateProgress.visibility = View.VISIBLE
+        updatePct.visibility = View.VISIBLE
+        updateProgress.progress = 0
+        updatePct.text = getString(R.string.download_pct, 0)
         updateState.setText(R.string.downloading_app_update)
+
         io.execute {
             val dir = File(cacheDir, "updates").also { it.mkdirs() }
             val apk = File(dir, "PhoneBox-Server-Manager.apk")
             val ok = AppUpdater.downloadTo(apk, latest.downloadUrl) { pct ->
                 main.post {
+                    updateProgress.progress = pct
+                    updatePct.text = getString(R.string.download_pct, pct)
                     updateState.text = getString(R.string.downloading_app_pct, pct)
                 }
             }
@@ -197,6 +178,8 @@ class MainActivity : Activity() {
                     updateState.setText(R.string.err_download_app_update)
                     return@post
                 }
+                updateProgress.progress = 100
+                updatePct.text = getString(R.string.download_pct, 100)
                 updateState.setText(R.string.installing_app_update)
                 installApk(apk)
             }
@@ -206,12 +189,13 @@ class MainActivity : Activity() {
     private fun installApk(apk: File) {
         try {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
+            startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
         } catch (e: Exception) {
             updateState.text = e.message ?: getString(R.string.err_install_app_update)
             Toast.makeText(this, R.string.err_install_app_update, Toast.LENGTH_LONG).show()

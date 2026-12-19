@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## Server Manager 1.0.1 — 2026-12-19
+
+**Previous WebView manager + version / update**
+- Restores the original PhoneBox Server Manager (embedded HTML launcher → agent `/manager`).
+- App version **1.0.1** shown in the header.
+- **Check update** / **Download update** with in-app progress bar and percentage; then opens the installer.
+- Version channel: `downloads/PhoneBox-Server-Manager.version` + `downloads/PhoneBox-Server-Manager.apk`.
+
 ## 0.9.29-gtech.53 — 2026-12-19
 
 **Server Manager: show version + self-update**

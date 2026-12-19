@@ -1,96 +1,50 @@
 package net.oxog.phonebox.servermanager
 
-import org.json.JSONArray
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
-import java.util.regex.Pattern
 
 /**
- * Checks GitHub for a newer PhoneBox-Server-Manager.apk and downloads it for install.
+ * Checks / downloads the latest PhoneBox Server Manager APK (app version 1.0.x).
+ * Version file: releases/download/downloads/PhoneBox-Server-Manager.version
+ * APK:          releases/download/downloads/PhoneBox-Server-Manager.apk
  */
 object AppUpdater {
-    private const val REPO = "G-Tech-marksman/phonebox"
-    private const val ASSET = "PhoneBox-Server-Manager.apk"
-    private const val STABLE_URL =
+    private const val VERSION_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.version"
+    private const val APK_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk"
 
-    data class Latest(
-        val version: String,
-        val downloadUrl: String,
-        val tag: String,
-    )
+    data class Latest(val version: String, val downloadUrl: String)
 
     fun checkLatest(): Latest? {
-        val url = URL("https://api.github.com/repos/$REPO/releases?per_page=30")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "PhoneBox-ServerManager")
-        }
-        try {
-            if (conn.responseCode !in 200..299) return null
-            val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            val releases = JSONArray(body)
-            var best: Latest? = null
-            var bestScore = -1
-            var fallback: Latest? = null
-            for (i in 0 until releases.length()) {
-                val rel = releases.optJSONObject(i) ?: continue
-                if (rel.optBoolean("draft")) continue
-                val tag = rel.optString("tag_name").trim()
-                val assets = rel.optJSONArray("assets") ?: continue
-                var apkUrl: String? = null
-                for (a in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(a) ?: continue
-                    if (asset.optString("name").equals(ASSET, true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                        break
-                    }
-                }
-                if (apkUrl.isNullOrBlank()) continue
-                val ver = tag.trimStart('v', 'V').ifBlank { tag }
-                val score = gtechScore(ver)
-                if (score >= 0) {
-                    if (score > bestScore) {
-                        bestScore = score
-                        best = Latest(ver, apkUrl, tag)
-                    }
-                } else if (fallback == null) {
-                    fallback = Latest(ver, apkUrl, tag)
-                }
-            }
-            return best ?: fallback ?: Latest("downloads", STABLE_URL, "downloads")
-        } finally {
-            conn.disconnect()
-        }
+        val ver = fetchText(VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+        if (ver.isEmpty()) return null
+        return Latest(ver, APK_URL)
     }
 
-    fun isNewer(latest: String, current: String): Boolean {
-        val a = gtechScore(latest)
-        val b = gtechScore(current)
-        if (a >= 0 && b >= 0) return a > b
-        return latest.trimStart('v', 'V').compareTo(current.trimStart('v', 'V'), ignoreCase = true) > 0
-    }
+    fun isNewer(latest: String, current: String): Boolean =
+        compareSemver(latest.trim(), current.trim()) > 0
 
+    /** Download with 0–100 progress callbacks. */
     fun downloadTo(file: File, url: String, onProgress: ((Int) -> Unit)? = null): Boolean {
         file.parentFile?.mkdirs()
         val tmp = File(file.absolutePath + ".part")
         if (tmp.exists()) tmp.delete()
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
-            readTimeout = 120_000
+            readTimeout = 180_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "PhoneBox-ServerManager")
+            setRequestProperty("User-Agent", "PhoneBox-ServerManager/${BuildConfig.VERSION_NAME}")
             setRequestProperty("Accept", "application/octet-stream,*/*")
         }
         try {
             if (conn.responseCode !in 200..299) return false
             val total = conn.contentLengthLong.takeIf { it > 0 }
+            onProgress?.invoke(0)
             BufferedInputStream(conn.inputStream).use { input ->
                 FileOutputStream(tmp).use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -100,13 +54,14 @@ object AppUpdater {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         readTotal += n
-                        if (total != null && onProgress != null) {
-                            onProgress(((100.0 * readTotal) / total).toInt().coerceIn(0, 100))
+                        if (total != null) {
+                            onProgress?.invoke(((100.0 * readTotal) / total).toInt().coerceIn(0, 100))
                         }
                     }
                     out.flush()
                 }
             }
+            onProgress?.invoke(100)
             if (file.exists()) file.delete()
             if (!tmp.renameTo(file)) {
                 tmp.copyTo(file, overwrite = true)
@@ -121,11 +76,36 @@ object AppUpdater {
         }
     }
 
-    private val GTECH = Pattern.compile("""gtech\.(\d+)""", Pattern.CASE_INSENSITIVE)
+    private fun fetchText(url: String): String? {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 15_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "PhoneBox-ServerManager/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Accept", "text/plain,*/*")
+        }
+        return try {
+            if (conn.responseCode !in 200..299) null
+            else conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
 
-    private fun gtechScore(version: String): Int {
-        val m = GTECH.matcher(version)
-        if (!m.find()) return -1
-        return m.group(1)?.toIntOrNull() ?: -1
+    /** Semver-ish: 1.0.2 > 1.0.1 > 1.0.0 */
+    fun compareSemver(a: String, b: String): Int {
+        fun parts(s: String) = s.trimStart('v', 'V').split('.', '-', '+')
+            .map { it.takeWhile { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }
+        val pa = parts(a)
+        val pb = parts(b)
+        val n = maxOf(pa.size, pb.size)
+        for (i in 0 until n) {
+            val x = pa.getOrElse(i) { 0 }
+            val y = pb.getOrElse(i) { 0 }
+            if (x != y) return x.compareTo(y)
+        }
+        return 0
     }
 }
