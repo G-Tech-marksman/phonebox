@@ -451,9 +451,8 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
     var pc = Environment.MachineName;
     // App deep link for the QR / Copy button — no third-party GitHub Pages hop.
     var link = PairingCodes.Link(pc, fingerprint, lanCfg.Port, hosts, code);
-    // Prefer a user-advertised remote host for the https landing page when set; else the first LAN/Tailscale address.
-    var pageHost = Lan.NormalizeAdvertiseHosts(lan.AdvertiseHosts).FirstOrDefault()
-        ?? hosts.FirstOrDefault();
+    // Prefer a user-advertised or working public host for the https landing page; else the first LAN address.
+    var pageHost = Lan.PreferredPageHost(hosts, lan);
     var pageLink = pageHost is not null
         ? PairingCodes.PageLink(pageHost, lanCfg.Port, pc, fingerprint, lanCfg.Port, hosts, code)
         : null;

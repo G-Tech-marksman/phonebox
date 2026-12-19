@@ -171,6 +171,16 @@ textarea { width: 100%; resize: vertical; }
 .pair-code-box:hover { border-color: var(--accent); }
 .pair-code-box:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
 .pair-code-box.sm { font-size: 13px; font-weight: 500; letter-spacing: 0; padding: 10px 12px; }
+.lan-host-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; margin: 6px 0 8px; }
+.lan-host-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 10px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); font-size: 12.5px;
+}
+.lan-host-chip button {
+  appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 14px; line-height: 1; padding: 0 2px;
+}
+.lan-host-chip button:hover { color: var(--danger, #ef4444); }
 .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; width: min(1000px, 100%); max-height: 90vh; overflow-y: auto; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
@@ -1033,9 +1043,17 @@ nav a.on::before { color: var(--accent); }
           <div class="field"><label data-i18n="s.wifi.addresses">Addresses offered to the phone</label><div id="lanHosts" class="hint">—</div></div>
         </div>
         <div class="field" style="margin-top:8px">
-          <label data-i18n="s.wifi.advertiseHosts">Remote hosts to advertise</label>
-          <textarea id="lanAdvertiseHosts" rows="2" data-bind="lan.advertiseHosts" data-type="host-list" placeholder="vpn2-g-tech.tech&#10;desk.tailnet.ts.net&#10;home.example.com"></textarea>
-          <span class="hint" data-i18n="s.wifi.advertiseHostsHint">Optional, one per line: VPN hostname, public IP, DDNS, or Tailscale MagicDNS. Listed first in the pairing QR/link (before LAN IPs). The agent listens on all interfaces — you must make that host:port reach this PC (VPN, Tailscale, or port forward). Pairing stays TLS-pinned with a one-time code.</span>
+          <label data-i18n="s.wifi.advertiseHosts">Extra hosts in the pairing link</label>
+          <div id="lanAdvertiseChips" class="lan-host-chips" aria-live="polite"></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="lanAdvertiseAdd" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+              placeholder="vpn.g-tech.tech" aria-label="Host to add to the pairing link"
+              style="flex:1;min-width:160px">
+            <button type="button" class="btn primary" id="lanAdvertiseAddBtn" data-i18n="s.wifi.advertiseAdd">Add to pairing link</button>
+          </div>
+          <textarea id="lanAdvertiseHosts" rows="2" data-bind="lan.advertiseHosts" data-type="host-list" hidden
+            placeholder="vpn.g-tech.tech&#10;desk.tailnet.ts.net&#10;home.example.com"></textarea>
+          <span class="hint" data-i18n="s.wifi.advertiseHostsHint">Type a VPN hostname, public IP, DDNS, or Tailscale MagicDNS and click <b>Add to pairing link</b> (or Save). They are listed first in the pairing QR / Copy link / USB refresh (<code>h=</code> on port 1766). Pairing saves unsaved hosts automatically. When the list is empty, the agent may also offer <code>vpn.g-tech.tech</code> if that name reaches this PC on 1766. Pairing stays TLS-pinned with a one-time code.</span>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
@@ -2498,6 +2516,11 @@ async function copyText(value, okMsg) {
   }
 }
 async function pairOverWifi() {
+  // Pairing reads saved config: persist advertise hosts (and any other dirty settings) first so they land in h=.
+  if (JSON.stringify(cfg) !== saved) {
+    const ok = await save();
+    if (!ok) { toast(t('s.wifi.advertiseSaveFailed') || t('s.couldNotSave'), true); return; }
+  }
   const mine = ++pairAttempt;
   let r;
   try { r = await (await fetch('/api/pair/start', { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
@@ -4087,6 +4110,7 @@ function bindForm() {
   renderClaudeDirs();
   renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
+  if ($('lanAdvertiseChips')) renderAdvertiseChips();
 }
 
 function bindCodexBar() {
@@ -4129,6 +4153,117 @@ async function searchCity() {
 // The Wi-Fi line follows the switch at once: the saved state alone said "Off" right after the switch was turned on,
 // as if it had not worked, when it only needed Save and a restart (#239).
 let lanInfo = null; // the agent's last /api/lan answer
+
+/** Mirrors Lan.IsAdvertiseHost for the Add-host field (IPv4 or DNS; no loopback / link-local). */
+function isAdvertiseHostJs(host) {
+  const h = (host || '').trim();
+  if (!h || h.length > 253 || h.toLowerCase() === 'localhost') return false;
+  const parts = h.split('.');
+  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
+    const b = parts.map(Number);
+    if (b.some((n) => n > 255)) return false;
+    if (b[0] === 127 || (b[0] === 169 && b[1] === 254)) return false;
+    return true;
+  }
+  if (/\s/.test(h) || h.startsWith('-') || h.endsWith('-') || h.endsWith('.')) return false;
+  if (parts.length < 1 || parts.length > 127) return false;
+  return parts.every((label) => {
+    if (label.length < 1 || label.length > 63 || label[0] === '-' || label.at(-1) === '-') return false;
+    return /^[A-Za-z0-9-]+$/.test(label);
+  });
+}
+
+function advertiseHostsFromCfg() {
+  const list = Array.isArray(cfg.lan?.advertiseHosts) ? cfg.lan.advertiseHosts : [];
+  return [...new Set(list.map((s) => String(s).trim()).filter(Boolean))];
+}
+
+function syncAdvertiseHostsField() {
+  const el = $('lanAdvertiseHosts');
+  if (!el) return;
+  const list = advertiseHostsFromCfg();
+  el.value = list.join('\n');
+  cfg.lan ??= { enabled: false, port: 1766, advertiseHosts: [] };
+  cfg.lan.advertiseHosts = list;
+}
+
+/** Live preview of what the next pairing offer will put in h= (unsaved remotes included). */
+function renderOfferedHostsPreview() {
+  const box = $('lanHosts');
+  if (!box) return;
+  const auto = lanInfo?.hosts || [];
+  const remotes = advertiseHostsFromCfg();
+  const remoteSet = new Set(remotes.map((a) => a.toLowerCase()));
+  const autoSet = new Set(auto);
+  let offered;
+  if (remotes.length) {
+    offered = [...remotes, ...auto.filter((a) => !remoteSet.has(a.toLowerCase()))].slice(0, 8);
+  } else {
+    // Match server: when empty, may append default public after LAN — show last /api/lan advertised if known.
+    const fromAgent = lanInfo?.advertised || auto;
+    offered = fromAgent.length ? fromAgent : auto;
+  }
+  box.textContent = offered.length
+    ? offered.map((a) => {
+        if (String(a).startsWith('100.')) return a + ' (Tailscale)';
+        if (remoteSet.has(String(a).toLowerCase())) return a + ' (pairing link)';
+        if (!autoSet.has(a)) return a + ' (public)';
+        return a;
+      }).join(', ')
+    : tc('No LAN or Tailscale address found');
+}
+
+function renderAdvertiseChips() {
+  const box = $('lanAdvertiseChips');
+  if (!box) return;
+  const list = advertiseHostsFromCfg();
+  syncAdvertiseHostsField();
+  if (!list.length) {
+    box.replaceChildren(h('span', { class: 'hint', style: 'margin:0' }, t('s.wifi.advertiseEmpty') || 'None yet — add a host below to put it in the pairing QR.'));
+  } else {
+    box.replaceChildren(...list.map((host) => {
+      const chip = h('span', { class: 'lan-host-chip' }, host, h('button', {
+        type: 'button',
+        title: t('s.js.remove'),
+        'aria-label': t('s.js.remove') + ': ' + host,
+        onclick: async () => {
+          cfg.lan.advertiseHosts = advertiseHostsFromCfg().filter((x) => x.toLowerCase() !== host.toLowerCase());
+          renderAdvertiseChips();
+          renderOfferedHostsPreview();
+          changed();
+          const ok = await save();
+          if (ok) await loadInfo();
+        },
+      }, '×'));
+      return chip;
+    }));
+  }
+  renderOfferedHostsPreview();
+}
+
+async function addAdvertiseHost() {
+  const input = $('lanAdvertiseAdd');
+  const raw = (input?.value || '').trim();
+  if (!raw) { toast(t('s.wifi.advertiseNeedHost') || 'Enter a hostname or IP', true); return; }
+  if (!isAdvertiseHostJs(raw)) { toast(t('s.wifi.advertiseBadHost') || 'Not a usable host (use a DNS name or IPv4, not localhost)', true); return; }
+  cfg.lan ??= { enabled: false, port: 1766, advertiseHosts: [] };
+  const cur = advertiseHostsFromCfg();
+  if (cur.some((x) => x.toLowerCase() === raw.toLowerCase())) {
+    toast(t('s.wifi.advertiseDup') || 'Already in the pairing link');
+    if (input) input.value = '';
+    return;
+  }
+  if (cur.length >= 8) { toast(t('s.wifi.advertiseCap') || 'At most 8 advertise hosts', true); return; }
+  cfg.lan.advertiseHosts = [...cur, raw];
+  if (input) input.value = '';
+  renderAdvertiseChips();
+  changed();
+  const ok = await save();
+  if (!ok) return;
+  await loadInfo();
+  toast(t('s.wifi.advertiseAdded') || 'Added to pairing link — next QR includes this host');
+}
+
 function renderLanStatus() {
   if (!lanInfo) return;
   const want = !!cfg.lan?.enabled;
@@ -4140,6 +4275,7 @@ function renderLanStatus() {
     : !lanInfo.configured ? t('s.wifi.off')
     : portChanging ? t('s.wifi.portPendingRestart', { listening: lanInfo.port, next: nextPort })
     : lanInfo.active ? t('s.wifi.listening', { port: lanInfo.port }) : t('s.wifi.restartToListen');
+  renderAdvertiseChips();
 }
 
 async function loadInfo() {
@@ -4185,13 +4321,12 @@ async function loadInfo() {
       addIgnore.disabled = !ignore.value;
     };
     const lan = await (await fetch('/api/lan')).json();
-    const auto = (lan.hosts || []).map((a) => a.startsWith('100.') ? a + ' (Tailscale)' : a);
-    const remote = lan.advertiseHosts || [];
-    $('lanHosts').textContent = auto.length || remote.length
-      ? [...auto, ...remote.map((a) => a + ' (remote)')].join(', ')
-      : tc('No LAN or Tailscale address found');
     lanInfo = lan;
+    // Prefer saved advertiseHosts from the agent; keep any unsaved typed hosts in cfg until Save/Add.
+    if (Array.isArray(lan.advertiseHosts) && JSON.stringify(cfg) === saved)
+      cfg.lan.advertiseHosts = lan.advertiseHosts;
     renderLanStatus();
+    renderOfferedHostsPreview();
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
@@ -4583,6 +4718,8 @@ $('wallpaperRemove').onclick = () => sendWallpaper('DELETE');
 refreshWallpaper();
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
+$('lanAdvertiseAddBtn').onclick = addAdvertiseHost;
+$('lanAdvertiseAdd').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addAdvertiseHost(); } };
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 const whTry = (fn, ok) => async () => { try { await fn(); toast(tc(ok)); loadPushed(); } catch (e) { toast(e.message, true); } };
 $('whNotify').onclick = whTry(() => postJson('/api/notify', { title: 'PhoneBox', text: tc('Hello from the settings page'), level: 'ok' }), 'Sent — look at the phone');

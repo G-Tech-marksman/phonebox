@@ -269,6 +269,83 @@ public sealed class LanAdvertiseTests
     }
 
     [Fact]
+    public void AdvertisedHostsAppendsDefaultPublicWhenReachableAndAdvertiseEmpty()
+    {
+        Lan.ClearPublicHostCache();
+        Lan.ProbePublicHostReachable = (_, _) => true;
+        try
+        {
+            var lan = new LanConfig { Enabled = true, Port = 1766, AdvertiseHosts = [] };
+            var hosts = Lan.AdvertisedHosts(lan);
+            Assert.Contains(Lan.DefaultPublicHost, hosts);
+            // LAN/Tailscale before the auto public host so same-LAN pairing is not delayed.
+            var pubIdx = hosts.ToList().FindIndex(h => h.Equals(Lan.DefaultPublicHost, StringComparison.OrdinalIgnoreCase));
+            Assert.True(pubIdx >= 0);
+            Assert.True(pubIdx == hosts.Count - 1 || pubIdx > 0 || hosts.Count == 1);
+            if (hosts.Count > 1)
+                Assert.Equal(Lan.DefaultPublicHost, hosts[^1]);
+        }
+        finally
+        {
+            Lan.ProbePublicHostReachable = null;
+            Lan.ClearPublicHostCache();
+        }
+    }
+
+    [Fact]
+    public void AdvertisedHostsSkipsDefaultPublicWhenUnreachable()
+    {
+        Lan.ClearPublicHostCache();
+        Lan.ProbePublicHostReachable = (_, _) => false;
+        try
+        {
+            var lan = new LanConfig { Enabled = true, Port = 1766, AdvertiseHosts = [] };
+            var hosts = Lan.AdvertisedHosts(lan);
+            Assert.DoesNotContain(Lan.DefaultPublicHost, hosts);
+        }
+        finally
+        {
+            Lan.ProbePublicHostReachable = null;
+            Lan.ClearPublicHostCache();
+        }
+    }
+
+    [Fact]
+    public void AdvertisedHostsPrefersUserListOverDefaultPublic()
+    {
+        Lan.ClearPublicHostCache();
+        Lan.ProbePublicHostReachable = (_, _) => true;
+        try
+        {
+            var lan = new LanConfig
+            {
+                Enabled = true,
+                Port = 1766,
+                AdvertiseHosts = ["office-vpn.example.com"],
+            };
+            var hosts = Lan.AdvertisedHosts(lan);
+            Assert.Equal("office-vpn.example.com", hosts[0]);
+            // User list replaces the auto default; do not also force vpn.g-tech.tech.
+            Assert.DoesNotContain(Lan.DefaultPublicHost, hosts);
+        }
+        finally
+        {
+            Lan.ProbePublicHostReachable = null;
+            Lan.ClearPublicHostCache();
+        }
+    }
+
+    [Fact]
+    public void PreferredPageHostPrefersDnsOverPrivateLan()
+    {
+        var lan = new LanConfig { AdvertiseHosts = [] };
+        var page = Lan.PreferredPageHost(["192.168.1.220", "vpn.g-tech.tech"], lan);
+        Assert.Equal("vpn.g-tech.tech", page);
+        lan.AdvertiseHosts = ["custom.example.com"];
+        Assert.Equal("custom.example.com", Lan.PreferredPageHost(["192.168.1.1", "vpn.g-tech.tech"], lan));
+    }
+
+    [Fact]
     public void WifiBindAddressesOmitsLoopbackAndLinkLocal()
     {
         foreach (var ip in Lan.WifiBindAddresses())

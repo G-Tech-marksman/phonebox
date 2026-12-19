@@ -107,19 +107,148 @@ public static class Lan
         WifiBindAddresses().Where(ip => TryProbeBind(ip, port)).ToList();
 
     /// <summary>
+    /// Fork default public hostname offered alongside LAN when <see cref="LanConfig.AdvertiseHosts"/> is empty
+    /// and the name looks reachable on <see cref="LanConfig.FixedPort"/> (VPN / port-forward to this PC).
+    /// </summary>
+    public const string DefaultPublicHost = "vpn.g-tech.tech";
+
+    /// <summary>
+    /// Optional test hook: when set, used instead of DNS + TCP for <see cref="IsPublicHostReachable"/>.
+    /// </summary>
+    internal static Func<string, int, bool>? ProbePublicHostReachable { get; set; }
+
+    private static readonly Lock PublicHostCacheLock = new();
+    private static string? _publicHostCacheKey;
+    private static bool _publicHostCacheValue;
+    private static long _publicHostCacheUntilMs;
+
+    /// <summary>
     /// Hosts put in the pairing payload. User-typed <see cref="LanConfig.AdvertiseHosts"/> (public IP, DDNS,
     /// MagicDNS, VPN hostname) come first so they are never truncated by many LAN adapters and so a phone on VPN
-    /// tries the remote name before private IPs it cannot reach.
+    /// tries the remote name before private IPs it cannot reach. When that list is empty, a working
+    /// <see cref="DefaultPublicHost"/> is appended after LAN/Tailscale so offline same-LAN pairing stays fast
+    /// while phones on VPN still get the public name in the same <c>h=</c> list.
     /// </summary>
     public static IReadOnlyList<string> AdvertisedHosts(LanConfig lan)
     {
         var auto = Addresses();
         var extras = NormalizeAdvertiseHosts(lan.AdvertiseHosts);
-        // Remote hosts first (dedupe case-insensitively), then auto LAN/Tailscale, capped at eight.
-        return extras
-            .Concat(auto.Where(h => !extras.Contains(h, StringComparer.OrdinalIgnoreCase)))
-            .Take(8)
-            .ToList();
+        if (extras.Count > 0)
+        {
+            // User-configured remotes first (dedupe case-insensitively), then auto LAN/Tailscale, capped at eight.
+            return extras
+                .Concat(auto.Where(h => !extras.Contains(h, StringComparer.OrdinalIgnoreCase)))
+                .Take(8)
+                .ToList();
+        }
+
+        // No advertiseHosts: keep LAN first (short timeouts on the phone), then a verified public default.
+        var pub = WorkingPublicHost(lan.Port);
+        if (pub is null || auto.Contains(pub, StringComparer.OrdinalIgnoreCase))
+            return auto.Take(8).ToList();
+        return auto.Concat([pub]).Take(8).ToList();
+    }
+
+    /// <summary>
+    /// Prefer a DNS / public advertise host for the agent <c>/pair/</c> landing URL; else the first advertised host.
+    /// </summary>
+    public static string? PreferredPageHost(IReadOnlyList<string> hosts, LanConfig lan)
+    {
+        var configured = NormalizeAdvertiseHosts(lan.AdvertiseHosts).FirstOrDefault();
+        if (configured is not null) return configured;
+        foreach (var h in hosts)
+        {
+            if (string.IsNullOrEmpty(h)) continue;
+            if (IPAddress.TryParse(h, out var ip) && IsPrivateOrTailscale(ip)) continue;
+            if (IsAdvertiseHost(h)) return h;
+        }
+        return hosts.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// <see cref="DefaultPublicHost"/> when it resolves and reaches <paramref name="port"/> on this PC
+    /// (local NIC match or TCP connect). Cached briefly so USB pair refresh does not DNS-probe every call.
+    /// Null when unreachable so LAN-only pairing is unchanged.
+    /// </summary>
+    public static string? WorkingPublicHost(int port = LanConfig.FixedPort)
+    {
+        var host = DefaultPublicHost;
+        if (!IsAdvertiseHost(host)) return null;
+        return IsPublicHostReachable(host, port) ? host : null;
+    }
+
+    /// <summary>
+    /// True when <paramref name="host"/> DNS-resolves to a local interface address or accepts TCP on
+    /// <paramref name="port"/> (short timeout). Tests may override via <see cref="ProbePublicHostReachable"/>.
+    /// </summary>
+    public static bool IsPublicHostReachable(string host, int port)
+    {
+        if (ProbePublicHostReachable is { } probe) return probe(host, port);
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var key = host.Trim().ToLowerInvariant() + ":" + port;
+        lock (PublicHostCacheLock)
+        {
+            if (_publicHostCacheKey == key && now < _publicHostCacheUntilMs)
+                return _publicHostCacheValue;
+        }
+
+        var ok = ProbePublicHost(host, port);
+        lock (PublicHostCacheLock)
+        {
+            _publicHostCacheKey = key;
+            _publicHostCacheValue = ok;
+            _publicHostCacheUntilMs = now + 30_000;
+        }
+        return ok;
+    }
+
+    /// <summary>Clears the reachability cache (unit tests).</summary>
+    internal static void ClearPublicHostCache()
+    {
+        lock (PublicHostCacheLock)
+        {
+            _publicHostCacheKey = null;
+            _publicHostCacheValue = false;
+            _publicHostCacheUntilMs = 0;
+        }
+    }
+
+    private static bool ProbePublicHost(string host, int port)
+    {
+        try
+        {
+            var addrs = Dns.GetHostAddresses(host);
+            var local = new HashSet<string>(
+                NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(ni => ni.OperationalStatus == OperationalStatus.Up)
+                    .SelectMany(ni => ni.GetIPProperties().UnicastAddresses)
+                    .Where(ua => ua.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(ua => ua.Address.ToString()),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var ip in addrs)
+            {
+                if (ip.AddressFamily != AddressFamily.InterNetwork) continue;
+                if (local.Contains(ip.ToString())) return true;
+                try
+                {
+                    using var s = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                    var ar = s.BeginConnect(new IPEndPoint(ip, port), null, null);
+                    if (ar.AsyncWaitHandle.WaitOne(500) && s.Connected) return true;
+                }
+                catch { /* try next address */ }
+            }
+        }
+        catch { /* DNS failure = not reachable */ }
+        return false;
+    }
+
+    private static bool IsPrivateOrTailscale(IPAddress ip)
+    {
+        if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = ip.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168)
+            || (b[0] == 100 && b[1] is >= 64 and <= 127);
     }
 
     /// <summary>Whether a user-typed host may be advertised or used for remote pairing (IPv4 or DNS name).</summary>
