@@ -14,8 +14,13 @@ android {
         applicationId = "net.oxog.phonebox.servermanager"
         minSdk = 21
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.9.29-gtech.52"
+        versionCode = 5
+        versionName = "0.9.29-gtech.53"
+        buildConfigField("String", "VERSION_NAME_DISPLAY", "\"0.9.29-gtech.53\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -57,4 +62,5 @@ android {
 dependencies {
     // Settings shell embeds the real Settings page; side menu is native.
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.core:core-ktx:1.13.1")
 }

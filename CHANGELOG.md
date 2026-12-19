@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.53 — 2026-12-19
+
+**Server Manager: show version + self-update**
+- Home screen shows **v0.9.29-gtech.N** and Check / Download & install for the latest `PhoneBox-Server-Manager.apk` from GitHub releases.
+
 ## 0.9.29-gtech.52 — 2026-12-19
 
 **Server Manager: website left menu**

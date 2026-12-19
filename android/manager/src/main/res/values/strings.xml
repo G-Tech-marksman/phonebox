@@ -2,6 +2,22 @@
 <resources>
     <string name="app_name">PhoneBox Server Manager</string>
     <color name="ic_bg">#0F9D8A</color>
+    <string name="app_version_label">v%1$s</string>
+    <string name="app_update_title">This app</string>
+    <string name="app_update_installed">Installed: %1$s</string>
+    <string name="app_update_status">Installed: %1$s · Latest: %2$s</string>
+    <string name="check_app_update">Check for app update</string>
+    <string name="download_app_update">Download &amp; install update</string>
+    <string name="checking_app_update">Checking GitHub releases…</string>
+    <string name="app_update_available">Update available: %1$s</string>
+    <string name="app_up_to_date">You have the latest Server Manager</string>
+    <string name="downloading_app_update">Downloading APK…</string>
+    <string name="downloading_app_pct">Downloading APK… %1$d%%</string>
+    <string name="installing_app_update">Opening installer…</string>
+    <string name="allow_unknown_apps">Allow installs from this app, then tap Download again</string>
+    <string name="err_check_app_update">Could not check for updates</string>
+    <string name="err_download_app_update">Could not download the APK</string>
+    <string name="err_install_app_update">Could not open the installer</string>
 
     <string name="servers_lead">Add each PhoneBox agent by host and port, then Manage to open Settings with the website left menu (Pages, Updates, Wi-Fi, …). Default port 1766.</string>
     <string name="servers_empty">No servers yet — add one below.</string>

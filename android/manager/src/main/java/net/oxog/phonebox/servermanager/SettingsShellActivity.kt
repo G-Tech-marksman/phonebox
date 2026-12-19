@@ -38,7 +38,12 @@ class SettingsShellActivity : Activity() {
         server = ManagedServer(id.ifBlank { ServerStore.newId() }, name, host, port)
 
         findViewById<TextView>(R.id.title).text = getString(R.string.settings_for, server.label())
-        findViewById<TextView>(R.id.subtitle).text = server.address()
+        val ver = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: BuildConfig.VERSION_NAME
+        } catch (_: Exception) {
+            BuildConfig.VERSION_NAME
+        }
+        findViewById<TextView>(R.id.subtitle).text = "${server.address()} · app $ver"
         findViewById<Button>(R.id.btnServers).setOnClickListener { finish() }
 
         web = findViewById(R.id.web)
