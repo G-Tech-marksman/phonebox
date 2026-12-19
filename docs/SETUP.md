@@ -175,7 +175,7 @@ The settings are at <http://127.0.0.1:1766> (same PC), or from another machine o
 
 **Settings login (gtech.9+):** the first time you open Settings, create an **Admin** username and password.
 Later you can add **User** accounts (Pages / live preview only) under **Users**. Passwords are stored hashed on
-this PC (`settings-users.json`); they are never written to the agent log. From **gtech.41**, sign-in uses HTTP
+this PC (`settings-users.json`); they are never written to the agent log. From **gtech.41** (and **gtech.42**+), sign-in uses HTTP
 **POST** (not a query string), so the username and password do not appear in the browser address bar.
 
 ### Other ways to install

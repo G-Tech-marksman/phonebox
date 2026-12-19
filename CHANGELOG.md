@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.42 — 2026-12-19
+
+**Settings › Updates + secure login**
+- Combines **gtech.40** Updates UI/API with **gtech.41** secure Settings login.
+- Updates: **Check now / Update now** (GitHub), **Check latest APK / Download latest APK**, **Upload agent zip**,
+  percent progress (zip + GitHub downloads), and agent restart after a successful update.
+- Login: HTTP **POST** only — username/password never appear in the URL (address bar, history, Referer).
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build.
+
 ## 0.9.29-gtech.41 — 2026-12-19
 
 **Security**
@@ -10,6 +19,22 @@
   bar, browser history, Referer headers or screenshots. Opening `/?username=…&password=…` redirects to `/`, and
   the page also strips those query keys with `history.replaceState`. Login still uses the same Admin/User session
   cookie and PBKDF2 hashes; passwords are still never logged.
+
+## 0.9.29-gtech.40 — 2026-12-17
+
+**Settings › Updates**
+- Restored **Check now / Update now** (GitHub agent + phone) alongside zip upload.
+- Restored **Check latest APK / Download latest APK** for sideload (no USB).
+- Zip upload, percent progress (zip + GitHub), and restart after successful updates remain.
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build.
+
+## 0.9.29-gtech.39 — 2026-12-17
+
+**Settings › Updates**
+- Upload a `PhoneBoxAgent-*-*.zip` from this PC with a percent progress bar.
+- GitHub release downloads show the same percent progress while applying an update.
+- The agent restarts after a successful update (GitHub apply or zip upload).
+- Canonical phone APK remains the known-good **gtech.19** / `apk-manual-pair-3124` build; this release ships Windows agent installers for the Updates work.
 
 **Widgets**
 - Discord on Windows: **Choose on PC** (screen share) brings Discord's window to the front. Discord draws its picker

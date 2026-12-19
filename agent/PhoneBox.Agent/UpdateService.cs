@@ -8,38 +8,47 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 public sealed record UpdateStatus(string AgentVersion, string? AppVersion, string? Latest, string? ReleaseUrl,
-    bool AgentUpdate, bool AppUpdate, long? LastCheck, string State, string? Error);
+    bool AgentUpdate, bool AppUpdate, long? LastCheck, string State, string? Error, int? Progress,
+    string? ApkLatest = null, string? ApkUrl = null, string? ApkName = null);
 
 /// <summary>
-/// Keeps the agent and the phone app up to date from GitHub releases (PhoneBox-&lt;v&gt;.apk and
+/// Keeps the agent and the phone app up to date from GitHub releases (PhoneBox-&lt;v&gt;.apk / PhoneBox.apk and
 /// PhoneBoxAgent-&lt;v&gt;-&lt;rid&gt;.zip, rid = win-x64, linux-x64, linux-arm64, osx-arm64 or osx-x64):
 ///  - phone: installed with "adb install -r" while the phone is on USB (no prompt on the phone). Android refuses
-///    an APK signed with a different key, and the agent never uninstalls to force it.
+///    an APK signed with a different key, and the agent never uninstalls to force it. Settings → Updates can also
+///    check and download the latest APK asset for sideload without USB.
 ///  - agent: files are swapped in place (running files are renamed to *.old, which Windows allows) and the agent
 ///    restarts itself. Only when running from the installed location, never from a build folder. An agent running
 ///    from PhoneBox.app (the macOS disk image, PhoneBox-&lt;v&gt;-&lt;rid&gt;.dmg) replaces the whole app from the new image.
 /// </summary>
 public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicationLifetime life, ILogger<UpdateService> log) : BackgroundService
 {
-    private static readonly string InstallDir = AppPaths.InstallDir;
+    private static readonly string DefaultInstallDir = AppPaths.InstallDir;
     private static readonly string ExeName = OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent";
     private static readonly string Downloads = Path.Combine(AppPaths.LocalDir, "updates");
     internal string DownloadsDir { get; init; } = Downloads;
+    /// <summary>Install folder the zip/self-update writes into (overridable in tests).</summary>
+    internal string InstallDir { get; init; } = DefaultInstallDir;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(5) };
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private Release? _latest;
+    private Release? _latestApk;
     private long? _lastCheck;
     private string _state = "idle";
     private string? _error;
+    private int? _progress;
     // phones whose app update failed for _phoneRetryFor; kept apart from AppVersion, which any phone's request sets
     private volatile string[] _phoneRetry = [];
     private volatile string? _phoneRetryFor;
 
+    /// <summary>Largest agent zip accepted via Settings › Updates upload (self-contained win-x64 is ~70–180 MB).</summary>
+    public const long MaxUploadBytes = 512L * 1024 * 1024;
+
     /// <summary>Phone app version, reported by the app on every request (X-PhoneBox-App header).</summary>
     public static volatile string? AppVersion;
 
-    public static bool RunningInstalled => SameFolder(AppContext.BaseDirectory, InstallDir);
+    public static bool RunningInstalled => SameFolder(AppContext.BaseDirectory, DefaultInstallDir);
 
     /// <summary>The PhoneBox.app this agent runs from (macOS disk image installs), else null.</summary>
     internal static string? BundleDir(string baseDirectory)
@@ -78,19 +87,32 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     [DllImport("libc")] private static extern IntPtr realpath(string path, IntPtr resolved);
     [DllImport("libc")] private static extern void free(IntPtr pointer);
 
+    /// <summary>Release used for phone APK install/download: APK-capable pick, else the agent release when it has an APK.</summary>
+    private Release? ApkSource =>
+        _latestApk?.Apk is not null ? _latestApk : _latest?.Apk is not null ? _latest : null;
+
     /// <summary>A phone whose app update to the latest release failed has not had a successful retry yet.</summary>
-    private bool PhoneRetryPending => _latest?.Version is { } latest && _phoneRetryFor == latest
+    private bool PhoneRetryPending => ApkSource?.Version is { } latest && _phoneRetryFor == latest
         && _phoneRetry.Any(cfg.Get().UsesUsbDevice);
 
     public UpdateStatus Status()
     {
         var latest = _latest?.Version;
         var retry = PhoneRetryPending;
+        var apk = ApkSource;
+        var apkVer = apk?.Apk is not null ? apk.Version : null;
         return new UpdateStatus(AppPaths.Version, AppVersion, latest, _latest?.Url,
             latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
-            latest is not null && _latest!.Apk is not null && (AppVersion is not null && Newer(latest, AppVersion) || retry),
-            _lastCheck, _state, _error);
+            apkVer is not null && (AppVersion is not null && Newer(apkVer, AppVersion) || retry),
+            _lastCheck, _state, _error, _progress,
+            apkVer, apk?.Apk, apk?.Apk is not null ? AssetName(apk.Apk) : null);
     }
+
+    /// <summary>0–100 while a download or zip receive is in progress; null when idle or unknown size.</summary>
+    internal static int? ProgressPercent(long read, long? total) =>
+        total is > 0 ? (int)Math.Clamp(Math.Round(100.0 * read / total.Value), 0, 100) : null;
+
+    private void SetProgress(int? percent) => _progress = percent is null ? null : Math.Clamp(percent.Value, 0, 100);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -98,7 +120,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         CleanupOldFiles();
         if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
-        if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
+        if (RunningInstalled) RemoveFrameworkDependentLeftovers(DefaultInstallDir, SingleFile);
         await Task.Delay(TimeSpan.FromSeconds(20), ct);
         var nextCheck = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
@@ -132,18 +154,22 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             var branch = string.IsNullOrWhiteSpace(updates.Branch) ? null : updates.Branch.Trim();
             // Never trust /releases/latest alone: APK-only tags (gtech.20+) were marked Latest and left the
             // agent with no zip, so Update now could not move past the last agent-capable release (gtech.19).
+            // APK check is separate: pick the newest release that actually has PhoneBox*.apk (incl. PhoneBox.apk).
             using var list = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases?per_page=40", ct));
             JsonElement? r = PickAgentRelease(list.RootElement, AppPaths.Rid, branch);
+            JsonElement? apkRel = PickApkRelease(list.RootElement, branch);
             if (r is null)
             {
                 using var latest = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
                 r = latest.RootElement.Clone();
             }
+            apkRel ??= r;
             var release = r.Value;
-            foreach (var a in release.GetProperty("assets").EnumerateArray())
-                if (a.GetProperty("browser_download_url").GetString() is { } url && a.TryGetProperty("url", out var api) && api.GetString() is { } apiUrl)
-                    _apiUrls[url] = apiUrl;
+            var apkRelease = apkRel!.Value;
+            RememberAssetApiUrls(release);
+            RememberAssetApiUrls(apkRelease);
             _latest = SelectAssets(release, AppPaths.Rid);
+            _latestApk = SelectAssets(apkRelease, AppPaths.Rid);
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _error = null;
             _state = "idle";
@@ -189,6 +215,47 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
         }
         return best ?? bestAny;
+    }
+
+    /// <summary>
+    /// Newest non-draft release that includes a phone APK (<c>PhoneBox-&lt;v&gt;.apk</c> or <c>PhoneBox.apk</c>).
+    /// Skips tags that are not parseable PhoneBox versions (e.g. <c>apk-manual-pair-*</c> mirrors) so a versioned
+    /// release wins; when <paramref name="branch"/> is set, prefer that commitish first.
+    /// </summary>
+    public static JsonElement? PickApkRelease(JsonElement releases, string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? bestAny = null;
+        string? bestAnyVer = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, "win-x64");
+            if (selected.Apk is null || !TryParsePhoneBoxVersion(selected.Version, out _)) continue;
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+            if (bestAnyVer is null || Newer(selected.Version, bestAnyVer))
+            {
+                bestAny = item.Clone();
+                bestAnyVer = selected.Version;
+            }
+        }
+        return best ?? bestAny;
+    }
+
+    private void RememberAssetApiUrls(JsonElement release)
+    {
+        if (!release.TryGetProperty("assets", out var assets)) return;
+        foreach (var a in assets.EnumerateArray())
+            if (a.GetProperty("browser_download_url").GetString() is { } url && a.TryGetProperty("url", out var api) && api.GetString() is { } apiUrl)
+                _apiUrls[url] = apiUrl;
     }
 
     /// <summary>
@@ -266,6 +333,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             // A phone still waiting for its retry (unplugged during this round, so nothing was installed on it) keeps the
             // reason its update failed: the update stays pending in Status and needs that explanation next to it.
             if (attempted && !failed && !PhoneRetryPending) _error = null;
+            // Settings › Updates expects a restart after every successful apply (zip path does the same).
+            if (attempted && !failed && _state != "restarting")
+            {
+                log.LogInformation("update finished, restarting agent");
+                _state = "restarting";
+                SetProgress(100);
+                AppRestart.Requested = true;
+                life.StopApplication();
+            }
         }
         catch (Exception ex)
         {
@@ -274,7 +350,57 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
         finally
         {
-            if (_state != "restarting") _state = "idle";
+            if (_state != "restarting")
+            {
+                _state = "idle";
+                SetProgress(null);
+            }
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Installs an agent zip uploaded from Settings › Updates, then restarts. Only for an installed (non-bundle) agent.
+    /// </summary>
+    public async Task ApplyFromZipAsync(Stream zipStream, long? contentLength, CancellationToken ct = default)
+    {
+        if (!RunningInstalled)
+            throw new InvalidOperationException("this copy is not in the install folder, so it cannot update itself from a zip");
+        if (!await _gate.WaitAsync(0, ct))
+            throw new InvalidOperationException("an update is already running");
+        string? zipPath = null;
+        try
+        {
+            _error = null;
+            _state = "uploading";
+            SetProgress(0);
+            Directory.CreateDirectory(DownloadsDir);
+            zipPath = Path.Combine(DownloadsDir, "agent-upload-" + Guid.NewGuid().ToString("N") + ".zip");
+            await using (var dst = File.Create(zipPath))
+                await CopyWithProgressAsync(zipStream, dst, contentLength, ct);
+            SetProgress(100);
+            _state = "updating agent";
+            InstallAgentFromZip(zipPath, "upload");
+            log.LogInformation("agent updated from uploaded zip, restarting");
+            _state = "restarting";
+            SetProgress(100);
+            AppRestart.Requested = true;
+            life.StopApplication();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _error = ex.Message;
+            log.LogWarning("zip update failed: {Msg}", ex.Message);
+            throw;
+        }
+        finally
+        {
+            if (zipPath is not null) try { File.Delete(zipPath); } catch { }
+            if (_state != "restarting")
+            {
+                _state = "idle";
+                SetProgress(null);
+            }
             _gate.Release();
         }
     }
@@ -291,9 +417,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         try
         {
             _state = "installing the phone app";
-            if (_latest is null) { await CheckCoreAsync(ct); _state = "installing the phone app"; } // not CheckAsync: this method already holds the gate
-            if (_latest?.Apk is null) return "could not find the phone app in the GitHub releases";
-            var apk = await VerifiedDownloadAsync(_latest.Apk, $"PhoneBox-{_latest.Version}.apk", ct);
+            if (ApkSource?.Apk is null) { await CheckCoreAsync(ct); _state = "installing the phone app"; } // not CheckAsync: this method already holds the gate
+            var release = ApkSource;
+            if (release?.Apk is null) return "could not find the phone app in the GitHub releases";
+            var apk = await VerifiedDownloadAsync(release.Apk, ApkLocalName(release), ct, release: release);
             var adbExe = AdbReverse.FindAdb(cfg.Get().AdbPath) ?? throw new InvalidOperationException("adb not found");
             var failed = new List<string>();
             var attempted = false;
@@ -305,7 +432,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                     attempted = true;
                     var output = await InstallAsync(adbExe, serial, apk, replace: false, ct);
                     if (!output.Contains("Success")) failed.Add($"installing on {serial} failed: {output.Trim().Split('\n').LastOrDefault()}");
-                    else log.LogInformation("phone app {Version} installed on {Serial}", _latest.Version, serial);
+                    else log.LogInformation("phone app {Version} installed on {Serial}", release.Version, serial);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
@@ -319,6 +446,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         finally
         {
             _state = "idle";
+            SetProgress(null);
             _gate.Release();
         }
     }
@@ -326,13 +454,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private async Task UpdatePhoneAsync(CancellationToken ct)
     {
         _state = "updating phone app";
+        SetProgress(null);
+        var release = ApkSource ?? throw new InvalidOperationException("could not find the phone app in the GitHub releases");
         // decided before the download: a phone that already has the new app can report it while the APK downloads,
         // and must not turn this into a retry that skips the phones that never got it
-        var appCurrent = AppVersion is not null && !Newer(_latest!.Version, AppVersion);
-        var apk = await VerifiedDownloadAsync(_latest!.Apk!, $"PhoneBox-{_latest.Version}.apk", ct);
+        var appCurrent = AppVersion is not null && !Newer(release.Version, AppVersion);
+        var apk = await VerifiedDownloadAsync(release.Apk!, ApkLocalName(release), ct, release: release);
         var adbExe = AdbReverse.FindAdb(cfg.Get().AdbPath) ?? throw new InvalidOperationException("adb not found");
         var connected = adb.Devices.Split(", ", StringSplitOptions.RemoveEmptyEntries);
-        var retry = _phoneRetryFor == _latest.Version ? _phoneRetry : [];
+        var retry = _phoneRetryFor == release.Version ? _phoneRetry : [];
         var targets = PhoneTargets(connected, appCurrent, retry);
         var attempted = new HashSet<string>();
         var failed = new List<(string Serial, string Why)>();
@@ -343,12 +473,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             try
             {
                 // updated another way meanwhile (by hand, or from a store): nothing to install, and no retry left (#353)
-                var current = AppCurrentOn(await InstalledDumpAsync(adbExe, serial, ct), _latest.Version);
+                var current = AppCurrentOn(await InstalledDumpAsync(adbExe, serial, ct), release.Version);
                 if (!cfg.Get().UsesUsbDevice(serial)) continue;
                 attempted.Add(serial);
                 if (current)
                 {
-                    log.LogInformation("phone app on {Serial} is already {Version}", serial, _latest.Version);
+                    log.LogInformation("phone app on {Serial} is already {Version}", serial, release.Version);
                     continue;
                 }
                 output = await InstallAsync(adbExe, serial, apk, replace: true, ct);
@@ -365,7 +495,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 failed.Add((serial, output.Trim().Split('\n').LastOrDefault() ?? ""));
                 continue;
             }
-            log.LogInformation("phone app on {Serial} updated to {Version}", serial, _latest.Version);
+            log.LogInformation("phone app on {Serial} updated to {Version}", serial, release.Version);
             try { await Run(adbExe, ["-s", serial, "shell", "am", "start", "-n", AdbReverse.PanelActivity], ct); }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -373,10 +503,49 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
         }
         _phoneRetry = NextPhoneRetry(retry, attempted.ToArray(), failed.Select(f => f.Serial).Concat(targets.Except(attempted)).ToArray());
-        _phoneRetryFor = _latest.Version;
+        _phoneRetryFor = release.Version;
         // a phone that failed keeps the update pending (Status), whatever version the other phones report
         if (failed.Count > 0) throw new InvalidOperationException("phone update failed on " + string.Join("; ", failed.Select(f => $"{f.Serial}: {f.Why}")));
-        if (attempted.Count > 0) AppVersion = _latest.Version;
+        if (attempted.Count > 0) AppVersion = release.Version;
+    }
+
+    /// <summary>
+    /// Downloads the latest phone APK into the updates folder for a browser download (Settings → Updates).
+    /// Uses the same GitHub releases flow and checksum check as USB install.
+    /// </summary>
+    public async Task<(string? Path, string? FileName, string? Error)> PrepareApkDownloadAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct)) return (null, null, "an update is already running");
+        try
+        {
+            _state = "downloading phone app";
+            SetProgress(null);
+            if (ApkSource?.Apk is null)
+            {
+                await CheckCoreAsync(ct);
+                _state = "downloading phone app";
+            }
+            var release = ApkSource;
+            if (release?.Apk is null) return (null, null, "could not find PhoneBox.apk in the GitHub releases");
+            var name = ApkLocalName(release);
+            var path = await VerifiedDownloadAsync(release.Apk, name, ct, release: release);
+            return (path, name, null);
+        }
+        catch (Exception ex) { return (null, null, RedactToken(ex.Message)); }
+        finally
+        {
+            _state = "idle";
+            SetProgress(null);
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Local filename for a downloaded APK: keep <c>PhoneBox.apk</c> as-is, else <c>PhoneBox-&lt;v&gt;.apk</c>.</summary>
+    internal static string ApkLocalName(Release release)
+    {
+        var asset = release.Apk is not null ? AssetName(release.Apk) : "PhoneBox.apk";
+        if (asset.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) return asset;
+        return $"PhoneBox-{release.Version}.apk";
     }
 
     // Next to PhoneBox.app, so the swap is a rename on one volume.
@@ -546,8 +715,20 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private async Task UpdateAgentAsync(CancellationToken ct)
     {
         _state = "updating agent";
+        SetProgress(null);
         var zip = await VerifiedDownloadAsync(_latest!.AgentZip!, $"PhoneBoxAgent-{_latest.Version}.zip", ct);
-        var staging = Path.Combine(DownloadsDir, "agent-" + _latest.Version);
+        InstallAgentFromZip(zip, _latest.Version);
+        log.LogInformation("agent updated to {Version}, restarting", _latest.Version);
+        _state = "restarting";
+        SetProgress(100);
+        AppRestart.Requested = true;
+        life.StopApplication();
+    }
+
+    /// <summary>Extracts an agent zip into the install folder (running files renamed to *.old), without restarting.</summary>
+    internal void InstallAgentFromZip(string zip, string label)
+    {
+        var staging = Path.Combine(DownloadsDir, "agent-" + label);
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
         ZipFile.ExtractToDirectory(zip, staging);
         if (!File.Exists(Path.Combine(staging, ExeName))) throw new InvalidOperationException($"the agent package has no {ExeName}");
@@ -567,10 +748,6 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
         if (!OperatingSystem.IsWindows()) // zip files do not keep the executable bit
             File.SetUnixFileMode(Path.Combine(InstallDir, ExeName), (UnixFileMode)0b111_101_101);
-        log.LogInformation("agent updated to {Version}, restarting", _latest.Version);
-        _state = "restarting";
-        AppRestart.Requested = true;
-        life.StopApplication();
     }
 
     /// <summary>Release asset download links → the same assets on api.github.com (filled by <see cref="CheckAsync"/>).</summary>
@@ -658,7 +835,29 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         res.EnsureSuccessStatusCode();
         await using var src = await res.Content.ReadAsStreamAsync(ct);
         await using var dst = File.Create(file);
-        await src.CopyToAsync(dst, ct);
+        // GitHub often sends Content-Length: report % so Settings can show the same bar as zip upload
+        if (_state is "updating agent" or "updating phone app" or "installing the phone app" or "downloading phone app")
+            SetProgress(0);
+        await CopyWithProgressAsync(src, dst, res.Content.Headers.ContentLength, ct);
+        if (_state is "updating agent" or "updating phone app" or "installing the phone app" or "downloading phone app")
+            SetProgress(100);
+    }
+
+    /// <summary>Copies <paramref name="src"/> to <paramref name="dst"/> and updates <see cref="_progress"/> when the total size is known.</summary>
+    internal async Task CopyWithProgressAsync(Stream src, Stream dst, long? total, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long read = 0;
+        int n;
+        while ((n = await src.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)) > 0)
+        {
+            await dst.WriteAsync(buffer.AsMemory(0, n), ct);
+            read += n;
+            if (total is > MaxUploadBytes) throw new InvalidOperationException($"the package is larger than {MaxUploadBytes / (1024 * 1024)} MB");
+            if (read > MaxUploadBytes) throw new InvalidOperationException($"the package is larger than {MaxUploadBytes / (1024 * 1024)} MB");
+            var pct = ProgressPercent(read, total);
+            if (pct is not null) SetProgress(pct);
+        }
     }
 
     /// <summary>Removes *.old files left behind by the previous update, plus old downloads.</summary>
@@ -666,8 +865,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     {
         try
         {
-            if (Directory.Exists(InstallDir))
-                foreach (var f in Directory.EnumerateFiles(InstallDir, "*.old", SearchOption.AllDirectories))
+            if (Directory.Exists(DefaultInstallDir))
+                foreach (var f in Directory.EnumerateFiles(DefaultInstallDir, "*.old", SearchOption.AllDirectories))
                     try { File.Delete(f); } catch { }
             if (Directory.Exists(Downloads))
                 foreach (var f in Directory.EnumerateFileSystemEntries(Downloads).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-7)))
@@ -771,18 +970,23 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// </summary>
     internal static Release SelectAssets(JsonElement release, string rid)
     {
-        string? apk = null, zip = null, sums = null, dmg = null;
+        string? apk = null, plainApk = null, zip = null, sums = null, dmg = null;
         foreach (var a in release.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
             var url = a.GetProperty("browser_download_url").GetString();
-            if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) apk = url;
+            if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) plainApk = url;
+            else if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+                && !name.Contains("Agent", StringComparison.OrdinalIgnoreCase)
+                && !name.Contains("Panel", StringComparison.OrdinalIgnoreCase))
+                apk = url;
             if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.zip", StringComparison.OrdinalIgnoreCase)) zip = url;
             if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.dmg", StringComparison.OrdinalIgnoreCase)) dmg = url;
             if (name.StartsWith("SHA256SUMS-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) sums = url;
         }
         var tag = release.GetProperty("tag_name").GetString() ?? "";
-        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk, zip, sums, dmg);
+        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg);
     }
 
     /// <summary>
@@ -866,9 +1070,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// release without a checksum file (none so far) is installed as before, with a warning.
     /// </summary>
     /// <param name="requireSums">Refuse an asset of a release without a checksum file instead of installing it unchecked (an app update replaces a signed app, so it never goes unchecked).</param>
-    private async Task<string> VerifiedDownloadAsync(string url, string localName, CancellationToken ct, bool requireSums = false)
+    /// <param name="release">Release that owns the asset (and its SHA256SUMS). Defaults to the agent update release.</param>
+    private async Task<string> VerifiedDownloadAsync(string url, string localName, CancellationToken ct, bool requireSums = false, Release? release = null)
     {
-        var release = _latest!;
+        release ??= _latest!;
         if (release.Sums is null && requireSums)
             throw new InvalidOperationException($"release {release.Version} has no SHA256SUMS file, so {localName} cannot be checked and the update was not installed");
         if (release.Sums is null)
@@ -882,7 +1087,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         for (var attempt = 0; attempt < 2 && expected is null; attempt++)
         {
             var sumsPath = await DownloadAsync(release.Sums, sumsName, ct);
-            expected = ExpectedSha256(await File.ReadAllTextAsync(sumsPath, ct), asset);
+            // Sums may list PhoneBox.apk or PhoneBox-<v>.apk; try the asset name, then the local name.
+            var text = await File.ReadAllTextAsync(sumsPath, ct);
+            expected = ExpectedSha256(text, asset) ?? ExpectedSha256(text, localName);
             if (expected is null) File.Delete(sumsPath); // not a listing, or an older copy: fetch it again
         }
         if (expected is null) throw new InvalidOperationException($"{asset} is not listed in {sumsName}; the update was not installed");

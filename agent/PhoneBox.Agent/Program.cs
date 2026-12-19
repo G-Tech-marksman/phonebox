@@ -512,6 +512,8 @@ app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg) =>
         status = upd.Status(),
         auto = u.Auto,
         installed = UpdateService.CanUpdateAgent,
+        // zip self-update needs the install folder (not a macOS .app / portable build folder)
+        zipUpload = UpdateService.RunningInstalled,
         repo = UpdateService.NormalizeRepo(u.Repo) ?? u.Repo,
         branch = u.Branch,
         hasToken = !string.IsNullOrEmpty(u.Token),
@@ -522,6 +524,55 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 app.MapPost("/api/update/apply", (UpdateService upd) => { _ = Task.Run(() => upd.ApplyAsync(automatic: false)); return Results.Accepted(); });
+// Settings → Updates: download the latest PhoneBox APK (GitHub releases, same check as USB install) to the browser.
+app.MapGet("/api/update/apk", async (UpdateService upd, CancellationToken ct) =>
+{
+    var (path, fileName, error) = await upd.PrepareApkDownloadAsync(ct);
+    if (error is not null || path is null || fileName is null)
+        return Results.BadRequest(new { error = error ?? "download failed" });
+    return Results.File(path, "application/vnd.android.package-archive", fileName);
+});
+// Settings › Updates: install a PhoneBoxAgent-*-*.zip from this PC, with upload % then restart.
+app.MapPost("/api/update/upload", async (HttpRequest req, UpdateService upd) =>
+{
+    if (!UpdateService.RunningInstalled)
+        return Results.BadRequest(new { error = "this copy is not in the install folder, so it cannot update itself from a zip" });
+    var feature = req.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+    if (feature is not null) feature.MaxRequestBodySize = UpdateService.MaxUploadBytes;
+    if (req.ContentLength is > UpdateService.MaxUploadBytes)
+        return Results.BadRequest(new { error = $"the package is larger than {UpdateService.MaxUploadBytes / (1024 * 1024)} MB" });
+
+    // Prefer multipart field "file"; otherwise treat the raw body as the zip (XHR upload progress still works).
+    Stream body;
+    long? length = req.ContentLength;
+    IDisposable? owned = null;
+    if (req.HasFormContentType)
+    {
+        var form = await req.ReadFormAsync();
+        var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+        if (file is null || file.Length == 0) return Results.BadRequest(new { error = "choose a PhoneBoxAgent zip to upload" });
+        if (file.Length > UpdateService.MaxUploadBytes)
+            return Results.BadRequest(new { error = $"the package is larger than {UpdateService.MaxUploadBytes / (1024 * 1024)} MB" });
+        body = file.OpenReadStream();
+        owned = body;
+        length = file.Length;
+    }
+    else
+    {
+        body = req.Body;
+    }
+
+    try
+    {
+        await upd.ApplyFromZipAsync(body, length);
+        return Results.Accepted();
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    finally { owned?.Dispose(); }
+});
 
 app.MapPost("/api/restart", (IHostApplicationLifetime life) =>
 {
