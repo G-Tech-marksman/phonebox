@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.44 — 2026-12-19
+
+**Wi-Fi pairing — manual offer hosts**
+- Settings › Wi-Fi: **Add to pairing link** field + chip list for `lan.advertiseHosts` (clearer than a bare textarea).
+- Adding/removing a host **saves immediately**; **Pair a phone over Wi-Fi** also saves first if settings are dirty,
+  so the host always appears in the next QR / Copy link / USB `h=` list on port 1766.
+- Live “Addresses offered to the phone” preview includes unsaved remotes. Canonical APK unchanged.
+
 ## 0.9.29-gtech.43 — 2026-12-19
 
 **Wi-Fi pairing — LAN + public host**
