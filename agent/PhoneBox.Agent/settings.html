@@ -554,7 +554,6 @@ nav a.on::before { color: var(--accent); }
   <div class="spacer"></div>
   <span class="pill" id="authWho" hidden><span id="authWhoText"></span></span>
   <button class="btn sm" id="logoutBtn" hidden data-i18n="s.auth.logout">Log out</button>
-  <a class="btn sm" id="mgrLink" href="/manager" title="Phone remote manager">Manager</a>
   <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
@@ -572,6 +571,7 @@ nav a.on::before { color: var(--accent); }
     <a href="#general" class="admin-only" data-i18n="s.nav.general">General</a>
     <a href="#wifi" class="admin-only" data-i18n="s.nav.wifi">Wi-Fi &amp; Tailscale</a>
     <a href="#updates" class="admin-only" data-i18n="s.updates.title">Updates</a>
+    <a href="/manager" class="admin-only" id="mgrNav" title="Phone remote manager">Manager</a>
     <a href="#users" class="admin-only" data-i18n="s.nav.users">Users</a>
     <a href="#advanced" class="admin-only" data-i18n="s.nav.advanced">Advanced</a>
   </nav>
@@ -1082,6 +1082,11 @@ nav a.on::before { color: var(--accent); }
         <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Same GitHub releases as agent updates, but for the latest PhoneBox.apk or PhoneBox-version.apk asset. Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
         <dl id="updApkInfo"></dl>
         <div class="row" style="margin-top:12px"><button class="btn" id="updApkCheck" data-i18n="s.upd.apkCheck">Check latest APK</button><button class="btn primary" id="updApkDownload" hidden data-i18n="s.upd.apkDownload">Download latest APK</button><span class="hint" id="updApkState"></span></div>
+      </div>
+      <div class="card admin-only">
+        <h3>Phone remote manager</h3>
+        <p class="hint" style="margin:0 0 12px">Open the phone-friendly multi-server manager (status, LAN hosts, updates with progress, Server Manager APK downloads).</p>
+        <div class="row"><a class="btn primary" id="mgrLink" href="/manager">Open Manager</a></div>
       </div>
     </section>
 
