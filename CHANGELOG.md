@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.49 — 2026-12-19
+
+**Updates: separate downloads (like phone APK)**
+- Settings › Updates splits **Phone client (desk panel APK)** vs **Phone manager (Server Manager APK)** vs **Windows agent EXE**.
+- Each has Check / Download with transfer progress (same pattern as the phone APK).
+- Desk-panel APK selection no longer treats `PhoneBox-Server-Manager.apk` as the client app.
+
 ## 0.9.29-gtech.48 — 2026-12-19
 
 **Manager = full Settings website**

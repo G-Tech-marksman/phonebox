@@ -1078,15 +1078,33 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><label class="btn" id="updZipLabel" hidden><input type="file" id="updZip" accept=".zip,application/zip" hidden> <span data-i18n="s.upd.uploadZip">Upload agent zip…</span></label><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
         <p class="hint" id="updZipHint" hidden data-i18n="s.upd.uploadZipHint">Use a PhoneBoxAgent-&lt;version&gt;-&lt;rid&gt;.zip from a GitHub release. The agent restarts after install.</p>
-        <h3 style="margin:20px 0 8px" data-i18n="s.upd.apkTitle">Phone app (APK)</h3>
-        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Same GitHub releases as agent updates, but for the latest PhoneBox.apk or PhoneBox-version.apk asset. Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.exeTitle">Windows agent (EXE)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.exeHint">Portable PhoneBoxAgent.exe from GitHub releases (same source as Check / Update). Check finds it; Download saves the EXE on this PC — same pattern as the phone APKs.</p>
+        <dl id="updExeInfo"></dl>
+        <div id="updExeProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updExeProgressFill"></div></div>
+          <span class="hint" id="updExeProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updExeCheck" data-i18n="s.upd.exeCheck">Check latest EXE</button><button class="btn primary" id="updExeDownload" hidden data-i18n="s.upd.exeDownload">Download latest EXE</button><span class="hint" id="updExeState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.apkTitle">Phone client (desk panel APK)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Desk-panel PhoneBox.apk only (not Server Manager). Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
         <dl id="updApkInfo"></dl>
+        <div id="updApkProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updApkProgressFill"></div></div>
+          <span class="hint" id="updApkProgressLabel">0%</span>
+        </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updApkCheck" data-i18n="s.upd.apkCheck">Check latest APK</button><button class="btn primary" id="updApkDownload" hidden data-i18n="s.upd.apkDownload">Download latest APK</button><span class="hint" id="updApkState"></span></div>
-      </div>
-      <div class="card admin-only">
-        <h3>Phone remote manager</h3>
-        <p class="hint" style="margin:0 0 12px">Open the phone-friendly multi-server manager (status, LAN hosts, updates with progress, Server Manager APK downloads).</p>
-        <div class="row"><a class="btn primary" id="mgrLink" href="/manager">Open Manager</a></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.mgrApkTitle">Phone manager (Server Manager APK)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.mgrApkHint">Separate install: PhoneBox Server Manager (remote multi-server control). Not the desk-panel client. Check / Download works like the phone client APK.</p>
+        <dl id="updMgrApkInfo"></dl>
+        <div id="updMgrApkProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updMgrApkProgressFill"></div></div>
+          <span class="hint" id="updMgrApkProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updMgrApkCheck" data-i18n="s.upd.mgrApkCheck">Check latest Manager APK</button><button class="btn primary" id="updMgrApkDownload" hidden data-i18n="s.upd.mgrApkDownload">Download Manager APK</button><span class="hint" id="updMgrApkState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.mgrOpenTitle">Open Manager</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.upd.mgrOpenHint">Phone-friendly multi-server manager (same-origin Settings for each agent).</p>
+        <div class="row"><a class="btn primary" id="mgrLink" href="/manager" data-i18n="s.upd.mgrOpen">Open Manager</a></div>
       </div>
     </section>
 
@@ -4455,6 +4473,73 @@ function setUpdateProgress(pct, label) {
   fill.style.width = n + '%';
   lab.textContent = (label ? label + ' · ' : '') + n + '%';
 }
+function setNamedProgress(prefix, pct, label) {
+  const box = $(prefix + 'Progress'), fill = $(prefix + 'ProgressFill'), lab = $(prefix + 'ProgressLabel');
+  if (!box) return;
+  if (pct == null || Number.isNaN(pct)) { box.hidden = true; return; }
+  const n = Math.max(0, Math.min(100, Math.round(pct)));
+  box.hidden = false;
+  fill.style.width = n + '%';
+  lab.textContent = (label ? label + ' · ' : '') + n + '%';
+}
+/** Browser download with transfer progress (APK / Manager APK / EXE). */
+function downloadUpdateFile(url, { btn, stateEl, progressPrefix, fallbackName, busyKey, savedKey, failKey }) {
+  return new Promise((resolve) => {
+    if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); resolve(); return; }
+    btn.disabled = true;
+    stateEl.dataset.sticky = '1';
+    stateEl.textContent = t(busyKey);
+    setNamedProgress(progressPrefix, 0, t(busyKey));
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.responseType = 'blob';
+    xhr.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      setNamedProgress(progressPrefix, Math.round(100 * e.loaded / e.total), t(busyKey));
+    };
+    xhr.onload = () => {
+      btn.disabled = false;
+      if (xhr.status < 200 || xhr.status >= 300) {
+        let err = null;
+        try {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try { err = JSON.parse(reader.result || '{}').error; } catch (_) {}
+            stateEl.textContent = err || t(failKey);
+            setNamedProgress(progressPrefix, null);
+            resolve();
+          };
+          reader.readAsText(xhr.response);
+        } catch (_) {
+          stateEl.textContent = t(failKey);
+          setNamedProgress(progressPrefix, null);
+          resolve();
+        }
+        return;
+      }
+      const blob = xhr.response;
+      const cd = xhr.getResponseHeader('Content-Disposition') || '';
+      const name = cd.match(/filename="?([^";]+)"?/)?.[1] || fallbackName;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      stateEl.textContent = t(savedKey, { name });
+      toast(t(savedKey, { name }));
+      setNamedProgress(progressPrefix, null);
+      loadInfo();
+      resolve();
+    };
+    xhr.onerror = () => {
+      btn.disabled = false;
+      stateEl.textContent = t(failKey);
+      setNamedProgress(progressPrefix, null);
+      resolve();
+    };
+    xhr.send();
+  });
+}
 function waitForAgentRestart() {
   toast(t('s.js.restarting'));
   const started = Date.now();
@@ -4514,11 +4599,27 @@ function renderUpdate(u) {
     apkLines.push(...line(t('s.upd.apkAvailable'), t('s.adv.notYet')));
   }
   $('updApkInfo').replaceChildren(...apkLines);
+  const mgrLines = [];
+  if (s.managerApkLatest) {
+    mgrLines.push(...line(t('s.upd.mgrApkAvailable'), s.managerApkLatest + (s.managerApkName ? ` · ${s.managerApkName}` : '')));
+  } else {
+    mgrLines.push(...line(t('s.upd.mgrApkAvailable'), t('s.adv.notYet')));
+  }
+  $('updMgrApkInfo').replaceChildren(...mgrLines);
+  const exeLines = [];
+  if (s.agentExeLatest) {
+    exeLines.push(...line(t('s.upd.exeAvailable'), s.agentExeLatest + (s.agentExeName ? ` · ${s.agentExeName}` : '')));
+  } else {
+    exeLines.push(...line(t('s.upd.exeAvailable'), t('s.adv.notYet')));
+  }
+  $('updExeInfo').replaceChildren(...exeLines);
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
   const canApply = agentUpdate || !!s.appUpdate;
   $('updApply').hidden = !canApply;
   $('updApkDownload').hidden = !s.apkUrl;
+  $('updMgrApkDownload').hidden = !s.managerApkUrl;
+  $('updExeDownload').hidden = !s.agentExeUrl;
   const zipOk = !!u.zipUpload;
   $('updZipLabel').hidden = !zipOk;
   $('updZipHint').hidden = !zipOk;
@@ -4543,6 +4644,10 @@ function renderUpdate(u) {
   $('updState').textContent = state;
   if (s.state === 'downloading phone app') $('updApkState').textContent = t('s.upd.apkDownloading');
   else if (!$('updApkState').dataset.sticky) $('updApkState').textContent = '';
+  if (s.state === 'downloading phone manager') $('updMgrApkState').textContent = t('s.upd.mgrApkDownloading');
+  else if (!$('updMgrApkState').dataset.sticky) $('updMgrApkState').textContent = '';
+  if (s.state === 'downloading agent exe') $('updExeState').textContent = t('s.upd.exeDownloading');
+  else if (!$('updExeState').dataset.sticky) $('updExeState').textContent = '';
   if (updClientProgress != null) setUpdateProgress(updClientProgress, t('s.upd.uploading'));
   else if (typeof s.progress === 'number') setUpdateProgress(s.progress, busy ? s.state : '');
   else if (!busy) setUpdateProgress(null);
@@ -4575,36 +4680,43 @@ $('updApkCheck').onclick = async () => {
     ? t('s.upd.apkFound', { v: s.apkLatest, name: s.apkName || 'PhoneBox.apk' })
     : (s?.error || t('s.upd.apkNone'));
 };
-$('updApkDownload').onclick = async () => {
+$('updApkDownload').onclick = () => downloadUpdateFile('/api/update/apk', {
+  btn: $('updApkDownload'), stateEl: $('updApkState'), progressPrefix: 'updApk',
+  fallbackName: lastUpdateStatus?.status?.apkName || 'PhoneBox.apk',
+  busyKey: 's.upd.apkDownloading', savedKey: 's.upd.apkSaved', failKey: 's.upd.apkFail',
+});
+$('updMgrApkCheck').onclick = async () => {
   if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
-  const btn = $('updApkDownload');
-  btn.disabled = true;
-  $('updApkState').dataset.sticky = '1';
-  $('updApkState').textContent = t('s.upd.apkDownloading');
-  try {
-    const r = await fetch('/api/update/apk');
-    if (!r.ok) {
-      const j = await r.json().catch(() => ({}));
-      $('updApkState').textContent = j.error || t('s.upd.apkFail');
-      return;
-    }
-    const blob = await r.blob();
-    const name = (r.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/)?.[1]
-      || lastUpdateStatus?.status?.apkName || 'PhoneBox.apk';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    $('updApkState').textContent = t('s.upd.apkSaved', { name });
-    toast(t('s.upd.apkSaved', { name }));
-  } catch (_) {
-    $('updApkState').textContent = t('s.upd.apkFail');
-  } finally {
-    btn.disabled = false;
-    loadInfo();
-  }
+  delete $('updMgrApkState').dataset.sticky;
+  $('updMgrApkState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updMgrApkState').textContent = s?.managerApkLatest
+    ? t('s.upd.mgrApkFound', { v: s.managerApkLatest, name: s.managerApkName || 'PhoneBox-Server-Manager.apk' })
+    : (s?.error || t('s.upd.mgrApkNone'));
 };
+$('updMgrApkDownload').onclick = () => downloadUpdateFile('/api/update/manager-apk', {
+  btn: $('updMgrApkDownload'), stateEl: $('updMgrApkState'), progressPrefix: 'updMgrApk',
+  fallbackName: lastUpdateStatus?.status?.managerApkName || 'PhoneBox-Server-Manager.apk',
+  busyKey: 's.upd.mgrApkDownloading', savedKey: 's.upd.mgrApkSaved', failKey: 's.upd.mgrApkFail',
+});
+$('updExeCheck').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  delete $('updExeState').dataset.sticky;
+  $('updExeState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updExeState').textContent = s?.agentExeLatest
+    ? t('s.upd.exeFound', { v: s.agentExeLatest, name: s.agentExeName || 'PhoneBoxAgent.exe' })
+    : (s?.error || t('s.upd.exeNone'));
+};
+$('updExeDownload').onclick = () => downloadUpdateFile('/api/update/agent-exe', {
+  btn: $('updExeDownload'), stateEl: $('updExeState'), progressPrefix: 'updExe',
+  fallbackName: lastUpdateStatus?.status?.agentExeName || 'PhoneBoxAgent.exe',
+  busyKey: 's.upd.exeDownloading', savedKey: 's.upd.exeSaved', failKey: 's.upd.exeFail',
+});
 $('updZip').onchange = async () => {
   const input = $('updZip');
   const file = input.files && input.files[0];

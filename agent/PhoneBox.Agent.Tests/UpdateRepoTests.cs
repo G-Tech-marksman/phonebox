@@ -127,6 +127,61 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
+    public void SelectAssetsKeepsDeskPanelAndManagerApkAndExeSeparate()
+    {
+        using var doc = JsonDocument.Parse("""
+            {
+              "tag_name": "v0.9.29-gtech.48",
+              "html_url": "https://example/r/48",
+              "assets": [
+                { "name": "PhoneBox.apk", "browser_download_url": "https://example/PhoneBox.apk" },
+                { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/mgr.apk" },
+                { "name": "PhoneBoxAgent-0.9.29-gtech.48-win-x64.exe", "browser_download_url": "https://example/agent.exe" },
+                { "name": "PhoneBoxAgent-0.9.29-gtech.48-win-x64.zip", "browser_download_url": "https://example/agent.zip" }
+              ]
+            }
+            """);
+        var r = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+        Assert.Equal("https://example/PhoneBox.apk", r.Apk);
+        Assert.Equal("https://example/mgr.apk", r.ManagerApk);
+        Assert.Equal("https://example/agent.exe", r.AgentExe);
+        Assert.Equal("https://example/agent.zip", r.AgentZip);
+        Assert.False(UpdateService.IsDeskPanelApkName("PhoneBox-Server-Manager.apk"));
+        Assert.True(UpdateService.IsManagerApkName("PhoneBox-Server-Manager.apk"));
+    }
+
+    [Fact]
+    public void PickManagerApkAndAgentExePreferVersionedThenDownloadsFallback()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/dl-mgr.apk" },
+                  { "name": "PhoneBoxAgent.exe", "browser_download_url": "https://example/dl-agent.exe" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.48",
+                "draft": false,
+                "html_url": "https://example/r/48",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/48-mgr.apk" },
+                  { "name": "PhoneBoxAgent-0.9.29-gtech.48-win-x64.exe", "browser_download_url": "https://example/48-agent.exe" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.48", UpdateService.PickManagerApkRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("v0.9.29-gtech.48", UpdateService.PickAgentExeRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/48-mgr.apk", UpdateService.SelectAssets(UpdateService.PickManagerApkRelease(doc.RootElement)!.Value, "win-x64").ManagerApk);
+        Assert.Equal("https://example/48-agent.exe", UpdateService.SelectAssets(UpdateService.PickAgentExeRelease(doc.RootElement)!.Value, "win-x64").AgentExe);
+    }
+
+    [Fact]
     public void SelectAssetsPrefersVersionedApkOverPlain()
     {
         using var doc = JsonDocument.Parse("""
