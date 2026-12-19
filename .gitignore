@@ -8,6 +8,7 @@ obj/
 android/.gradle/
 android/build/
 android/app/build/
+android/manager/build/
 android/local.properties
 android/.idea/
 android/.kotlin/

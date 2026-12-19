@@ -10,7 +10,7 @@
     <Product>PhoneBox Panel</Product>
     <Company>PhoneBox</Company>
     <Description>Windows desk panel client for PhoneBox — same role as the Android app; connects to a PhoneBox agent.</Description>
-    <Version>0.9.29-gtech.46</Version>
+    <Version>0.9.29-gtech.47</Version>
     <ApplicationIcon>..\..\agent\PhoneBox.Agent\phonebox.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

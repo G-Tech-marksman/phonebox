@@ -76,11 +76,12 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
     <button id="notify">🔔 Send a notification</button>
     <button id="approval">✳ Claude asks for permission</button>
     <a class="primary" href="settings/#pages" target="_blank" rel="noopener">✎ Open the layout editor ↗</a>
-    <a class="primary" id="apkDownload" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ PhoneBox.apk</a>
+    <a class="primary" id="apkDownload" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ PhoneBox.apk (desk panel)</a>
+    <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">⬇ PhoneBox Server Manager</a>
     <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">⬇ Windows agent EXE</a>
-    <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">⬇ Phone remote manager</a>
+    <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">⬇ Manager HTML</a>
   </div>
-  <p class="hint">APK is the canonical fork build (<code>apk-manual-pair-3124/PhoneBox.apk</code>). Agent EXE and the remote-manager HTML use stable <code>downloads/</code> release URLs. On a running agent open <code>http://&lt;host&gt;:1766/manager</code>.</p>
+  <p class="hint">Desk panel APK stays <code>apk-manual-pair-3124/PhoneBox.apk</code>. <b>PhoneBox Server Manager</b> is a separate app for remote multi-server control. Agent EXE / manager HTML use stable <code>downloads/</code> URLs. On a running agent open <code>http://&lt;host&gt;:1766/manager</code>.</p>
 
   <div class="grid">
     <div class="card"><h3>{{widgets}} widgets, {{templates}} templates</h3><p>Smart Stack, clocks, weather, calendars, media, gauges, charts, processes, Docker / Podman, OBS, Home Assistant, timers, checklists, markets… on a 12 × 6 grid, as many pages as you like. Every template is a page in this demo.</p></div>
@@ -100,8 +101,10 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
       <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">PhoneBoxAgent.exe</a>
       · <a href="https://github.com/G-Tech-marksman/phonebox/releases/latest">versioned releases</a>
       (Settings / Manager → Updates).</p>
-    <p><b>Phone remote manager:</b>
-      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">Download HTML launcher</a>
+    <p><b>PhoneBox Server Manager:</b>
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">Download APK</a>
+      (install name <b>PhoneBox Server Manager</b>) ·
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">HTML launcher</a>
       · or open <code>http://&lt;PC&gt;:1766/manager</code> on a running agent.</p>
     <p>Install on Windows (PowerShell, not as administrator):<br><code>irm https://raw.githubusercontent.com/G-Tech-marksman/phonebox/main/setup.ps1 | iex</code></p>
     <p>On Linux and macOS:<br><code>curl -fsSL https://raw.githubusercontent.com/G-Tech-marksman/phonebox/cursor/apk-manual-pair-link-3124/setup.sh | bash</code></p>

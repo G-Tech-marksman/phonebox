@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.47 — 2026-12-19
+
+**PhoneBox Server Manager APK**
+- Separate installable app **PhoneBox Server Manager** (`net.oxog.phonebox.servermanager`) — WebView shell for the
+  multi-server remote manager. Does **not** replace the desk-panel APK (canonical g19 / `apk-manual-pair-3124`).
+- Stable download: `releases/download/downloads/PhoneBox-Server-Manager.apk` (signed v1+v2 with fork debug keystore).
+
 ## 0.9.29-gtech.46 — 2026-12-19
 
 **Manager downloads + update progress**
