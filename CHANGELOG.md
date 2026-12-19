@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## Server Manager 1.0.5 — 2026-12-19
+
+**Windows Panel EXE in Downloads**
+- Downloads hub includes **Windows panel (EXE)** alongside Manager, Phone APK, and Agent EXE.
+
+## 0.9.29-gtech.56 — 2026-12-19
+
+**Updates: Windows Panel EXE**
+- Settings › Updates adds Check / Download for portable **PhoneBoxPanel.exe** (same pattern as agent EXE).
+- Stable downloads asset: `downloads/PhoneBoxPanel.exe`.
+
 ## Server Manager 1.0.4 — 2026-12-19
 
 **Downloads collapsed by default**

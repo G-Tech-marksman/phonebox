@@ -99,6 +99,7 @@
                 <include layout="@layout/download_row" android:id="@+id/rowManager" />
                 <include layout="@layout/download_row" android:id="@+id/rowPhone" />
                 <include layout="@layout/download_row" android:id="@+id/rowExe" />
+                <include layout="@layout/download_row" android:id="@+id/rowPanel" />
             </LinearLayout>
         </ScrollView>
     </LinearLayout>

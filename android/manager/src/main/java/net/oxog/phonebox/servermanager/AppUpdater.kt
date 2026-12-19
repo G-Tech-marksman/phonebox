@@ -20,8 +20,10 @@ object AppUpdater {
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk"
     private const val AGENT_EXE_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe"
+    private const val PANEL_EXE_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe"
 
-    enum class Kind { MANAGER, PHONE_APK, AGENT_EXE }
+    enum class Kind { MANAGER, PHONE_APK, AGENT_EXE, PANEL_EXE }
 
     data class Latest(
         val kind: Kind,
@@ -49,6 +51,9 @@ object AppUpdater {
         var bestExe: Latest? = null
         var bestExeVer: String? = null
         var downloadsExe: Latest? = null
+        var bestPanel: Latest? = null
+        var bestPanelVer: String? = null
+        var downloadsPanel: Latest? = null
 
         for (i in 0 until list.length()) {
             val rel = list.optJSONObject(i) ?: continue
@@ -60,6 +65,8 @@ object AppUpdater {
             var plainApk: String? = null
             var exeUrl: String? = null
             var plainExe: String? = null
+            var panelUrl: String? = null
+            var plainPanel: String? = null
             for (j in 0 until assets.length()) {
                 val a = assets.optJSONObject(j) ?: continue
                 val name = a.optString("name")
@@ -71,6 +78,8 @@ object AppUpdater {
                     isDeskApk(name) -> { apkUrl = url; apkName = name }
                     name.equals("PhoneBoxAgent.exe", true) -> plainExe = url
                     name.startsWith("PhoneBoxAgent-", true) && name.endsWith("-win-x64.exe", true) -> exeUrl = url
+                    name.equals("PhoneBoxPanel.exe", true) -> plainPanel = url
+                    name.startsWith("PhoneBoxPanel-", true) && name.endsWith("-win-x64.exe", true) -> panelUrl = url
                 }
             }
             val deskUrl = apkUrl ?: plainApk
@@ -97,12 +106,31 @@ object AppUpdater {
                     }
                 }
             }
+            val panelAsset = panelUrl ?: plainPanel
+            if (panelAsset != null) {
+                if (tag.equals("downloads", true)) {
+                    downloadsPanel = Latest(Kind.PANEL_EXE, "latest", PANEL_EXE_URL, "PhoneBoxPanel.exe")
+                } else if (looksLikePhoneBoxVersion(tag)) {
+                    if (bestPanelVer == null || compareSemver(tag, bestPanelVer!!) > 0) {
+                        bestPanelVer = tag
+                        bestPanel = Latest(
+                            Kind.PANEL_EXE, tag, panelAsset,
+                            if (panelUrl != null) nameFromUrl(panelAsset) else "PhoneBoxPanel-$tag-win-x64.exe",
+                        )
+                    }
+                }
+            }
         }
         bestApk?.let { out[Kind.PHONE_APK] = it }
         (bestExe ?: downloadsExe)?.let { out[Kind.AGENT_EXE] = it }
             ?: out.put(
                 Kind.AGENT_EXE,
                 Latest(Kind.AGENT_EXE, "latest", AGENT_EXE_URL, "PhoneBoxAgent.exe"),
+            )
+        (bestPanel ?: downloadsPanel)?.let { out[Kind.PANEL_EXE] = it }
+            ?: out.put(
+                Kind.PANEL_EXE,
+                Latest(Kind.PANEL_EXE, "latest", PANEL_EXE_URL, "PhoneBoxPanel.exe"),
             )
         return out
     }

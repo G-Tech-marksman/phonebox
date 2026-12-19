@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var rowManager: DownloadRow
     private lateinit var rowPhone: DownloadRow
     private lateinit var rowExe: DownloadRow
+    private lateinit var rowPanel: DownloadRow
     private lateinit var downloadsSection: View
     private lateinit var btnToggleDownloads: Button
     private var downloadsExpanded = false
@@ -85,6 +86,7 @@ class MainActivity : Activity() {
         rowManager = bindRow(findViewById(R.id.rowManager), getString(R.string.dl_manager_title), AppUpdater.Kind.MANAGER)
         rowPhone = bindRow(findViewById(R.id.rowPhone), getString(R.string.dl_phone_title), AppUpdater.Kind.PHONE_APK)
         rowExe = bindRow(findViewById(R.id.rowExe), getString(R.string.dl_exe_title), AppUpdater.Kind.AGENT_EXE)
+        rowPanel = bindRow(findViewById(R.id.rowPanel), getString(R.string.dl_panel_title), AppUpdater.Kind.PANEL_EXE)
 
         findViewById<Button>(R.id.btnCheckAll).setOnClickListener { checkAll() }
 
@@ -136,6 +138,7 @@ class MainActivity : Activity() {
         AppUpdater.Kind.MANAGER -> rowManager
         AppUpdater.Kind.PHONE_APK -> rowPhone
         AppUpdater.Kind.AGENT_EXE -> rowExe
+        AppUpdater.Kind.PANEL_EXE -> rowPanel
     }
 
     private fun checkAll() {

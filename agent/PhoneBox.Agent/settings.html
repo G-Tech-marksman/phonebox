@@ -1086,6 +1086,14 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" id="updExeProgressLabel">0%</span>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updExeCheck" data-i18n="s.upd.exeCheck">Check latest EXE</button><button class="btn primary" id="updExeDownload" hidden data-i18n="s.upd.exeDownload">Download latest EXE</button><span class="hint" id="updExeState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.panelExeTitle">Windows panel (EXE)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.panelExeHint">Portable PhoneBoxPanel.exe desk monitor client (same role as the phone APK). Check finds it; Download saves the EXE on this PC.</p>
+        <dl id="updPanelExeInfo"></dl>
+        <div id="updPanelExeProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updPanelExeProgressFill"></div></div>
+          <span class="hint" id="updPanelExeProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updPanelExeCheck" data-i18n="s.upd.panelExeCheck">Check latest Panel EXE</button><button class="btn primary" id="updPanelExeDownload" hidden data-i18n="s.upd.panelExeDownload">Download Panel EXE</button><span class="hint" id="updPanelExeState"></span></div>
         <h3 style="margin:20px 0 8px" data-i18n="s.upd.apkTitle">Phone client (desk panel APK)</h3>
         <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Desk-panel PhoneBox.apk only (not Server Manager). Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
         <dl id="updApkInfo"></dl>
@@ -4613,6 +4621,13 @@ function renderUpdate(u) {
     exeLines.push(...line(t('s.upd.exeAvailable'), t('s.adv.notYet')));
   }
   $('updExeInfo').replaceChildren(...exeLines);
+  const panelLines = [];
+  if (s.panelExeLatest) {
+    panelLines.push(...line(t('s.upd.panelExeAvailable'), s.panelExeLatest + (s.panelExeName ? ` · ${s.panelExeName}` : '')));
+  } else {
+    panelLines.push(...line(t('s.upd.panelExeAvailable'), t('s.adv.notYet')));
+  }
+  $('updPanelExeInfo').replaceChildren(...panelLines);
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
   const canApply = agentUpdate || !!s.appUpdate;
@@ -4620,6 +4635,7 @@ function renderUpdate(u) {
   $('updApkDownload').hidden = !s.apkUrl;
   $('updMgrApkDownload').hidden = !s.managerApkUrl;
   $('updExeDownload').hidden = !s.agentExeUrl;
+  $('updPanelExeDownload').hidden = !s.panelExeUrl;
   const zipOk = !!u.zipUpload;
   $('updZipLabel').hidden = !zipOk;
   $('updZipHint').hidden = !zipOk;
@@ -4648,6 +4664,8 @@ function renderUpdate(u) {
   else if (!$('updMgrApkState').dataset.sticky) $('updMgrApkState').textContent = '';
   if (s.state === 'downloading agent exe') $('updExeState').textContent = t('s.upd.exeDownloading');
   else if (!$('updExeState').dataset.sticky) $('updExeState').textContent = '';
+  if (s.state === 'downloading panel exe') $('updPanelExeState').textContent = t('s.upd.panelExeDownloading');
+  else if (!$('updPanelExeState').dataset.sticky) $('updPanelExeState').textContent = '';
   if (updClientProgress != null) setUpdateProgress(updClientProgress, t('s.upd.uploading'));
   else if (typeof s.progress === 'number') setUpdateProgress(s.progress, busy ? s.state : '');
   else if (!busy) setUpdateProgress(null);
@@ -4716,6 +4734,22 @@ $('updExeDownload').onclick = () => downloadUpdateFile('/api/update/agent-exe', 
   btn: $('updExeDownload'), stateEl: $('updExeState'), progressPrefix: 'updExe',
   fallbackName: lastUpdateStatus?.status?.agentExeName || 'PhoneBoxAgent.exe',
   busyKey: 's.upd.exeDownloading', savedKey: 's.upd.exeSaved', failKey: 's.upd.exeFail',
+});
+$('updPanelExeCheck').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  delete $('updPanelExeState').dataset.sticky;
+  $('updPanelExeState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updPanelExeState').textContent = s?.panelExeLatest
+    ? t('s.upd.panelExeFound', { v: s.panelExeLatest, name: s.panelExeName || 'PhoneBoxPanel.exe' })
+    : (s?.error || t('s.upd.panelExeNone'));
+};
+$('updPanelExeDownload').onclick = () => downloadUpdateFile('/api/update/panel-exe', {
+  btn: $('updPanelExeDownload'), stateEl: $('updPanelExeState'), progressPrefix: 'updPanelExe',
+  fallbackName: lastUpdateStatus?.status?.panelExeName || 'PhoneBoxPanel.exe',
+  busyKey: 's.upd.panelExeDownloading', savedKey: 's.upd.panelExeSaved', failKey: 's.upd.panelExeFail',
 });
 $('updZip').onchange = async () => {
   const input = $('updZip');

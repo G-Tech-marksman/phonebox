@@ -212,6 +212,38 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
+    public void PickPanelExePrefersVersionedThenDownloads()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/dl-panel.exe" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.46",
+                "draft": false,
+                "html_url": "https://example/r/46",
+                "assets": [
+                  { "name": "PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", "browser_download_url": "https://example/46-panel.exe" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.46", UpdateService.PickPanelExeRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        var picked = UpdateService.SelectAssets(UpdateService.PickPanelExeRelease(doc.RootElement)!.Value, "win-x64");
+        Assert.Equal("https://example/46-panel.exe", picked.PanelExe);
+        Assert.Equal("46-panel.exe", UpdateService.PanelExeLocalName(picked));
+        var plain = new UpdateService.Release("0.9.29-gtech.46", "https://example/r", null, null, null,
+            PanelExe: "https://example/PhoneBoxPanel.exe");
+        Assert.Equal("PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", UpdateService.PanelExeLocalName(plain));
+    }
+
+    [Fact]
     public void PickManagerApkFallsBackToDownloadsThenGtech()
     {
         using var onlyDl = JsonDocument.Parse("""

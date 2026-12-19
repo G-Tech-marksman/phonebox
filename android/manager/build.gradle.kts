@@ -15,8 +15,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // App version counter independent of agent gtech.N
-        versionCode = 104
-        versionName = "1.0.4"
+        versionCode = 105
+        versionName = "1.0.5"
     }
 
     buildFeatures {

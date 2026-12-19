@@ -13,6 +13,7 @@
     <string name="dl_manager_title">Server Manager (this app)</string>
     <string name="dl_phone_title">Phone app (desk panel)</string>
     <string name="dl_exe_title">Windows agent EXE</string>
+    <string name="dl_panel_title">Windows panel EXE</string>
     <string name="dl_tap_check">Tap Check for the latest version</string>
     <string name="dl_checking">Checking…</string>
     <string name="dl_up_to_date">Up to date (v%1$s)</string>
