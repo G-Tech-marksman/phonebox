@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.54 — 2026-12-19
+
+**Updates: Manager APK uses Manager channel**
+- Settings › Updates picks Server Manager from `manager-v*` / `downloads`, not the newest agent `gtech.N` that still bundles an old Manager APK.
+- Website Check/Download now follows Manager **1.0.x** (e.g. 1.0.2).
+
 ## Server Manager 1.0.2 — 2026-12-19
 
 **Save username/password + in-app Settings menu**

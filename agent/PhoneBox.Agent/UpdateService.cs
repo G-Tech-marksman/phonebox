@@ -198,7 +198,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             RememberAssetApiUrls(exeRelease);
             _latest = SelectAssets(release, AppPaths.Rid);
             _latestApk = SelectAssets(apkRelease, AppPaths.Rid);
-            _latestManagerApk = SelectAssets(mgrRelease, AppPaths.Rid);
+            _latestManagerApk = await ResolveManagerReleaseVersionAsync(
+                SelectAssets(mgrRelease, AppPaths.Rid), mgrRelease, ct);
             _latestAgentExe = SelectAssets(exeRelease, "win-x64");
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _error = null;
@@ -210,6 +211,50 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             // Never include the configured PAT in the status line (ex.Message can carry request URLs only).
             _error = "Update check failed: " + RedactToken(ex.Message);
             _state = "idle";
+        }
+    }
+
+    /// <summary>
+    /// When the Manager pick is <c>downloads</c> (or another non-semver tag), read
+    /// <c>PhoneBox-Server-Manager.version</c> so Settings shows <c>1.0.2</c> instead of the tag name.
+    /// </summary>
+    private async Task<Release> ResolveManagerReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.ManagerApk is null) return selected;
+        // manager-v* tags already normalize to 1.0.x via SelectAssets.
+        if (TryParseManagerAppVersion("manager-v" + selected.Version, out _)) return selected;
+        if (Version.TryParse(selected.Version.Split('-', '+')[0], out var ver)
+            && ver.Major >= 1
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("PhoneBox-Server-Manager.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            string? line = null;
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var t = part.Trim();
+                if (t.Length > 0) { line = t; break; }
+            }
+            if (string.IsNullOrWhiteSpace(line)) return selected;
+            return selected with { Version = line.TrimStart('v', 'V') };
+        }
+        catch
+        {
+            return selected;
         }
     }
 
@@ -281,11 +326,17 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>
-    /// Newest non-draft release that includes <c>PhoneBox-Server-Manager.apk</c> (phone remote manager install).
-    /// Falls back to a non-versioned tag such as <c>downloads</c> when no versioned release has the asset.
+    /// Release that includes <c>PhoneBox-Server-Manager.apk</c>.
+    /// Prefer dedicated Manager tags (<c>manager-v1.0.2</c>), then the stable <c>downloads</c> channel,
+    /// then a PhoneBox <c>gtech.N</c> release that still bundles the APK (legacy).
+    /// Manager app versions are independent of agent <c>gtech.N</c>, so a newer agent tag must not win
+    /// over an older Manager APK attached to it.
     /// </summary>
     public static JsonElement? PickManagerApkRelease(JsonElement releases, string? branch = null)
     {
+        JsonElement? bestManager = null;
+        string? bestManagerVer = null;
+        JsonElement? downloads = null;
         JsonElement? best = null;
         string? bestVer = null;
         JsonElement? bestAny = null;
@@ -296,9 +347,27 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
             var selected = SelectAssets(item, "win-x64");
             if (selected.ManagerApk is null) continue;
+            var tag = item.TryGetProperty("tag_name", out var tn) ? tn.GetString() ?? "" : "";
             var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
             var branchMatch = branch is null
                 || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+
+            if (TryParseManagerAppVersion(tag, out var managerVer))
+            {
+                if (branchMatch && (bestManagerVer is null || Newer(managerVer, bestManagerVer)))
+                {
+                    bestManager = item.Clone();
+                    bestManagerVer = managerVer;
+                }
+                continue;
+            }
+
+            if (tag.Equals("downloads", StringComparison.OrdinalIgnoreCase))
+            {
+                downloads ??= item.Clone();
+                continue;
+            }
+
             if (!TryParsePhoneBoxVersion(selected.Version, out _))
             {
                 fallback ??= item.Clone();
@@ -315,7 +384,26 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 bestAnyVer = selected.Version;
             }
         }
-        return best ?? bestAny ?? fallback;
+        return bestManager ?? downloads ?? best ?? bestAny ?? fallback;
+    }
+
+    /// <summary>
+    /// Parses Manager-only tags such as <c>manager-v1.0.2</c> / <c>manager-1.0.2</c> into <c>1.0.2</c>.
+    /// </summary>
+    internal static bool TryParseManagerAppVersion(string? raw, out string version)
+    {
+        version = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var s = raw.Trim();
+        if (!s.StartsWith("manager", StringComparison.OrdinalIgnoreCase)) return false;
+        s = s[7..]; // strip "manager"
+        if (s.StartsWith('-')) s = s[1..];
+        if (s.StartsWith('v') || s.StartsWith('V')) s = s[1..];
+        var cut = s.IndexOfAny(['+', '-']);
+        if (cut >= 0) s = s[..cut];
+        if (!Version.TryParse(s, out var ver)) return false;
+        version = ver.ToString();
+        return true;
     }
 
     /// <summary>
@@ -1184,7 +1272,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (name.StartsWith("SHA256SUMS-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) sums = url;
         }
         var tag = release.GetProperty("tag_name").GetString() ?? "";
-        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg,
+        var version = TryParseManagerAppVersion(tag, out var managerVer)
+            ? managerVer
+            : tag.TrimStart('v', 'V');
+        return new Release(version, release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg,
             managerApk, exe ?? plainExe);
     }
 
