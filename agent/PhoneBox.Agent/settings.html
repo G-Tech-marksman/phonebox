@@ -521,12 +521,13 @@ nav a.on::before { color: var(--accent); }
 </head>
 <body class="auth-locked">
 <div id="authGate">
-  <form class="auth-card" id="authForm" autocomplete="on">
+  <!-- method=post: without JS (or if submit escapes the handler) credentials must never become a GET query string -->
+  <form class="auth-card" id="authForm" method="post" action="/api/auth/login" autocomplete="on">
     <h2 id="authTitle">Sign in</h2>
     <p class="lead" id="authLead">Enter your PhoneBox Settings username and password.</p>
     <div class="field"><label for="authUser">Username</label><input id="authUser" name="username" type="text" autocomplete="username" required maxlength="64"></div>
     <div class="field"><label for="authPass">Password</label><input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="200"></div>
-    <div class="field" id="authPass2Wrap" hidden><label for="authPass2">Confirm password</label><input id="authPass2" type="password" autocomplete="new-password" minlength="8" maxlength="200"></div>
+    <div class="field" id="authPass2Wrap" hidden><label for="authPass2">Confirm password</label><input id="authPass2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="200"></div>
     <p class="err" id="authErr" role="alert"></p>
     <div class="auth-actions"><button class="btn primary" type="submit" id="authSubmit">Sign in</button></div>
   </form>
@@ -4478,6 +4479,20 @@ window.addEventListener('resize', fitLeads);
 let authUser = null;
 let authNeedsSetup = false;
 
+/** Drop leaked ?username= / ?password= from the address bar (history, Referer, screenshots). */
+function scrubAuthQueryFromUrl() {
+  try {
+    const u = new URL(location.href);
+    if (!u.searchParams.has('username') && !u.searchParams.has('password') && !u.searchParams.has('password2')) return;
+    u.searchParams.delete('username');
+    u.searchParams.delete('password');
+    u.searchParams.delete('password2');
+    const clean = u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : '') + u.hash;
+    history.replaceState(null, '', clean);
+  } catch (_) {}
+}
+scrubAuthQueryFromUrl();
+
 function applyRoleUi() {
   const role = authUser?.role || '';
   document.body.classList.toggle('role-user', role === 'User');
@@ -4502,6 +4517,8 @@ function showAuthGate(needsSetup) {
   $('authPass2Wrap').hidden = !needsSetup;
   $('authPass').autocomplete = needsSetup ? 'new-password' : 'current-password';
   $('authSubmit').textContent = needsSetup ? 'Create admin' : 'Sign in';
+  $('authForm').action = needsSetup ? '/api/auth/setup' : '/api/auth/login';
+  $('authForm').method = 'post';
   $('authErr').textContent = '';
   $('authUser').focus();
 }
@@ -4577,6 +4594,7 @@ $('logoutBtn').onclick = async () => {
 
 $('authForm').onsubmit = async (e) => {
   e.preventDefault();
+  e.stopPropagation();
   $('authErr').textContent = '';
   const username = $('authUser').value.trim();
   const password = $('authPass').value;
@@ -4593,6 +4611,7 @@ $('authForm').onsubmit = async (e) => {
     authUser = j.user;
   }
   $('authPass').value = ''; $('authPass2').value = '';
+  scrubAuthQueryFromUrl();
   hideAuthGate();
   applyRoleUi();
   await bootApp();

@@ -542,8 +542,11 @@ app.MapGet("/pair", PairLandingPage);
 app.MapGet("/pair/", PairLandingPage);
 app.MapGet("/pair/index.html", PairLandingPage);
 
-app.MapGet("/", () =>
+app.MapGet("/", (HttpRequest req) =>
 {
+    // Never leave credentials in the address bar from an old GET form submit.
+    if (req.Query.ContainsKey("username") || req.Query.ContainsKey("password") || req.Query.ContainsKey("password2"))
+        return Results.Redirect("/");
     using var s = AppPaths.Resource("settings.html")!;
     using var r = new StreamReader(s);
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
@@ -719,18 +722,20 @@ app.MapGet("/api/auth/status", (HttpRequest req, SettingsAuth auth) =>
 app.MapPost("/api/auth/setup", async (HttpRequest req, HttpResponse res, SettingsAuth auth) =>
 {
     if (!auth.NeedsSetup) return Results.Conflict(new { error = "Setup already completed" });
-    var body = await req.ReadFromJsonAsync<AuthCreds>();
+    var body = await SettingsAuth.ReadCredentialsAsync(req);
     if (body is null) return Results.BadRequest(new { error = "Invalid body" });
     if (!auth.TrySetup(body.Username, body.Password, out var user, out var error))
         return Results.BadRequest(new { error });
     var token = auth.CreateSession(user!);
     SettingsAuth.SetSessionCookie(res, token, req.IsHttps);
+    // Native HTML form POST (no fetch): land on Settings without credentials in the URL.
+    if (req.HasFormContentType) return Results.Redirect("/");
     return Results.Json(new { ok = true, user });
 });
 app.MapPost("/api/auth/login", async (HttpRequest req, HttpResponse res, SettingsAuth auth, ILogger<Program> log) =>
 {
     if (auth.NeedsSetup) return Results.BadRequest(new { error = "Setup required", needsSetup = true });
-    var body = await req.ReadFromJsonAsync<AuthCreds>();
+    var body = await SettingsAuth.ReadCredentialsAsync(req);
     if (body is null) return Results.BadRequest(new { error = "Invalid body" });
     var userName = (body.Username ?? "").Trim();
     if (!auth.TryAuthenticate(body.Username, body.Password, out var user, out var error))
@@ -741,6 +746,7 @@ app.MapPost("/api/auth/login", async (HttpRequest req, HttpResponse res, Setting
     }
     var token = auth.CreateSession(user!);
     SettingsAuth.SetSessionCookie(res, token, req.IsHttps);
+    if (req.HasFormContentType) return Results.Redirect("/");
     return Results.Json(new { ok = true, user });
 });
 app.MapPost("/api/auth/logout", (HttpRequest req, HttpResponse res, SettingsAuth auth) =>
@@ -1486,7 +1492,6 @@ static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 /// <summary>Body of POST /api/pair/claim.</summary>
 internal sealed record PairClaim(string? Code);
 
-internal sealed record AuthCreds(string? Username, string? Password);
 internal sealed record UserWrite(string? Username, string? Password, string? Role);
 
 public partial class Program
