@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.46 — 2026-12-19
+
+**Manager downloads + update progress**
+- Web downloads (README / Pages / Manager): stable **PhoneBoxAgent.exe** and **phonebox-remote-manager.html**
+  beside the canonical APK (`releases/download/downloads/…`).
+- Manager UI: agent update **progress bar** (polls `/api/update`), **Check / Download APK** with transfer progress
+  (same `/api/update/apk` as Settings). Launcher also served from the agent at `/manager/phonebox-remote-manager.html`.
+
 ## 0.9.29-gtech.45 — 2026-12-19
 
 **Phone remote manager**

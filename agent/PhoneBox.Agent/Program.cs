@@ -617,6 +617,14 @@ app.MapGet("/manager/manifest.webmanifest", () =>
     using var r = new StreamReader(s);
     return Results.Content(r.ReadToEnd(), "application/manifest+json; charset=utf-8");
 });
+// Offline multi-server launcher HTML (same file as extras/ + GitHub downloads release).
+app.MapGet("/manager/phonebox-remote-manager.html", (HttpResponse res) =>
+{
+    using var s = AppPaths.Resource("phonebox-remote-manager.html")!;
+    using var r = new StreamReader(s);
+    res.Headers["Content-Disposition"] = "attachment; filename=\"phonebox-remote-manager.html\"";
+    return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
+});
 // The phone's panel (embedded at build time) for the live preview in the layout editor; local port only.
 app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
 {

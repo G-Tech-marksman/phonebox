@@ -38,18 +38,22 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
   <a href="#quick-start"><b>Quick start</b></a>
 </p>
 
-## Download Android APK
+## Downloads
 
-**Latest for this fork (0.9.29-gtech.29):** lean APK (gtech.19-style) + in-app **Check for update** (version + SHA-256).
-
-**[⬇ Download PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
-**[⬇ Windows agent](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
+**[⬇ PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
+**[⬇ Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe)** ·
+**[⬇ Phone remote manager](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html)** ·
+**[⬇ Latest release](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
 
 | Link | What it is |
 |---|---|
 | [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Always the current installable APK (`apk-manual-pair-3124`) |
+| [Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable filename for the latest fork Windows agent (portable) |
+| [Phone remote manager (HTML)](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html) | Offline multi-server launcher — open on the phone, then jump to each PC’s `/manager` |
 | [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |
+
+After installing the agent, open **`http://<host>:1766/manager`** on your phone (Add to Home Screen). Manager can also **Check / Download APK** and **Update agent** with a progress bar.
 
 **If install fails (“App not installed”):** Settings → Apps → **PhoneBox** → **Uninstall**, then install again. Older gtech.19 used a different signing key; Android blocks update-install across keys. This is one-time — later updates keep the same key. Allow **Install unknown apps** for your browser/Files app.
 
