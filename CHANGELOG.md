@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## Server Manager 1.0.4 — 2026-12-19
+
+**Downloads collapsed by default**
+- Home **Downloads** section is hidden until you tap **Downloads**; tap **Hide downloads** to collapse again.
+
 ## Server Manager 1.0.3 — 2026-12-19
 
 **Downloads hub + fresh Manager APK**

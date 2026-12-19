@@ -39,47 +39,69 @@
         </LinearLayout>
 
         <Button
-            android:id="@+id/btnCheckAll"
+            android:id="@+id/btnToggleDownloads"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/check_all_updates"
+            android:text="@string/downloads_show"
             android:textColor="#FFFFFF"
             android:backgroundTint="#0B7F70" />
     </LinearLayout>
 
-    <ScrollView
-        android:id="@+id/downloadsScroll"
+    <LinearLayout
+        android:id="@+id/downloadsSection"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fillViewport="false"
-        android:maxHeight="320dp">
+        android:orientation="vertical"
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="4dp">
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="4dp"
+            android:background="#FFFFFF">
 
             <TextView
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:text="@string/downloads_title"
                 android:textStyle="bold"
                 android:textSize="12sp"
-                android:textColor="#6B7280"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="10dp"
-                android:paddingBottom="4dp" />
+                android:textColor="#6B7280" />
 
-            <!-- Manager self-update -->
-            <include layout="@layout/download_row" android:id="@+id/rowManager" />
-            <!-- Phone desk-panel APK -->
-            <include layout="@layout/download_row" android:id="@+id/rowPhone" />
-            <!-- Windows agent EXE -->
-            <include layout="@layout/download_row" android:id="@+id/rowExe" />
+            <Button
+                android:id="@+id/btnCheckAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/check_all_updates"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#0F9D8A" />
         </LinearLayout>
-    </ScrollView>
+
+        <ScrollView
+            android:id="@+id/downloadsScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fillViewport="false"
+            android:maxHeight="320dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="4dp">
+
+                <include layout="@layout/download_row" android:id="@+id/rowManager" />
+                <include layout="@layout/download_row" android:id="@+id/rowPhone" />
+                <include layout="@layout/download_row" android:id="@+id/rowExe" />
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
 
     <WebView
         android:id="@+id/web"

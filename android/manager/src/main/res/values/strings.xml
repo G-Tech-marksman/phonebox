@@ -5,6 +5,8 @@
 
     <string name="app_version_label">v%1$s</string>
     <string name="downloads_title">DOWNLOADS</string>
+    <string name="downloads_show">Downloads</string>
+    <string name="downloads_hide">Hide downloads</string>
     <string name="check_all_updates">Check all</string>
     <string name="check_app_update">Check</string>
     <string name="download_app_update">Download</string>

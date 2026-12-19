@@ -38,6 +38,9 @@ class MainActivity : Activity() {
     private lateinit var rowManager: DownloadRow
     private lateinit var rowPhone: DownloadRow
     private lateinit var rowExe: DownloadRow
+    private lateinit var downloadsSection: View
+    private lateinit var btnToggleDownloads: Button
+    private var downloadsExpanded = false
 
     private val homeUrl = "file:///android_asset/index.html"
     private val pending = mutableMapOf<AppUpdater.Kind, AppUpdater.Latest>()
@@ -69,6 +72,16 @@ class MainActivity : Activity() {
         web = findViewById(R.id.web)
         appVersion.text = getString(R.string.app_version_label, currentVersion)
 
+        downloadsSection = findViewById(R.id.downloadsSection)
+        btnToggleDownloads = findViewById(R.id.btnToggleDownloads)
+        // Always start collapsed — do not restore expanded from savedInstanceState.
+        downloadsExpanded = false
+        applyDownloadsVisibility()
+        btnToggleDownloads.setOnClickListener {
+            downloadsExpanded = !downloadsExpanded
+            applyDownloadsVisibility()
+        }
+
         rowManager = bindRow(findViewById(R.id.rowManager), getString(R.string.dl_manager_title), AppUpdater.Kind.MANAGER)
         rowPhone = bindRow(findViewById(R.id.rowPhone), getString(R.string.dl_phone_title), AppUpdater.Kind.PHONE_APK)
         rowExe = bindRow(findViewById(R.id.rowExe), getString(R.string.dl_exe_title), AppUpdater.Kind.AGENT_EXE)
@@ -92,6 +105,13 @@ class MainActivity : Activity() {
         }
         if (savedInstanceState == null) web.loadUrl(homeUrl)
         else web.restoreState(savedInstanceState)
+    }
+
+    private fun applyDownloadsVisibility() {
+        downloadsSection.visibility = if (downloadsExpanded) View.VISIBLE else View.GONE
+        btnToggleDownloads.setText(
+            if (downloadsExpanded) R.string.downloads_hide else R.string.downloads_show,
+        )
     }
 
     private fun bindRow(root: View, title: String, kind: AppUpdater.Kind): DownloadRow {
