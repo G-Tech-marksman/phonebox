@@ -18,7 +18,7 @@ android {
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
         versionCode = 74
-        versionName = "0.9.29-gtech.49"
+        versionName = "0.9.29-gtech.51"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
