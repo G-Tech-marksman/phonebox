@@ -3,7 +3,7 @@
     <string name="app_name">PhoneBox Server Manager</string>
     <color name="ic_bg">#0F9D8A</color>
 
-    <string name="servers_lead">Add each PhoneBox agent by host and port, then Manage to open full Settings (side menu like the website: Pages, Updates, Wi-Fi, …). Default port 1766.</string>
+    <string name="servers_lead">Add each PhoneBox agent by host and port, then Manage to open Settings with the website left menu (Pages, Updates, Wi-Fi, …). Default port 1766.</string>
     <string name="servers_empty">No servers yet — add one below.</string>
     <string name="add_server_title">Add server</string>
     <string name="label_name">Name (optional)</string>

@@ -14,8 +14,8 @@ android {
         applicationId = "net.oxog.phonebox.servermanager"
         minSdk = 21
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.9.29-gtech.51"
+        versionCode = 4
+        versionName = "0.9.29-gtech.52"
     }
 
     signingConfigs {

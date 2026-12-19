@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.52 — 2026-12-19
+
+**Server Manager: website left menu**
+- **Manage** shows the real Settings **left menu** (desktop layout) so you browse Pages / Updates / Wi-Fi / … like the website first page.
+- Phone CSS that collapsed the nav into a horizontal strip is overridden in the app WebView.
+
 ## 0.9.29-gtech.51 — 2026-12-19
 
 **Server Manager: full Settings + side menu**
