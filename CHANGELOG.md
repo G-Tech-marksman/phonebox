@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.41 — 2026-12-19
+
+**Security**
+- Settings login (port 1766): the sign-in form now submits with **POST** (JSON via fetch, or form body as a
+  fallback). Username and password are never put in the URL query string, so they no longer appear in the address
+  bar, browser history, Referer headers or screenshots. Opening `/?username=…&password=…` redirects to `/`, and
+  the page also strips those query keys with `history.replaceState`. Login still uses the same Admin/User session
+  cookie and PBKDF2 hashes; passwords are still never logged.
+
 **Widgets**
 - Discord on Windows: **Choose on PC** (screen share) brings Discord's window to the front. Discord draws its picker
   inside its own window, so with Discord minimized, behind other windows or in the tray the button seemed to do
