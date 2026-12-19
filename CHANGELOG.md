@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.50 — 2026-12-19
+
+**Native PhoneBox Server Manager**
+- Android **Server Manager** app is native in-app management (server list, sign-in, status, updates, downloads) — no WebView / HTML Settings website.
+- Talks to agent Settings APIs over HTTP with a session cookie; download buttons open the system browser.
+
 ## 0.9.29-gtech.49 — 2026-12-19
 
 **Updates: separate downloads (like phone APK)**

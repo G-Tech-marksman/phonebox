@@ -2,4 +2,55 @@
 <resources>
     <string name="app_name">PhoneBox Server Manager</string>
     <color name="ic_bg">#0F9D8A</color>
+
+    <string name="servers_lead">Add each PhoneBox agent by host and port, then Manage it in-app (status, sign-in, updates). Default port 1766.</string>
+    <string name="servers_empty">No servers yet — add one below.</string>
+    <string name="add_server_title">Add server</string>
+    <string name="label_name">Name (optional)</string>
+    <string name="hint_name">Home PC</string>
+    <string name="label_host">Host / IP</string>
+    <string name="hint_host">192.168.1.220 or vpn.example.com</string>
+    <string name="label_port">Port</string>
+    <string name="add_server">Add server</string>
+    <string name="manage">Manage</string>
+    <string name="remove">Remove</string>
+    <string name="server_added">Server added</string>
+    <string name="err_host_required">Host is required</string>
+    <string name="err_already_listed">Already listed</string>
+
+    <string name="back">Back</string>
+    <string name="connecting">Connecting…</string>
+    <string name="reachable">Reachable · %1$s</string>
+    <string name="unreachable">Cannot reach %1$s — check LAN/VPN and that the agent is running.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_hint">Use your Settings username and password for this agent. Credentials stay on this phone only for the session cookie — not saved in the server list.</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="err_credentials">Username and password required</string>
+    <string name="err_network">Network error</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="signed_in">Signed in</string>
+    <string name="signed_out">Signed out</string>
+    <string name="sign_out">Sign out</string>
+    <string name="session_expired">Session expired — sign in again</string>
+    <string name="status_title">Status</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="refresh_failed">Refresh failed</string>
+    <string name="err_refresh">Could not load status</string>
+    <string name="up_to_date_status">Ready</string>
+    <string name="updates_title">Updates</string>
+    <string name="check_update">Check for updates</string>
+    <string name="apply_update">Update now</string>
+    <string name="checking">Checking…</string>
+    <string name="updating">Starting update…</string>
+    <string name="check_done">Check finished</string>
+    <string name="update_started">Update started on the agent</string>
+    <string name="err_update_status">Could not load update status</string>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_hint">Opens the system browser / installer — not an in-app website.</string>
+    <string name="dl_manager_apk">⬇ Server Manager APK</string>
+    <string name="dl_desk_apk">⬇ Desk panel PhoneBox.apk</string>
+    <string name="dl_agent_exe">⬇ Windows agent EXE</string>
+    <string name="err_open_link">Could not open link</string>
 </resources>

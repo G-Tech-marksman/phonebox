@@ -14,8 +14,8 @@ android {
         applicationId = "net.oxog.phonebox.servermanager"
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.9.29-gtech.47"
+        versionCode = 2
+        versionName = "0.9.29-gtech.50"
     }
 
     signingConfigs {
@@ -55,5 +55,5 @@ android {
 }
 
 dependencies {
-    implementation("androidx.webkit:webkit:1.12.1")
+    // Native UI only — no WebView shell.
 }
