@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PhoneBox — G-Tech fork</title>
+  <title>PhoneBox — G-Tech fork downloads</title>
   <style>
-    :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; }
+    :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; --ok:#2dd4bf; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background: radial-gradient(1200px 600px at 20% -10%, #1c2a3a, var(--bg)); color: var(--fg); min-height: 100vh; }
     main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
     h1 { font-size: 2.2rem; margin: 0 0 .4rem; }
+    h2 { font-size: 1.15rem; margin: 0 0 .55rem; }
     p { color: var(--muted); line-height: 1.5; }
     .card { background: var(--card); border: 1px solid #2a3644; border-radius: 12px; padding: 1.25rem 1.35rem; margin: 1.25rem 0; }
     .btn { display:inline-block; margin: .4rem .5rem .4rem 0; padding: .7rem 1.1rem; border-radius: 8px; background: var(--accent); color: #061018; text-decoration: none; font-weight: 650; }
+    .btn.ok { background: var(--ok); color: #062b26; }
     .btn.secondary { background: transparent; color: var(--fg); border: 1px solid #3a4a5c; }
     .meta, code { font-size: .92rem; }
     a { color: var(--accent); }
@@ -21,16 +23,42 @@
 <body>
 <main>
   <h1>PhoneBox</h1>
-  <p>G-Tech-marksman fork — Android APK.</p>
+  <p>G-Tech-marksman fork — downloads (same style as the desk-panel APK).</p>
 
   <div class="card">
-    <p><b>Working APK:</b> known-good <b>gtech.19</b> (verified on-device).</p>
+    <h2>Desk panel APK (PhoneBox)</h2>
+    <p><b>Working APK:</b> known-good <b>gtech.19</b> / <code>apk-manual-pair-3124</code> (verified on-device). Install name: <b>PhoneBox</b>.</p>
     <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download PhoneBox.apk</a>
     <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Same file on v0.9.29-gtech.19</a>
     <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code><br>
       Checksums: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
-    <p class="meta">Later Check/Update / widgets / other signing-key builds do not install on this phone — stick with gtech.19.</p>
   </div>
+
+  <div class="card">
+    <h2>PhoneBox Server Manager (APK)</h2>
+    <p>Separate app for remote multi-server control. Install name on the phone: <b>PhoneBox Server Manager</b>.</p>
+    <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">⬇ Download PhoneBox Server Manager</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBox-Server-Manager.apk">Same file on v0.9.29-gtech.47</a>
+    <p class="meta">Package <code>net.oxog.phonebox.servermanager</code> — does not replace the desk-panel APK.</p>
+  </div>
+
+  <div class="card">
+    <h2>Windows agent (EXE)</h2>
+    <p>Portable Windows agent. After install, open <code>http://&lt;PC&gt;:1766/manager</code> from your phone.</p>
+    <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">⬇ Download PhoneBoxAgent.exe</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBoxAgent-0.9.29-gtech.47-win-x64.exe">Versioned gtech.47 EXE</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBoxAgent-0.9.29-gtech.47-win-x64.zip">Agent zip (Updates / setup)</a>
+    <p class="meta">Stable URL always points at the latest fork agent EXE on the <code>downloads</code> release.</p>
+  </div>
+
+  <div class="card">
+    <h2>Manager HTML (optional)</h2>
+    <p>Offline multi-server launcher (browser). Prefer the Server Manager APK on phone.</p>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">⬇ phonebox-remote-manager.html</a>
+  </div>
+
+  <p class="meta">Repo: <a href="https://github.com/G-Tech-marksman/phonebox">G-Tech-marksman/phonebox</a> ·
+    Releases: <a href="https://github.com/G-Tech-marksman/phonebox/releases">all releases</a></p>
 </main>
 </body>
 </html>
