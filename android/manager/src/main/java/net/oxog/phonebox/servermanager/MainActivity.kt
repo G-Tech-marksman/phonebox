@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -20,12 +21,13 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Previous PhoneBox Server Manager: WebView launcher (embedded HTML → each agent’s `/manager`).
- * Adds app version (1.0.x) and in-app Check / Download with progress bar + percentage.
+ * WebView launcher (embedded HTML → native Settings shell per server).
+ * Saves username/password per host:port via [CredentialStore].
  */
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -39,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var updatePct: TextView
     private lateinit var btnCheckUpdate: Button
     private lateinit var btnDownloadUpdate: Button
+    private lateinit var creds: CredentialStore
 
     private val homeUrl = "file:///android_asset/index.html"
     private var pendingLatest: AppUpdater.Latest? = null
@@ -54,6 +57,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        creds = CredentialStore(this)
 
         appVersion = findViewById(R.id.appVersion)
         updatePanel = findViewById(R.id.updatePanel)
@@ -74,6 +78,7 @@ class MainActivity : Activity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             cacheMode = WebSettings.LOAD_DEFAULT
         }
+        web.addJavascriptInterface(PhoneBoxBridge(), "PhoneBoxApp")
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -104,6 +109,58 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    private fun openSettingsShell(host: String, port: Int, name: String, user: String, pass: String) {
+        startActivity(
+            Intent(this, SettingsShellActivity::class.java).apply {
+                putExtra(SettingsShellActivity.EXTRA_HOST, host)
+                putExtra(SettingsShellActivity.EXTRA_PORT, port)
+                putExtra(SettingsShellActivity.EXTRA_NAME, name)
+                putExtra(SettingsShellActivity.EXTRA_USER, user)
+                putExtra(SettingsShellActivity.EXTRA_PASS, pass)
+            },
+        )
+    }
+
+    private fun parsePort(port: String): Int {
+        val n = port.trim().toIntOrNull()
+        return if (n != null && n in 1..65535) n else 1766
+    }
+
+    inner class PhoneBoxBridge {
+        @JavascriptInterface
+        fun openServer(host: String, port: String, name: String, user: String, pass: String) {
+            val h = host.trim()
+            if (h.isEmpty()) return
+            val p = parsePort(port)
+            val n = name.trim()
+            val u = user.trim()
+            val pw = pass
+            main.post { openSettingsShell(h, p, n, u, pw) }
+        }
+
+        @JavascriptInterface
+        fun saveCredentials(host: String, port: String, user: String, pass: String) {
+            val h = host.trim()
+            if (h.isEmpty()) return
+            creds.save(h, parsePort(port), user, pass)
+        }
+
+        @JavascriptInterface
+        fun clearCredentials(host: String, port: String) {
+            val h = host.trim()
+            if (h.isEmpty()) return
+            creds.clear(h, parsePort(port))
+        }
+
+        @JavascriptInterface
+        fun loadCredentials(host: String, port: String): String {
+            val h = host.trim()
+            if (h.isEmpty()) return ""
+            val c = creds.load(h, parsePort(port)) ?: return ""
+            return JSONObject().put("u", c.username).put("p", c.password).toString()
+        }
     }
 
     private fun checkAppUpdate() {

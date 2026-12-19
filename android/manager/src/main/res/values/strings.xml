@@ -17,4 +17,13 @@
     <string name="err_check_app_update">Could not check for updates</string>
     <string name="err_download_app_update">Could not download the update</string>
     <string name="err_install_app_update">Could not open the installer</string>
+
+    <string name="menu">Menu</string>
+    <string name="servers">Servers</string>
+    <string name="side_menu_title">SETTINGS</string>
+    <string name="my_servers">My servers</string>
+    <string name="sign_out">Sign out</string>
+    <string name="signed_out">Signed out</string>
+    <string name="signing_in_title">Signing in…</string>
+    <string name="err_auto_login">Could not auto sign-in — check username/password</string>
 </resources>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## Server Manager 1.0.2 — 2026-12-19
+
+**Save username/password + in-app Settings menu**
+- Launcher can save Settings username/password per server on this device (obfuscated).
+- **Open** launches a native Settings shell with side menu; auto sign-in when credentials are saved.
+- App version **1.0.2**.
+
 ## Server Manager 1.0.1 — 2026-12-19
 
 **Previous WebView manager + version / update**
