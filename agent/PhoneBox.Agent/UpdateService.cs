@@ -9,7 +9,9 @@ namespace PhoneBox.Agent;
 
 public sealed record UpdateStatus(string AgentVersion, string? AppVersion, string? Latest, string? ReleaseUrl,
     bool AgentUpdate, bool AppUpdate, long? LastCheck, string State, string? Error, int? Progress,
-    string? ApkLatest = null, string? ApkUrl = null, string? ApkName = null);
+    string? ApkLatest = null, string? ApkUrl = null, string? ApkName = null,
+    string? ManagerApkLatest = null, string? ManagerApkUrl = null, string? ManagerApkName = null,
+    string? AgentExeLatest = null, string? AgentExeUrl = null, string? AgentExeName = null);
 
 /// <summary>
 /// Keeps the agent and the phone app up to date from GitHub releases (PhoneBox-&lt;v&gt;.apk / PhoneBox.apk and
@@ -34,6 +36,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     private Release? _latest;
     private Release? _latestApk;
+    private Release? _latestManagerApk;
+    private Release? _latestAgentExe;
     private long? _lastCheck;
     private string _state = "idle";
     private string? _error;
@@ -87,9 +91,17 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     [DllImport("libc")] private static extern IntPtr realpath(string path, IntPtr resolved);
     [DllImport("libc")] private static extern void free(IntPtr pointer);
 
-    /// <summary>Release used for phone APK install/download: APK-capable pick, else the agent release when it has an APK.</summary>
+    /// <summary>Release used for desk-panel APK install/download: APK-capable pick, else the agent release when it has an APK.</summary>
     private Release? ApkSource =>
         _latestApk?.Apk is not null ? _latestApk : _latest?.Apk is not null ? _latest : null;
+
+    private Release? ManagerApkSource =>
+        _latestManagerApk?.ManagerApk is not null ? _latestManagerApk
+        : _latest?.ManagerApk is not null ? _latest : null;
+
+    private Release? AgentExeSource =>
+        _latestAgentExe?.AgentExe is not null ? _latestAgentExe
+        : _latest?.AgentExe is not null ? _latest : null;
 
     /// <summary>A phone whose app update to the latest release failed has not had a successful retry yet.</summary>
     private bool PhoneRetryPending => ApkSource?.Version is { } latest && _phoneRetryFor == latest
@@ -101,11 +113,19 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var retry = PhoneRetryPending;
         var apk = ApkSource;
         var apkVer = apk?.Apk is not null ? apk.Version : null;
+        var mgr = ManagerApkSource;
+        var exe = AgentExeSource;
         return new UpdateStatus(AppPaths.Version, AppVersion, latest, _latest?.Url,
             latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
             apkVer is not null && (AppVersion is not null && Newer(apkVer, AppVersion) || retry),
             _lastCheck, _state, _error, _progress,
-            apkVer, apk?.Apk, apk?.Apk is not null ? AssetName(apk.Apk) : null);
+            apkVer, apk?.Apk, apk?.Apk is not null ? AssetName(apk.Apk) : null,
+            mgr?.ManagerApk is not null ? mgr.Version : null,
+            mgr?.ManagerApk,
+            mgr?.ManagerApk is not null ? AssetName(mgr.ManagerApk) : null,
+            exe?.AgentExe is not null ? exe.Version : null,
+            exe?.AgentExe,
+            exe?.AgentExe is not null ? AssetName(exe.AgentExe) : null);
     }
 
     /// <summary>0–100 while a download or zip receive is in progress; null when idle or unknown size.</summary>
@@ -154,22 +174,32 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             var branch = string.IsNullOrWhiteSpace(updates.Branch) ? null : updates.Branch.Trim();
             // Never trust /releases/latest alone: APK-only tags (gtech.20+) were marked Latest and left the
             // agent with no zip, so Update now could not move past the last agent-capable release (gtech.19).
-            // APK check is separate: pick the newest release that actually has PhoneBox*.apk (incl. PhoneBox.apk).
+            // Desk-panel APK, Server Manager APK, and portable agent EXE are separate picks.
             using var list = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases?per_page=40", ct));
             JsonElement? r = PickAgentRelease(list.RootElement, AppPaths.Rid, branch);
             JsonElement? apkRel = PickApkRelease(list.RootElement, branch);
+            JsonElement? mgrRel = PickManagerApkRelease(list.RootElement, branch);
+            JsonElement? exeRel = PickAgentExeRelease(list.RootElement, "win-x64", branch);
             if (r is null)
             {
                 using var latest = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
                 r = latest.RootElement.Clone();
             }
             apkRel ??= r;
+            mgrRel ??= r;
+            exeRel ??= r;
             var release = r.Value;
             var apkRelease = apkRel!.Value;
+            var mgrRelease = mgrRel!.Value;
+            var exeRelease = exeRel!.Value;
             RememberAssetApiUrls(release);
             RememberAssetApiUrls(apkRelease);
+            RememberAssetApiUrls(mgrRelease);
+            RememberAssetApiUrls(exeRelease);
             _latest = SelectAssets(release, AppPaths.Rid);
             _latestApk = SelectAssets(apkRelease, AppPaths.Rid);
+            _latestManagerApk = SelectAssets(mgrRelease, AppPaths.Rid);
+            _latestAgentExe = SelectAssets(exeRelease, "win-x64");
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _error = null;
             _state = "idle";
@@ -218,9 +248,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>
-    /// Newest non-draft release that includes a phone APK (<c>PhoneBox-&lt;v&gt;.apk</c> or <c>PhoneBox.apk</c>).
-    /// Skips tags that are not parseable PhoneBox versions (e.g. <c>apk-manual-pair-*</c> mirrors) so a versioned
-    /// release wins; when <paramref name="branch"/> is set, prefer that commitish first.
+    /// Newest non-draft release that includes a desk-panel APK (<c>PhoneBox-&lt;v&gt;.apk</c> or <c>PhoneBox.apk</c>).
+    /// Skips Server Manager APKs and tags that are not parseable PhoneBox versions (e.g. <c>apk-manual-pair-*</c>
+    /// mirrors) so a versioned release wins; when <paramref name="branch"/> is set, prefer that commitish first.
     /// </summary>
     public static JsonElement? PickApkRelease(JsonElement releases, string? branch = null)
     {
@@ -248,6 +278,83 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
         }
         return best ?? bestAny;
+    }
+
+    /// <summary>
+    /// Newest non-draft release that includes <c>PhoneBox-Server-Manager.apk</c> (phone remote manager install).
+    /// Falls back to a non-versioned tag such as <c>downloads</c> when no versioned release has the asset.
+    /// </summary>
+    public static JsonElement? PickManagerApkRelease(JsonElement releases, string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? bestAny = null;
+        string? bestAnyVer = null;
+        JsonElement? fallback = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, "win-x64");
+            if (selected.ManagerApk is null) continue;
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (!TryParsePhoneBoxVersion(selected.Version, out _))
+            {
+                fallback ??= item.Clone();
+                continue;
+            }
+            if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+            if (bestAnyVer is null || Newer(selected.Version, bestAnyVer))
+            {
+                bestAny = item.Clone();
+                bestAnyVer = selected.Version;
+            }
+        }
+        return best ?? bestAny ?? fallback;
+    }
+
+    /// <summary>
+    /// Newest non-draft release with a portable Windows agent EXE
+    /// (<c>PhoneBoxAgent-&lt;v&gt;-win-x64.exe</c> or <c>PhoneBoxAgent.exe</c>). Prefer versioned assets; fall back to
+    /// a stable <c>downloads</c>-style tag.
+    /// </summary>
+    public static JsonElement? PickAgentExeRelease(JsonElement releases, string rid = "win-x64", string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? bestAny = null;
+        string? bestAnyVer = null;
+        JsonElement? fallback = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, rid);
+            if (selected.AgentExe is null) continue;
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (!TryParsePhoneBoxVersion(selected.Version, out _))
+            {
+                fallback ??= item.Clone();
+                continue;
+            }
+            if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+            if (bestAnyVer is null || Newer(selected.Version, bestAnyVer))
+            {
+                bestAny = item.Clone();
+                bestAnyVer = selected.Version;
+            }
+        }
+        return best ?? bestAny ?? fallback;
     }
 
     private void RememberAssetApiUrls(JsonElement release)
@@ -510,7 +617,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>
-    /// Downloads the latest phone APK into the updates folder for a browser download (Settings → Updates).
+    /// Downloads the latest desk-panel APK into the updates folder for a browser download (Settings → Updates).
     /// Uses the same GitHub releases flow and checksum check as USB install.
     /// </summary>
     public async Task<(string? Path, string? FileName, string? Error)> PrepareApkDownloadAsync(CancellationToken ct = default)
@@ -540,12 +647,86 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
-    /// <summary>Local filename for a downloaded APK: keep <c>PhoneBox.apk</c> as-is, else <c>PhoneBox-&lt;v&gt;.apk</c>.</summary>
+    /// <summary>Downloads PhoneBox Server Manager APK for sideload (Settings → Updates).</summary>
+    public async Task<(string? Path, string? FileName, string? Error)> PrepareManagerApkDownloadAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct)) return (null, null, "an update is already running");
+        try
+        {
+            _state = "downloading phone manager";
+            SetProgress(null);
+            if (ManagerApkSource?.ManagerApk is null)
+            {
+                await CheckCoreAsync(ct);
+                _state = "downloading phone manager";
+            }
+            var release = ManagerApkSource;
+            if (release?.ManagerApk is null)
+                return (null, null, "could not find PhoneBox-Server-Manager.apk in the GitHub releases");
+            var name = ManagerApkLocalName(release);
+            var path = await VerifiedDownloadAsync(release.ManagerApk, name, ct, release: release);
+            return (path, name, null);
+        }
+        catch (Exception ex) { return (null, null, RedactToken(ex.Message)); }
+        finally
+        {
+            _state = "idle";
+            SetProgress(null);
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Downloads the portable Windows agent EXE for a browser save (Settings → Updates).</summary>
+    public async Task<(string? Path, string? FileName, string? Error)> PrepareAgentExeDownloadAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct)) return (null, null, "an update is already running");
+        try
+        {
+            _state = "downloading agent exe";
+            SetProgress(null);
+            if (AgentExeSource?.AgentExe is null)
+            {
+                await CheckCoreAsync(ct);
+                _state = "downloading agent exe";
+            }
+            var release = AgentExeSource;
+            if (release?.AgentExe is null)
+                return (null, null, "could not find PhoneBoxAgent.exe in the GitHub releases");
+            var name = AgentExeLocalName(release);
+            var path = await VerifiedDownloadAsync(release.AgentExe, name, ct, release: release);
+            return (path, name, null);
+        }
+        catch (Exception ex) { return (null, null, RedactToken(ex.Message)); }
+        finally
+        {
+            _state = "idle";
+            SetProgress(null);
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Local filename for a downloaded desk-panel APK: keep <c>PhoneBox.apk</c> as-is, else <c>PhoneBox-&lt;v&gt;.apk</c>.</summary>
     internal static string ApkLocalName(Release release)
     {
         var asset = release.Apk is not null ? AssetName(release.Apk) : "PhoneBox.apk";
         if (asset.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) return asset;
         return $"PhoneBox-{release.Version}.apk";
+    }
+
+    internal static string ManagerApkLocalName(Release release)
+    {
+        var asset = release.ManagerApk is not null ? AssetName(release.ManagerApk) : "PhoneBox-Server-Manager.apk";
+        if (asset.Equals("PhoneBox-Server-Manager.apk", StringComparison.OrdinalIgnoreCase)) return asset;
+        return asset;
+    }
+
+    internal static string AgentExeLocalName(Release release)
+    {
+        var asset = release.AgentExe is not null ? AssetName(release.AgentExe) : "PhoneBoxAgent.exe";
+        if (asset.Equals("PhoneBoxAgent.exe", StringComparison.OrdinalIgnoreCase)
+            && TryParsePhoneBoxVersion(release.Version, out _))
+            return $"PhoneBoxAgent-{release.Version}-win-x64.exe";
+        return asset;
     }
 
     // Next to PhoneBox.app, so the swap is a rename on one volume.
@@ -962,31 +1143,49 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         return result.Output + result.Error;
     }
 
-    internal sealed record Release(string Version, string? Url, string? Apk, string? AgentZip, string? Sums, string? AgentDmg = null);
+    internal sealed record Release(string Version, string? Url, string? Apk, string? AgentZip, string? Sums,
+        string? AgentDmg = null, string? ManagerApk = null, string? AgentExe = null);
+
+    /// <summary>Desk-panel APK only — not Server Manager / Agent / Panel packages.</summary>
+    internal static bool IsDeskPanelApkName(string name) =>
+        name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("Agent", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("Panel", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("Server-Manager", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("ServerManager", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool IsManagerApkName(string name) =>
+        name.Equals("PhoneBox-Server-Manager.apk", StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+            && name.Contains("Server-Manager", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The phone app, this machine's agent zip and disk image and the checksum file of a GitHub release
-    /// (PhoneBox-&lt;v&gt;.apk, PhoneBoxAgent-&lt;v&gt;-&lt;rid&gt;.zip, PhoneBox-&lt;v&gt;-&lt;rid&gt;.dmg, SHA256SUMS-&lt;v&gt;.txt, as release.yml names them).
+    /// Desk-panel APK, Server Manager APK, portable agent EXE, this machine's agent zip/dmg, and SHA256SUMS of a release.
     /// </summary>
     internal static Release SelectAssets(JsonElement release, string rid)
     {
-        string? apk = null, plainApk = null, zip = null, sums = null, dmg = null;
+        string? apk = null, plainApk = null, zip = null, sums = null, dmg = null, managerApk = null, exe = null, plainExe = null;
         foreach (var a in release.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
             var url = a.GetProperty("browser_download_url").GetString();
-            if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) plainApk = url;
-            else if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
-                && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
-                && !name.Contains("Agent", StringComparison.OrdinalIgnoreCase)
-                && !name.Contains("Panel", StringComparison.OrdinalIgnoreCase))
-                apk = url;
+            if (IsManagerApkName(name)) managerApk = url;
+            else if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) plainApk = url;
+            else if (IsDeskPanelApkName(name)) apk = url;
+            if (name.Equals("PhoneBoxAgent.exe", StringComparison.OrdinalIgnoreCase)) plainExe = url;
+            else if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith($"-{rid}.exe", StringComparison.OrdinalIgnoreCase))
+                exe = url;
             if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.zip", StringComparison.OrdinalIgnoreCase)) zip = url;
             if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.dmg", StringComparison.OrdinalIgnoreCase)) dmg = url;
             if (name.StartsWith("SHA256SUMS-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) sums = url;
         }
         var tag = release.GetProperty("tag_name").GetString() ?? "";
-        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg);
+        return new Release(tag.TrimStart('v', 'V'), release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg,
+            managerApk, exe ?? plainExe);
     }
 
     /// <summary>

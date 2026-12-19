@@ -529,13 +529,27 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 app.MapPost("/api/update/apply", (UpdateService upd) => { _ = Task.Run(() => upd.ApplyAsync(automatic: false)); return Results.Accepted(); });
-// Settings → Updates: download the latest PhoneBox APK (GitHub releases, same check as USB install) to the browser.
+// Settings → Updates: download desk-panel APK / Server Manager APK / Windows agent EXE to the browser.
 app.MapGet("/api/update/apk", async (UpdateService upd, CancellationToken ct) =>
 {
     var (path, fileName, error) = await upd.PrepareApkDownloadAsync(ct);
     if (error is not null || path is null || fileName is null)
         return Results.BadRequest(new { error = error ?? "download failed" });
     return Results.File(path, "application/vnd.android.package-archive", fileName);
+});
+app.MapGet("/api/update/manager-apk", async (UpdateService upd, CancellationToken ct) =>
+{
+    var (path, fileName, error) = await upd.PrepareManagerApkDownloadAsync(ct);
+    if (error is not null || path is null || fileName is null)
+        return Results.BadRequest(new { error = error ?? "download failed" });
+    return Results.File(path, "application/vnd.android.package-archive", fileName);
+});
+app.MapGet("/api/update/agent-exe", async (UpdateService upd, CancellationToken ct) =>
+{
+    var (path, fileName, error) = await upd.PrepareAgentExeDownloadAsync(ct);
+    if (error is not null || path is null || fileName is null)
+        return Results.BadRequest(new { error = error ?? "download failed" });
+    return Results.File(path, "application/vnd.microsoft.portable-executable", fileName);
 });
 // Settings › Updates: install a PhoneBoxAgent-*-*.zip from this PC, with upload % then restart.
 app.MapPost("/api/update/upload", async (HttpRequest req, UpdateService upd) =>
