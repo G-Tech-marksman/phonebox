@@ -187,17 +187,20 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         // Local alternate account: run powershell.exe as that user (plain Get-VM).
         // Windows forbids Get-VM -ComputerName localhost -Credential ("User credentials cannot
         // be used for local connections"). Remote hosts still use -ComputerName/-Credential.
+        var runAs = UsesLocalRunAs(hv) && OperatingSystem.IsWindows();
         var psi = new ProcessStartInfo("powershell.exe")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
-            WorkingDirectory = AppPaths.NeutralCwd,
+            // Run-as cannot use the agent user's %TEMP% (e.g. ...\Temp\2\) — the other account
+            // gets "Access is denied" before PowerShell starts. System32 is readable to both.
+            WorkingDirectory = runAs ? RunAsWorkingDirectory() : AppPaths.NeutralCwd,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        if (UsesLocalRunAs(hv) && OperatingSystem.IsWindows())
+        if (runAs)
             ApplyRunAs(psi, hv.Username, hv.Password!);
 
         Process p;
@@ -241,6 +244,10 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         psi.Password = ToSecure(password);
         psi.LoadUserProfile = true;
     }
+
+    /// <summary>Directory both the agent and the run-as account can open (not a per-user Temp).</summary>
+    internal static string RunAsWorkingDirectory() =>
+        OperatingSystem.IsWindows() ? Environment.SystemDirectory : AppPaths.NeutralCwd;
 
     /// <summary>
     /// DOMAIN\user, .\user, user@domain, or bare local user (treated as .\user).
@@ -359,14 +366,19 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             return "Hyper-V cannot take credentials for a local connection. Leave Computer name empty and enter .\\username + password (agent runs PowerShell as that account), or put the agent account in Hyper-V Administrators.";
         if (m.Contains("user name", StringComparison.OrdinalIgnoreCase) && m.Contains("not valid", StringComparison.OrdinalIgnoreCase))
             return "That Windows username is not valid here. For a local account use .\\AccountName (or AccountName). For domain use DOMAIN\\user or user@domain.";
+        if (m.Contains("trying to start process", StringComparison.OrdinalIgnoreCase)
+            && m.Contains("working directory", StringComparison.OrdinalIgnoreCase))
+            return "Could not start PowerShell as that Hyper-V account (working directory blocked). Update the agent and retry Test — local run-as now uses a shared System32 directory instead of the agent user's Temp.";
+        if (m.Contains("Logon failure", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("unknown user name", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("bad password", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("The user name or password is incorrect", StringComparison.OrdinalIgnoreCase))
+            return "Windows rejected that username/password. Check .\\AccountName and password, and that Secondary Logon (seclogon) is running.";
         if (m.Contains("permission", StringComparison.OrdinalIgnoreCase)
             || m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
             || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
             || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
-            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase)
-            || m.Contains("Logon failure", StringComparison.OrdinalIgnoreCase)
-            || m.Contains("unknown user name", StringComparison.OrdinalIgnoreCase)
-            || m.Contains("bad password", StringComparison.OrdinalIgnoreCase))
+            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
             return "Hyper-V access denied. Put a local account in Hyper-V Administrators, then under Settings › Servers monitors › Hyper-V enter .\\ThatAccount + password (Computer name empty), Test and Save. Elevated PowerShell can work while the tray agent is UAC-filtered.";
         return m;
     }

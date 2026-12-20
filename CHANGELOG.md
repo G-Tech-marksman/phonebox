@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.86 — 2026-12-20
+
+**Hyper-V: fix run-as Access denied on per-user Temp**
+- Local account run-as no longer uses the agent user's `%TEMP%` (e.g. `...\Temp\2\`) as the PowerShell working directory — that blocked the other account. Uses `System32` instead.
+
 ## 0.9.29-gtech.85 — 2026-12-20
 
 **Hyper-V: local credentials via run-as (no localhost -Credential)**

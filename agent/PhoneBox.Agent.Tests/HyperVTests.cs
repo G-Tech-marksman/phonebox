@@ -142,9 +142,19 @@ public class HyperVTests
     [Theory]
     [InlineData("User credentials cannot be used for local connections.", "local connection")]
     [InlineData("Get-VM : The user name 'k64102338_t2' is not valid.", "not valid")]
+    [InlineData("An error occurred trying to start process 'powershell.exe' with working directory 'C:\\Users\\k64102338_t2\\AppData\\Local\\Temp\\2\\'. Access is denied.", "working directory")]
     public void FriendlyErrorMapsCredentialMistakes(string raw, string expect)
     {
         Assert.Contains(expect, HyperVMonitor.FriendlyError(raw), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RunAsWorkingDirectoryIsNotPerUserTemp()
+    {
+        var cwd = HyperVMonitor.RunAsWorkingDirectory();
+        Assert.False(string.IsNullOrWhiteSpace(cwd));
+        Assert.DoesNotContain($"{Path.DirectorySeparatorChar}Temp{Path.DirectorySeparatorChar}", cwd, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain($"{Path.AltDirectorySeparatorChar}Temp{Path.AltDirectorySeparatorChar}", cwd, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
