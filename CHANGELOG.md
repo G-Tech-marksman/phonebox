@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.85 — 2026-12-20
+
+**Hyper-V: local credentials via run-as (no localhost -Credential)**
+- Windows rejects `Get-VM -Credential` on local connections; local Settings accounts now run PowerShell as that user again.
+- Bare local usernames map to `.\user`; clearer errors for “user name is not valid” and “credentials cannot be used for local connections”.
+
 ## 0.9.29-gtech.84 — 2026-12-20
 
 **Hyper-V: fix access denied when interactive Get-VM works**

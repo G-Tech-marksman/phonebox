@@ -111,31 +111,44 @@ public class HyperVTests
     }
 
     [Fact]
-    public void LocalCredentialsUseLocalhostAndCredentialInScript()
+    public void LocalCredentialsUseRunAsNotLocalhostCredential()
     {
-        var hv = new HyperVConfig { Username = @".\HVAdmin", Password = "secret" };
-        Assert.Equal("localhost", HyperVMonitor.EffectiveHost(hv));
+        var hv = new HyperVConfig { Username = @".\hyper", Password = "secret" };
+        Assert.Equal("", HyperVMonitor.EffectiveHost(hv));
+        Assert.True(HyperVMonitor.UsesLocalRunAs(hv));
         var script = HyperVMonitor.BuildListScript(hv);
         Assert.Contains("Import-Module Hyper-V", script, StringComparison.Ordinal);
-        Assert.Contains("-ComputerName 'localhost'", script, StringComparison.Ordinal);
-        Assert.Contains("-Credential $__hvCred", script, StringComparison.Ordinal);
-        Assert.Contains("ConvertTo-SecureString 'secret'", script, StringComparison.Ordinal);
-        Assert.DoesNotContain("ProcessStartInfo", script, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void EmptyCredentialsKeepLocalGetVmWithoutComputerName()
-    {
-        var hv = new HyperVConfig();
-        Assert.Equal("", HyperVMonitor.EffectiveHost(hv));
-        var script = HyperVMonitor.BuildListScript(hv);
         Assert.Contains("Get-VM", script, StringComparison.Ordinal);
         Assert.DoesNotContain("-ComputerName", script, StringComparison.Ordinal);
         Assert.DoesNotContain("-Credential", script, StringComparison.Ordinal);
+        Assert.Equal(("hyper", "."), HyperVMonitor.SplitUser(@".\hyper"));
+        Assert.Equal(("k64102338_t2", "."), HyperVMonitor.SplitUser("k64102338_t2"));
     }
 
     [Fact]
-    public async Task SnapshotPassesLocalCredentialScriptToRunner()
+    public void RemoteCredentialsStayInScript()
+    {
+        var hv = new HyperVConfig { ComputerName = "hv-host", Username = "k64102338_t2", Password = "secret" };
+        Assert.Equal("hv-host", HyperVMonitor.EffectiveHost(hv));
+        Assert.False(HyperVMonitor.UsesLocalRunAs(hv));
+        Assert.Equal(@".\k64102338_t2", HyperVMonitor.CredentialUserName("k64102338_t2"));
+        var script = HyperVMonitor.BuildListScript(hv);
+        Assert.Contains("-ComputerName 'hv-host'", script, StringComparison.Ordinal);
+        Assert.Contains("-Credential $__hvCred", script, StringComparison.Ordinal);
+        Assert.Contains(@"ConvertTo-SecureString 'secret'", script, StringComparison.Ordinal);
+        Assert.Contains(@".\k64102338_t2", script, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("User credentials cannot be used for local connections.", "local connection")]
+    [InlineData("Get-VM : The user name 'k64102338_t2' is not valid.", "not valid")]
+    public void FriendlyErrorMapsCredentialMistakes(string raw, string expect)
+    {
+        Assert.Contains(expect, HyperVMonitor.FriendlyError(raw), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SnapshotLocalAccountScriptHasNoCredential()
     {
         var dir = Path.Combine(Path.GetTempPath(), "phonebox-hyperv-cred-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -144,7 +157,7 @@ public class HyperVTests
             var cfgPath = Path.Combine(dir, "config.json");
             File.WriteAllText(cfgPath, """
                 {
-                  "hyperV": { "enabled": true, "username": "HVAdmin", "password": "p@ss" },
+                  "hyperV": { "enabled": true, "username": ".\\hyper", "password": "p@ss" },
                   "pages": [
                     { "id": "p1", "title": "Main", "enabled": true, "widgets": [ { "id": "h1", "type": "hyperv", "x": 0, "y": 0, "w": 6, "h": 4 } ] }
                   ]
@@ -163,8 +176,8 @@ public class HyperVTests
             };
             var snap = await mon.SnapshotAsync();
             Assert.True(snap.Available);
-            Assert.Contains("-ComputerName 'localhost'", seen, StringComparison.Ordinal);
-            Assert.Contains("-Credential $__hvCred", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("-ComputerName", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("-Credential", seen, StringComparison.Ordinal);
         }
         finally
         {

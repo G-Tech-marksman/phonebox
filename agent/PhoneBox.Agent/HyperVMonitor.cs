@@ -179,14 +179,14 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         return code == 0 ? null : FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
     }
 
-    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig _, params string[] args) =>
-        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, args);
+    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig hv, params string[] args) =>
+        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, hv, args);
 
-    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, params string[] args)
+    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, HyperVConfig hv, params string[] args)
     {
-        // Always run powershell as the agent process user. Alternate Hyper-V accounts go through
-        // -ComputerName/-Credential in the script (ProcessStartInfo run-as is unreliable with UAC
-        // and redirected stdout, and fails when interactive elevated Get-VM works).
+        // Local alternate account: run powershell.exe as that user (plain Get-VM).
+        // Windows forbids Get-VM -ComputerName localhost -Credential ("User credentials cannot
+        // be used for local connections"). Remote hosts still use -ComputerName/-Credential.
         var psi = new ProcessStartInfo("powershell.exe")
         {
             RedirectStandardOutput = true,
@@ -197,21 +197,78 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        using var p = Process.Start(psi)!;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
-        try
+        if (UsesLocalRunAs(hv) && OperatingSystem.IsWindows())
+            ApplyRunAs(psi, hv.Username, hv.Password!);
+
+        Process p;
+        try { p = Process.Start(psi)!; }
+        catch (Exception ex)
         {
-            await p.WaitForExitAsync(timeout.Token);
-            return (p.ExitCode, await stdout, await stderr);
+            return (1, "", ex.Message);
         }
-        catch (OperationCanceledException)
+
+        using (p)
         {
-            try { p.Kill(true); } catch { }
-            throw;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                await p.WaitForExitAsync(timeout.Token);
+                return (p.ExitCode, await stdout, await stderr);
+            }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
         }
+    }
+
+    /// <summary>Local host + username/password → run PowerShell as that account (not -Credential).</summary>
+    internal static bool UsesLocalRunAs(HyperVConfig hv) =>
+        string.IsNullOrWhiteSpace(hv.ComputerName)
+        && !string.IsNullOrWhiteSpace(hv.Username)
+        && !string.IsNullOrEmpty(hv.Password);
+
+    private static void ApplyRunAs(ProcessStartInfo psi, string username, string password)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (user, domain) = SplitUser(username);
+        psi.UserName = user;
+        if (!string.IsNullOrEmpty(domain)) psi.Domain = domain;
+        psi.Password = ToSecure(password);
+        psi.LoadUserProfile = true;
+    }
+
+    /// <summary>
+    /// DOMAIN\user, .\user, user@domain, or bare local user (treated as .\user).
+    /// </summary>
+    internal static (string User, string Domain) SplitUser(string raw)
+    {
+        var s = (raw ?? "").Trim();
+        if (s.StartsWith(".\\", StringComparison.Ordinal))
+            return (s[2..], ".");
+        if (s.Contains('\\'))
+        {
+            var i = s.IndexOf('\\');
+            var domain = s[..i];
+            var user = s[(i + 1)..];
+            if (domain == ".") return (user, ".");
+            return (user, domain);
+        }
+        if (s.Contains('@')) return (s, "");
+        // Bare local account — Domain "." is required for ProcessStartInfo on Windows.
+        return (s, ".");
+    }
+
+    private static System.Security.SecureString ToSecure(string password)
+    {
+        var ss = new System.Security.SecureString();
+        foreach (var c in password) ss.AppendChar(c);
+        ss.MakeReadOnly();
+        return ss;
     }
 
     internal static string BuildListScript(HyperVConfig hv) =>
@@ -238,15 +295,14 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         "Import-Module Hyper-V -ErrorAction Stop; ";
 
     /// <summary>
-    /// When username/password are set, use PSCredential with -ComputerName (localhost if empty).
-    /// Interactive elevated Get-VM often works while the tray agent is UAC-filtered; credentials
-    /// on the cmdlet avoid that. ProcessStartInfo run-as is intentionally not used.
+    /// Remote host only: inject PSCredential. Local alternate accounts use process run-as instead
+    /// (CIM rejects -Credential on localhost).
     /// </summary>
     private static string BuildPrefix(HyperVConfig hv)
     {
         var host = EffectiveHost(hv);
         if (string.IsNullOrEmpty(host)) return "";
-        var user = (hv.Username ?? "").Trim();
+        var user = CredentialUserName(hv.Username);
         var pass = hv.Password;
         if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) return "";
         return "$__hvSec = ConvertTo-SecureString " + PsQuote(pass) + " -AsPlainText -Force; "
@@ -264,17 +320,16 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Explicit computer name, or localhost when credentials are set for this PC
-    /// (Hyper-V cmdlets need -ComputerName with -Credential even for local).
-    /// </summary>
-    internal static string EffectiveHost(HyperVConfig hv)
+    /// <summary>Remote computer name only. Empty = this PC (local Get-VM / optional run-as).</summary>
+    internal static string EffectiveHost(HyperVConfig hv) => (hv.ComputerName ?? "").Trim();
+
+    /// <summary>PSCredential user for remoting: bare names become .\name.</summary>
+    internal static string CredentialUserName(string? username)
     {
-        var host = (hv.ComputerName ?? "").Trim();
-        if (!string.IsNullOrEmpty(host)) return host;
-        if (!string.IsNullOrWhiteSpace(hv.Username) && !string.IsNullOrEmpty(hv.Password))
-            return "localhost";
-        return "";
+        var s = (username ?? "").Trim();
+        if (s.Length == 0) return "";
+        if (s.Contains('\\') || s.Contains('@')) return s;
+        return ".\\" + s;
     }
 
     private static string PsQuote(string value) =>
@@ -300,12 +355,19 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             || (m.Contains("Get-VM", StringComparison.OrdinalIgnoreCase) && m.Contains("not found", StringComparison.OrdinalIgnoreCase))
             || (m.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) && m.Contains("not installed", StringComparison.OrdinalIgnoreCase)))
             return "Hyper-V is not installed or the Hyper-V PowerShell module is unavailable";
+        if (m.Contains("cannot be used for local connections", StringComparison.OrdinalIgnoreCase))
+            return "Hyper-V cannot take credentials for a local connection. Leave Computer name empty and enter .\\username + password (agent runs PowerShell as that account), or put the agent account in Hyper-V Administrators.";
+        if (m.Contains("user name", StringComparison.OrdinalIgnoreCase) && m.Contains("not valid", StringComparison.OrdinalIgnoreCase))
+            return "That Windows username is not valid here. For a local account use .\\AccountName (or AccountName). For domain use DOMAIN\\user or user@domain.";
         if (m.Contains("permission", StringComparison.OrdinalIgnoreCase)
             || m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
             || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
             || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
-            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
-            return "Hyper-V access denied. If Get-VM only works in an elevated PowerShell, the tray agent is UAC-filtered — add this Windows account to the Hyper-V Administrators group, or enter that account under Settings › Servers monitors › Hyper-V (username + password), then Test and Save.";
+            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("Logon failure", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("unknown user name", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("bad password", StringComparison.OrdinalIgnoreCase))
+            return "Hyper-V access denied. Put a local account in Hyper-V Administrators, then under Settings › Servers monitors › Hyper-V enter .\\ThatAccount + password (Computer name empty), Test and Save. Elevated PowerShell can work while the tray agent is UAC-filtered.";
         return m;
     }
 
