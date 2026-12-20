@@ -242,13 +242,26 @@ object HomeWidgetRenderer {
                 ?.let { "${it.roundToInt()}°C" }
             val drives = s.optJSONArray("drives")
             var worst = "OK"
+            var ssd = 0
+            var hdd = 0
             if (drives != null) {
                 for (d in 0 until drives.length()) {
-                    val h = drives.optJSONObject(d)?.optString("health", "")?.lowercase(Locale.US) ?: continue
-                    if (h == "critical") { worst = "Critical"; break }
-                    if (h == "warning") worst = "Warn"
+                    val dj = drives.optJSONObject(d) ?: continue
+                    val h = dj.optString("health", "").lowercase(Locale.US)
+                    if (h == "critical") worst = "Critical"
+                    else if (h == "warning" && worst != "Critical") worst = "Warn"
+                    when (dj.optString("mediaType", "").uppercase(Locale.US)) {
+                        "SSD" -> ssd++
+                        "HDD" -> hdd++
+                    }
                 }
-                if (drives.length() > 0) worst = "${drives.length()} disk · $worst"
+                if (drives.length() > 0) {
+                    val type = listOfNotNull(
+                        ssd.takeIf { it > 0 }?.let { "$it SSD" },
+                        hdd.takeIf { it > 0 }?.let { "$it HDD" },
+                    ).joinToString("/").ifBlank { "${drives.length()} disk" }
+                    worst = "$type · $worst"
+                }
             }
             lines += listOfNotNull(name, temp, worst.takeIf { it.isNotBlank() }).joinToString(" · ")
         }

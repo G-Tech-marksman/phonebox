@@ -3166,7 +3166,11 @@ function renderBmc() {
           const n = r.driveCount ?? (Array.isArray(r.drives) ? r.drives.length : 0);
           if (n) {
             const hc = r.healthCounts || {};
-            parts.push(`${n} drives` + (hc.OK != null ? ` (${hc.OK} OK)` : ''));
+            const drives = Array.isArray(r.drives) ? r.drives : [];
+            const ssd = drives.filter((d) => String(d.mediaType || '').toUpperCase() === 'SSD').length;
+            const hdd = drives.filter((d) => String(d.mediaType || '').toUpperCase() === 'HDD').length;
+            const typeBit = [ssd ? `${ssd} SSD` : '', hdd ? `${hdd} HDD` : ''].filter(Boolean).join('/');
+            parts.push(`${n} drives` + (typeBit ? ` · ${typeBit}` : '') + (hc.OK != null ? ` (${hc.OK} OK)` : ''));
           }
           if (r.model) parts.push(r.model);
           status.textContent = 'OK · ' + (parts.join(' · ') || 'reachable');

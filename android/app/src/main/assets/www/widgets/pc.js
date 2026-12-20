@@ -1421,55 +1421,90 @@ W.ha = {
 };
 
 // Docker / Podman containers on the PC. Tap one for start / stop / restart (when the widget allows it).
-// BMC / Redfish (iLO, iDRAC): CPU temp + disk health from Settings › Servers monitors.
+// BMC / Redfish (iLO, iDRAC): CPU + drives from Settings › Servers monitors.
+const bmcHealthClass = (v) => {
+  const h = String(v || '').toLowerCase();
+  if (h === 'ok' || h === 'good') return 'ok';
+  if (h === 'warning' || h === 'warn') return 'warn';
+  if (h === 'critical' || h === 'bad') return 'bad';
+  return 'off';
+};
+const bmcHealthSummary = (drives) => {
+  const counts = { OK: 0, Warning: 0, Critical: 0, Unknown: 0 };
+  for (const d of drives || []) {
+    const c = bmcHealthClass(d.health);
+    if (c === 'ok') counts.OK++;
+    else if (c === 'warn') counts.Warning++;
+    else if (c === 'bad') counts.Critical++;
+    else counts.Unknown++;
+  }
+  return counts;
+};
+const bmcDriveSize = (bytes) => {
+  if (bytes == null || !(Number(bytes) > 0)) return null;
+  const n = Number(bytes);
+  const tb = n / (1024 ** 4);
+  if (tb >= 1) return (tb >= 10 ? Math.round(tb) : tb.toFixed(1).replace(/\.0$/, '')) + ' TB';
+  const gb = n / (1024 ** 3);
+  return (gb >= 10 ? Math.round(gb) : gb.toFixed(1).replace(/\.0$/, '')) + ' GB';
+};
+const bmcMediaLabel = (d) => {
+  const m = String(d?.mediaType || '').trim().toUpperCase();
+  if (m === 'SSD' || m === 'HDD' || m === 'SMR') return m;
+  if (m.includes('SSD')) return 'SSD';
+  if (m.includes('HDD') || m.includes('HARD')) return 'HDD';
+  const proto = String(d?.protocol || '').toUpperCase();
+  if (proto.includes('NVME')) return 'SSD';
+  return m || null;
+};
+const bmcDriveMeta = (d) => {
+  const bits = [];
+  const size = bmcDriveSize(d?.capacityBytes);
+  const media = bmcMediaLabel(d);
+  if (size) bits.push(size);
+  if (media) bits.push(media);
+  return bits.join(' · ');
+};
+const bmcMatchServers = (servers, filterRaw) => {
+  const filter = String(filterRaw || '').toLowerCase().split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+  const match = (s) => !filter.length
+    || filter.includes(String(s.id || '').toLowerCase())
+    || filter.includes(String(s.name || '').toLowerCase())
+    || filter.includes(String(s.host || '').toLowerCase());
+  return (servers || []).filter(match);
+};
+const bmcDriveRow = (d) => {
+  const meta = bmcDriveMeta(d);
+  return h('div', 'bmc-disk ' + bmcHealthClass(d.health),
+    h('span', 'bmc-disk-name', d.name || d.id || 'Disk', meta ? h('small', null, ' ' + meta) : null),
+    h('span', 'bmc-disk-h', d.health || d.state || '—'));
+};
+
 W.bmc = {
   needs: ['tick'],
   create(box, { o }) {
-    const filter = String(o.servers || '').toLowerCase().split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
     const showDisks = o.disks !== false;
     const showTemp = o.temp !== false;
     let data = null, lastKey = '';
     const list = h('div', 'bmc-list'), head = h('div', 'w-title', o.title || en('Servers'), h('span', 'bmc-count'));
     box.append(head, list);
     const load = async () => { try { data = await api('/bmc'); } catch (_) {} };
-    const match = (s) => !filter.length
-      || filter.includes(String(s.id || '').toLowerCase())
-      || filter.includes(String(s.name || '').toLowerCase())
-      || filter.includes(String(s.host || '').toLowerCase());
-    const healthClass = (h) => {
-      const v = String(h || '').toLowerCase();
-      if (v === 'ok' || v === 'good') return 'ok';
-      if (v === 'warning' || v === 'warn') return 'warn';
-      if (v === 'critical' || v === 'bad') return 'bad';
-      return 'off';
-    };
-    const healthSummary = (drives) => {
-      const counts = { OK: 0, Warning: 0, Critical: 0, Unknown: 0 };
-      for (const d of drives || []) {
-        const c = healthClass(d.health);
-        if (c === 'ok') counts.OK++;
-        else if (c === 'warn') counts.Warning++;
-        else if (c === 'bad') counts.Critical++;
-        else counts.Unknown++;
-      }
-      return counts;
-    };
     const render = (force = false) => {
-      const servers = (data?.servers || []).filter(match);
+      const servers = bmcMatchServers(data?.servers, o.servers);
       const key = JSON.stringify([!!data, data?.updated, servers, showDisks, showTemp, box.clientHeight]);
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.bmc-count').textContent = servers.length ? ` ${servers.filter((s) => s.ok).length}/${servers.length}` : '';
       if (!data || (!data.updated && !servers.length)) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
       if (!servers.length) {
-        list.replaceChildren(h('div', 'empty', filter.length
+        list.replaceChildren(h('div', 'empty', String(o.servers || '').trim()
           ? tp('No servers match the filter')
           : tp('Add a BMC in Settings › Servers monitors')));
         return;
       }
       list.replaceChildren(...servers.map((s) => {
         const drives = s.drives || [];
-        const hc = healthSummary(drives);
+        const hc = bmcHealthSummary(drives);
         const st = !s.ok ? 'bad' : hc.Critical ? 'bad' : hc.Warning ? 'warn' : 'ok';
         const bits = [];
         if (s.cpuSockets != null) bits.push(`${s.cpuSockets} CPU`);
@@ -1498,19 +1533,82 @@ W.bmc = {
         }
         if (s.ok && showDisks) {
           const n = drives.length;
+          const ssd = drives.filter((d) => bmcMediaLabel(d) === 'SSD').length;
+          const hdd = drives.filter((d) => bmcMediaLabel(d) === 'HDD').length;
+          const typeBits = [];
+          if (ssd) typeBits.push(`${ssd} SSD`);
+          if (hdd) typeBits.push(`${hdd} HDD`);
           kids.push(h('div', 'bmc-health ' + st,
             h('span', 'bmc-dot'),
-            h('span', null, tpv('{n} drives', { n })),
+            h('span', null, tpv('{n} drives', { n }) + (typeBits.length ? ` · ${typeBits.join(' · ')}` : '')),
             h('span', 'bmc-hc',
               `${hc.OK} OK`
               + (hc.Warning ? ` · ${hc.Warning} warn` : '')
               + (hc.Critical ? ` · ${hc.Critical} crit` : '')
               + (hc.Unknown ? ` · ${hc.Unknown} ?` : ''))));
           if (n) {
-            kids.push(h('div', 'bmc-disks', ...drives.slice(0, 12).map((d) =>
-              h('div', 'bmc-disk ' + healthClass(d.health),
-                h('span', 'bmc-disk-name', d.name || d.id || 'Disk'),
-                h('span', 'bmc-disk-h', d.health || d.state || '—')))));
+            kids.push(h('div', 'bmc-disks', ...drives.slice(0, 12).map(bmcDriveRow)));
+          }
+        }
+        return h('div', 'bmc-wrap', ...kids);
+      }));
+    };
+    const tick = every(8000, async () => { await load(); render(); });
+    return { update: () => { tick(); render(); } };
+  },
+};
+
+// Drive inventory only: size, SSD/HDD, health (same /api/bmc snapshot as Servers monitors).
+W['bmc-drives'] = {
+  needs: ['tick'],
+  create(box, { o }) {
+    let data = null, lastKey = '';
+    const list = h('div', 'bmc-list'), head = h('div', 'w-title', o.title || en('Server drives'), h('span', 'bmc-count'));
+    box.append(head, list);
+    const load = async () => { try { data = await api('/bmc'); } catch (_) {} };
+    const render = (force = false) => {
+      const servers = bmcMatchServers(data?.servers, o.servers);
+      const key = JSON.stringify([!!data, data?.updated, servers, box.clientHeight]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      const driveTotal = servers.reduce((n, s) => n + (s.ok ? (s.drives || []).length : 0), 0);
+      head.querySelector('.bmc-count').textContent = driveTotal ? ` ${driveTotal}` : (servers.length ? ` ${servers.filter((s) => s.ok).length}/${servers.length}` : '');
+      if (!data || (!data.updated && !servers.length)) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!servers.length) {
+        list.replaceChildren(h('div', 'empty', String(o.servers || '').trim()
+          ? tp('No servers match the filter')
+          : tp('Add a BMC in Settings › Servers monitors')));
+        return;
+      }
+      list.replaceChildren(...servers.map((s) => {
+        const drives = s.drives || [];
+        const hc = bmcHealthSummary(drives);
+        const st = !s.ok ? 'bad' : hc.Critical ? 'bad' : hc.Warning ? 'warn' : 'ok';
+        const ssd = drives.filter((d) => bmcMediaLabel(d) === 'SSD').length;
+        const hdd = drives.filter((d) => bmcMediaLabel(d) === 'HDD').length;
+        const typeBits = [];
+        if (ssd) typeBits.push(`${ssd} SSD`);
+        if (hdd) typeBits.push(`${hdd} HDD`);
+        if (!ssd && !hdd && drives.length) typeBits.push(tpv('{n} drives', { n: drives.length }));
+        const kids = [
+          h('div', 'bmc-row ' + st,
+            h('span', 'bmc-dot'),
+            h('span', 'bmc-name', s.name || s.host, h('small', null, ' ' + (s.vendor || 'redfish'))),
+            h('span', 'bmc-stat', !s.ok ? (s.error || '—') : (typeBits.join(' · ') || (drives.length ? tpv('{n} drives', { n: drives.length }) : tp('No drives'))))),
+        ];
+        if (s.ok) {
+          kids.push(h('div', 'bmc-health ' + st,
+            h('span', 'bmc-dot'),
+            h('span', null, tpv('{n} drives', { n: drives.length })),
+            h('span', 'bmc-hc',
+              `${hc.OK} OK`
+              + (hc.Warning ? ` · ${hc.Warning} warn` : '')
+              + (hc.Critical ? ` · ${hc.Critical} crit` : '')
+              + (hc.Unknown ? ` · ${hc.Unknown} ?` : ''))));
+          if (drives.length) {
+            kids.push(h('div', 'bmc-disks bmc-disks-full', ...drives.slice(0, 64).map(bmcDriveRow)));
+          } else {
+            kids.push(h('div', 'empty', tp('No drives reported')));
           }
         }
         return h('div', 'bmc-wrap', ...kids);

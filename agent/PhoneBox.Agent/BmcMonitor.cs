@@ -7,7 +7,15 @@ using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
-public sealed record BmcDrive(string Id, string Name, string? Model, string? Health, string? State, long? CapacityBytes);
+public sealed record BmcDrive(
+    string Id,
+    string Name,
+    string? Model,
+    string? MediaType,
+    string? Protocol,
+    string? Health,
+    string? State,
+    long? CapacityBytes);
 
 public sealed record BmcCpuTemp(string Name, double TempC);
 
@@ -32,9 +40,9 @@ public sealed record BmcServerSnap(
 public sealed record BmcSnapshot(IReadOnlyList<BmcServerSnap> Servers, long Updated);
 
 /// <summary>
-/// HP iLO / Dell iDRAC (and other BMCs) over Redfish: CPU temperature and drive health for the Servers monitors
-/// widgets. Credentials stay in config.json (owner-only file); they are never sent to the phone. BMC TLS is often
-/// self-signed, so certificate errors are accepted only for the configured host:port.
+/// HP iLO / Dell iDRAC (and other BMCs) over Redfish: CPU inventory/temps and drive size/type/health for the
+/// Servers monitors widgets. Credentials stay in config.json (owner-only file); they are never sent to the phone.
+/// BMC TLS is often self-signed, so certificate errors are accepted only for the configured host:port.
 /// </summary>
 public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : BackgroundService
 {
@@ -86,7 +94,16 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
                 cpuTemps = snap.CpuTemps.Select(t => new { t.Name, t.TempC }).ToList(),
                 driveCount = snap.Drives.Count,
                 healthCounts = HealthCounts(snap.Drives),
-                drives = snap.Drives.Select(d => new { d.Name, d.Health, d.State, d.CapacityBytes }).ToList(),
+                drives = snap.Drives.Select(d => new
+                {
+                    d.Name,
+                    d.Model,
+                    d.MediaType,
+                    d.Protocol,
+                    d.Health,
+                    d.State,
+                    d.CapacityBytes,
+                }).ToList(),
             };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -571,13 +588,52 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
     {
         var id = Str(d, "Id", "SerialNumber", "Name") ?? Guid.NewGuid().ToString("n");
         var name = Str(d, "Name", "Id") ?? id;
-        var model = Str(d, "Model", "MediaType");
+        var model = Str(d, "Model");
+        var protocol = Str(d, "Protocol");
+        var media = NormalizeMediaType(Str(d, "MediaType"), protocol, model, name, d);
         var health = StatusHealth(d);
         var state = StatusState(d) ?? Str(d, "StatusIndicator", "HotspareType");
-        long? cap = null;
-        if (d.TryGetProperty("CapacityBytes", out var capEl) && capEl.ValueKind == JsonValueKind.Number && capEl.TryGetInt64(out var c))
-            cap = c;
-        drives[id] = new BmcDrive(id, name, model, health, state, cap);
+        drives[id] = new BmcDrive(id, name, model, media, protocol, health, state, CapacityOf(d));
+    }
+
+    /// <summary>Redfish Drive.CapacityBytes, with CapacityGiB / CapacityMiB fallbacks some BMCs still use.</summary>
+    private static long? CapacityOf(JsonElement d)
+    {
+        if (d.TryGetProperty("CapacityBytes", out var capEl) && capEl.ValueKind == JsonValueKind.Number
+            && capEl.TryGetInt64(out var c) && c > 0)
+            return c;
+        var gib = Num(d, "CapacityGiB", "CapacityGB");
+        if (gib is > 0) return (long)(gib.Value * 1024d * 1024d * 1024d);
+        var mib = Num(d, "CapacityMiB", "CapacityMB");
+        if (mib is > 0) return (long)(mib.Value * 1024d * 1024d);
+        return null;
+    }
+
+    /// <summary>
+    /// Prefer Redfish MediaType (HDD/SSD/SMR). When missing, infer SSD from NVMe/Protocol or name/model cues.
+    /// RotationSpeedRPM of 0 also usually means SSD.
+    /// </summary>
+    private static string? NormalizeMediaType(string? media, string? protocol, string? model, string? name, JsonElement d)
+    {
+        var m = (media ?? "").Trim();
+        if (!string.IsNullOrEmpty(m))
+        {
+            var u = m.ToUpperInvariant();
+            if (u is "SSD" or "HDD" or "SMR") return u;
+            if (u.Contains("SSD", StringComparison.Ordinal)) return "SSD";
+            if (u.Contains("HDD", StringComparison.Ordinal) || u.Contains("HARD", StringComparison.Ordinal)) return "HDD";
+            if (u.Contains("SMR", StringComparison.Ordinal)) return "SMR";
+            return m;
+        }
+        var proto = (protocol ?? "").ToUpperInvariant();
+        if (proto.Contains("NVME", StringComparison.Ordinal)) return "SSD";
+        var rpm = Num(d, "RotationSpeedRPM", "RotationSpeed");
+        if (rpm is 0) return "SSD";
+        if (rpm is > 0) return "HDD";
+        var blob = $"{model} {name}".ToUpperInvariant();
+        if (blob.Contains("SSD", StringComparison.Ordinal) || blob.Contains("NVME", StringComparison.Ordinal)) return "SSD";
+        if (blob.Contains("HDD", StringComparison.Ordinal)) return "HDD";
+        return null;
     }
 
     private static async Task<List<JsonElement>> FollowCollectionAsync(

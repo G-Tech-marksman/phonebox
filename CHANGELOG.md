@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.74 — 2026-12-20
+
+**Server drives: size, SSD/HDD, health**
+- Each drive from Redfish now includes **capacity**, **media type** (SSD/HDD), and **health**.
+- **Servers monitors** widget drive lines show size · type · health (with an SSD/HDD count summary).
+- New **Server drives** widget: drives-only inventory for the same BMC list.
+- Settings › Test reports SSD/HDD counts when available.
+
 ## 0.9.29-gtech.73 — 2026-12-20
 
 **Servers monitors widget: CPU inventory + drive summary**
