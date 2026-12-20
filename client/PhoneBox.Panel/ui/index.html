@@ -623,8 +623,10 @@
       background: color-mix(in srgb, var(--phone) 7%, transparent);
     }
     .pb-frame {
+      position: relative;
       border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
-      background: #0b0e12; min-height: 520px; height: min(70vh, 720px); display: grid; grid-template-rows: auto 1fr;
+      background: #0b0e12; min-height: 240px; height: min(70vh, 720px);
+      display: grid; grid-template-rows: auto 1fr auto;
     }
     .pb-chrome {
       display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.65rem;
@@ -636,7 +638,32 @@
       cursor: pointer; font-size: 1rem;
     }
     .pb-frame iframe {
-      width: 100%; height: 100%; min-height: 480px; border: 0; background: #0b0e12;
+      width: 100%; height: 100%; min-height: 160px; border: 0; background: #0b0e12;
+    }
+    .pb-resize {
+      display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+      height: 14px; cursor: ns-resize; user-select: none;
+      background: rgba(0, 0, 0, 0.45); border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.65rem; letter-spacing: 0.08em;
+    }
+    .pb-resize:hover, .pb-resize.dragging {
+      background: color-mix(in srgb, var(--phone) 22%, rgba(0, 0, 0, 0.45));
+      color: var(--fg);
+    }
+    .pb-resize::before {
+      content: ''; width: 2.4rem; height: 3px; border-radius: 99px;
+      background: currentColor; opacity: 0.55;
+    }
+    .session-block.phone.resizing {
+      cursor: ns-resize;
+    }
+    /* Gauges session body: optional vertical resize of the gauges region */
+    .session-block .gauges-wrap {
+      position: relative;
+      min-height: 8rem;
+      overflow: auto;
+      resize: vertical;
+      max-height: 90vh;
     }
     .pb-empty {
       padding: 1.2rem; color: var(--muted); font-size: 0.85rem; text-align: center;
@@ -794,7 +821,7 @@
         <div id="live-area"></div>
       </section>
       <section class="panel mode-phonebox" id="panel-phonebox" hidden>
-        <p class="hint">Phonebox mode uses <strong>File / Session / View / Update</strong>. Pair with a <code style="font-family:var(--mono);font-size:0.78rem">phonebox://pair?…</code> link — the same PhoneBox desk panel as the Android app / PhoneBox EXE loads here (widgets from agent Settings), proxied with your Wi‑Fi token (port <strong>1766</strong>).</p>
+        <p class="hint">Phonebox mode uses <strong>File / Session / View / Update</strong>. Pair with a <code style="font-family:var(--mono);font-size:0.78rem">phonebox://pair?…</code> link — desk widgets load here (proxied, port <strong>1766</strong>). Drag the bar under each session to <strong>resize</strong> (height is remembered).</p>
         <div id="phonebox-live-area"></div>
         <div class="add-session-panel">
           <p class="hint">Add a Phonebox agent session (name, scheme, host, port).</p>
@@ -1604,21 +1631,23 @@
           </div>
           ${live.error && s.enabled ? `<div class="error">${escapeHtml(live.error)}</div>` : ''}
           ${m ? `
-            <div class="gauges">
-              ${gaugeCard('Memory', m.memory_percent, COLORS.memory, memDetail)}
-              ${gaugeCard('Disk', m.storage_percent, COLORS.disk, diskDetail)}
-              ${gaugeCard(cpuLabel, m.cpu_percent, COLORS.cpu, cpuDetail)}
-              ${gaugeCard('Network', m.network_gauge_percent, COLORS.network, netDetail)}
-              ${gaugeCard('Database', m.database_percent, COLORS.database, dbDetail)}
-            </div>
-            <div class="nics">
-              <h3>Ethernet / NICs</h3>
-              ${nics.length
-                ? nics.map((n) => {
-                    const ips = (n.ipv4 || []).join(', ') || '—'
-                    return `<div class="nic">${escapeHtml(n.name)} · ${n.up ? 'up' : 'down'} · ${escapeHtml(ips)}</div>`
-                  }).join('')
-                : `<div class="nic">No NIC data</div>`}
+            <div class="gauges-wrap" data-stop title="Drag the corner to resize">
+              <div class="gauges">
+                ${gaugeCard('Memory', m.memory_percent, COLORS.memory, memDetail)}
+                ${gaugeCard('Disk', m.storage_percent, COLORS.disk, diskDetail)}
+                ${gaugeCard(cpuLabel, m.cpu_percent, COLORS.cpu, cpuDetail)}
+                ${gaugeCard('Network', m.network_gauge_percent, COLORS.network, netDetail)}
+                ${gaugeCard('Database', m.database_percent, COLORS.database, dbDetail)}
+              </div>
+              <div class="nics">
+                <h3>Ethernet / NICs</h3>
+                ${nics.length
+                  ? nics.map((n) => {
+                      const ips = (n.ipv4 || []).join(', ') || '—'
+                      return `<div class="nic">${escapeHtml(n.name)} · ${n.up ? 'up' : 'down'} · ${escapeHtml(ips)}</div>`
+                    }).join('')
+                  : `<div class="nic">No NIC data</div>`}
+              </div>
             </div>
           ` : `<div class="empty">${s.enabled ? 'Waiting for first sample…' : 'Paste a gauges link (toolbar) or Edit address/port, then Connect.'}</div>`}
         </article>
@@ -1956,7 +1985,7 @@
             Show registered${hidden.length ? ` (${hidden.length})` : ''}
           </button>
           <p class="hint">${canAdd
-            ? 'Hide keeps the session registered. Show registered brings it back. Drag or ↑↓ to reorder shown cards.'
+            ? 'Hide keeps the session registered. Show registered brings it back. Drag or ↑↓ to reorder. Resize gauges with the corner handle.'
             : `Maximum of ${state.maxSessions} registered sessions reached.`}</p>
         </div>
       `
@@ -2475,27 +2504,107 @@
             </div>
             ${!paired ? `<div class="pb-empty">Not paired. Paste a <code style="font-family:var(--mono)">phonebox://pair?…</code> link from the agent (Settings → Pair a phone) and use <strong>Save &amp; Connect</strong> to claim the one-time code.</div>`
               : (s.enabled ? `
-              <div class="pb-frame">
+              <div class="pb-frame" data-pb-frame="${s.id}" style="${phoneboxFrameHeightStyle(s.id)}">
                 <div class="pb-chrome">
                   <span>PhoneBox desk · ${escapeHtml(url)}</span>
                   <button type="button" class="reload" data-pb-action="reload" title="Reload panel">↻</button>
                 </div>
                 ${live.ok === false && live.error ? `<div class="error" style="margin:0.55rem">${escapeHtml(live.error)}</div>` : ''}
                 <iframe title="PhoneBox panel" src="${escapeHtml(embed)}" allow="autoplay"></iframe>
+                <div class="pb-resize" data-stop data-pb-resize="${s.id}" title="Drag to resize session" role="separator" aria-orientation="horizontal" aria-label="Resize session"></div>
               </div>` : `<div class="pb-empty">Paired but disconnected — use Connect.</div>`)}
           </article>`
     }
 
+    const PB_HEIGHTS_KEY = 'phonebox-panel-session-heights'
+    const PB_HEIGHT_MIN = 240
+    const PB_HEIGHT_MAX = 2400
+
+    function loadPhoneboxHeights() {
+      try {
+        const raw = localStorage.getItem(PB_HEIGHTS_KEY)
+        const parsed = raw ? JSON.parse(raw) : {}
+        return parsed && typeof parsed === 'object' ? parsed : {}
+      } catch {
+        return {}
+      }
+    }
+
+    function savePhoneboxHeight(id, px) {
+      const map = loadPhoneboxHeights()
+      map[String(id)] = Math.round(px)
+      try { localStorage.setItem(PB_HEIGHTS_KEY, JSON.stringify(map)) } catch { /* ignore */ }
+    }
+
+    function phoneboxFrameHeightStyle(id) {
+      const map = loadPhoneboxHeights()
+      const n = Number(map[String(id)])
+      if (!Number.isFinite(n) || n < PB_HEIGHT_MIN) return ''
+      const clamped = Math.min(PB_HEIGHT_MAX, Math.max(PB_HEIGHT_MIN, n))
+      return `height:${clamped}px;min-height:${PB_HEIGHT_MIN}px`
+    }
+
+    function bindPhoneboxResize(el) {
+      const handle = el.querySelector('[data-pb-resize]')
+      const frame = el.querySelector('.pb-frame')
+      if (!handle || !frame || handle.dataset.resizeBound === '1') return
+      handle.dataset.resizeBound = '1'
+      const id = Number(handle.getAttribute('data-pb-resize') || el.getAttribute('data-pb-id'))
+      let startY = 0
+      let startH = 0
+      const onMove = (e) => {
+        const y = e.touches ? e.touches[0].clientY : e.clientY
+        const next = Math.min(PB_HEIGHT_MAX, Math.max(PB_HEIGHT_MIN, startH + (y - startY)))
+        frame.style.height = `${Math.round(next)}px`
+        frame.style.minHeight = `${PB_HEIGHT_MIN}px`
+      }
+      const onUp = (e) => {
+        handle.classList.remove('dragging')
+        el.classList.remove('resizing')
+        el.draggable = true
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+        window.removeEventListener('touchmove', onMove)
+        window.removeEventListener('touchend', onUp)
+        const h = frame.getBoundingClientRect().height
+        if (id > 0 && h >= PB_HEIGHT_MIN) savePhoneboxHeight(id, h)
+        e.preventDefault()
+      }
+      const onDown = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        startY = e.touches ? e.touches[0].clientY : e.clientY
+        startH = frame.getBoundingClientRect().height
+        handle.classList.add('dragging')
+        el.classList.add('resizing')
+        el.draggable = false
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
+        window.addEventListener('touchmove', onMove, { passive: false })
+        window.addEventListener('touchend', onUp)
+      }
+      handle.addEventListener('pointerdown', onDown)
+      handle.addEventListener('touchstart', onDown, { passive: false })
+      // Prevent card reorder drag when starting from the resize grip.
+      handle.addEventListener('dragstart', (e) => e.preventDefault())
+    }
+
     function bindPhoneboxCard(el) {
-      if (!el || el.dataset.bound === '1') return
+      if (!el || el.dataset.bound === '1') {
+        bindPhoneboxResize(el)
+        return
+      }
       el.dataset.bound = '1'
+      bindPhoneboxResize(el)
       const pick = () => {
         state.phoneActive = Number(el.getAttribute('data-pb-index'))
         syncPhoneSelect()
         if (!patchPhoneLiveStatus()) updatePhoneLive()
       }
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-stop],button,a,iframe')) return
+        if (e.target.closest('[data-stop],button,a,iframe,.pb-resize')) return
         pick()
       })
       el.querySelectorAll('[data-pb-action]').forEach((btn) => {
@@ -2519,6 +2628,10 @@
         })
       })
       el.addEventListener('dragstart', (e) => {
+        if (e.target.closest('.pb-resize,iframe,button,a,[data-stop]')) {
+          e.preventDefault()
+          return
+        }
         el.classList.add('dragging')
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('text/plain', String(el.getAttribute('data-pb-id')))
