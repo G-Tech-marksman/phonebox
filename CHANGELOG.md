@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.99 — 2026-12-20
+
+**Desk-panel APK: prefer TRY1 / gtech.19**
+- Settings › Updates Check/Download for the phone desk-panel APK prefers known-good **TRY1** (`apk-manual-pair-3124`) over newer gtech.N lean APKs that often fail to install.
+- Also accepts TRY1 / known-good APK filenames; stable `downloads/PhoneBox.apk` mirrors the same bytes.
+
 ## 0.9.29-gtech.98 — 2026-12-20
 
 **Hyper-V widget: scroll the VM list**
