@@ -18,6 +18,10 @@ object AppUpdater {
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.version"
     private const val MANAGER_APK_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk"
+    private const val PHONE_VERSION_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox.version"
+    private const val PHONE_APK_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox.apk"
     private const val AGENT_EXE_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe"
     private const val PANEL_EXE_URL =
@@ -39,10 +43,18 @@ object AppUpdater {
         return Latest(Kind.MANAGER, ver, MANAGER_APK_URL, "PhoneBox-Server-Manager-$ver.apk")
     }
 
+    /** Desk-panel phone APK channel: downloads/PhoneBox.version + PhoneBox.apk (1.0.x). */
+    fun checkPhoneApk(): Latest? {
+        val ver = fetchText(PHONE_VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+        if (ver.isEmpty()) return null
+        return Latest(Kind.PHONE_APK, ver, PHONE_APK_URL, "PhoneBox-$ver.apk")
+    }
+
     /** Desk-panel APK + Windows EXE from recent GitHub releases (same idea as Settings › Updates). */
     fun checkCatalog(): Map<Kind, Latest> {
         val out = linkedMapOf<Kind, Latest>()
         checkManager()?.let { out[Kind.MANAGER] = it }
+        checkPhoneApk()?.let { out[Kind.PHONE_APK] = it }
         val raw = fetchText(RELEASES_API) ?: return out
         val list = runCatching { JSONArray(raw) }.getOrNull() ?: return out
 
@@ -82,14 +94,16 @@ object AppUpdater {
                     name.startsWith("PhoneBoxPanel-", true) && name.endsWith("-win-x64.exe", true) -> panelUrl = url
                 }
             }
-            val deskUrl = apkUrl ?: plainApk
-            if (deskUrl != null && looksLikePhoneBoxVersion(tag)) {
-                if (bestApkVer == null || compareSemver(tag, bestApkVer!!) > 0) {
-                    bestApkVer = tag
-                    bestApk = Latest(
-                        Kind.PHONE_APK, tag, deskUrl,
-                        apkName ?: "PhoneBox-$tag.apk",
-                    )
+            if (!out.containsKey(Kind.PHONE_APK)) {
+                val deskUrl = apkUrl ?: plainApk
+                if (deskUrl != null && looksLikePhoneBoxVersion(tag)) {
+                    if (bestApkVer == null || compareSemver(tag, bestApkVer!!) > 0) {
+                        bestApkVer = tag
+                        bestApk = Latest(
+                            Kind.PHONE_APK, tag, deskUrl,
+                            apkName ?: "PhoneBox-$tag.apk",
+                        )
+                    }
                 }
             }
             val agentUrl = exeUrl ?: plainExe
@@ -121,7 +135,7 @@ object AppUpdater {
                 }
             }
         }
-        bestApk?.let { out[Kind.PHONE_APK] = it }
+        if (!out.containsKey(Kind.PHONE_APK)) bestApk?.let { out[Kind.PHONE_APK] = it }
         (bestExe ?: downloadsExe)?.let { out[Kind.AGENT_EXE] = it }
             ?: out.put(
                 Kind.AGENT_EXE,

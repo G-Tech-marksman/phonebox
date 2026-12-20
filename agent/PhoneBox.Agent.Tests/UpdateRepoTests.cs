@@ -302,10 +302,20 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
-    public void PickApkReleasePrefersKnownGoodTry1OverNewerVersionedLean()
+    public void PickApkReleasePrefersDownloadsChannelOverTry1AndVersionedLean()
     {
         using var doc = JsonDocument.Parse("""
             [
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "target_commitish": "main",
+                "html_url": "https://example/r/downloads",
+                "assets": [
+                  { "name": "PhoneBox.apk", "browser_download_url": "https://example/downloads.apk" },
+                  { "name": "PhoneBox.version", "browser_download_url": "https://example/PhoneBox.version" }
+                ]
+              },
               {
                 "tag_name": "apk-manual-pair-3124",
                 "draft": false,
@@ -314,15 +324,6 @@ public sealed class UpdateRepoTests
                 "assets": [
                   { "name": "TRY1-KNOWN-INSTALLS-gtech19.apk", "browser_download_url": "https://example/try1.apk" },
                   { "name": "PhoneBox.apk", "browser_download_url": "https://example/mirror.apk" }
-                ]
-              },
-              {
-                "tag_name": "v0.9.29-gtech.26",
-                "draft": false,
-                "target_commitish": "main",
-                "html_url": "https://example/r/26",
-                "assets": [
-                  { "name": "PhoneBox-0.9.29-gtech.26.apk", "browser_download_url": "https://example/26.apk" }
                 ]
               },
               {
@@ -338,8 +339,8 @@ public sealed class UpdateRepoTests
             """);
         var picked = UpdateService.PickApkRelease(doc.RootElement);
         Assert.NotNull(picked);
-        Assert.Equal("apk-manual-pair-3124", picked!.Value.GetProperty("tag_name").GetString());
-        Assert.Equal("https://example/mirror.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
+        Assert.Equal("downloads", picked!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/downloads.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
     }
 
     [Fact]

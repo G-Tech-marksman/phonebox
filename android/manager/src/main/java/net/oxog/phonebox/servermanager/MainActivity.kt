@@ -169,6 +169,8 @@ class MainActivity : Activity() {
             val latest = runCatching {
                 when (kind) {
                     AppUpdater.Kind.MANAGER -> AppUpdater.checkManager()
+                    AppUpdater.Kind.PHONE_APK ->
+                        AppUpdater.checkPhoneApk() ?: AppUpdater.checkCatalog()[kind]
                     else -> AppUpdater.checkCatalog()[kind]
                 }
             }.getOrNull()
