@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.94 — 2026-12-20
+
+**Hyper-V helper: classic Windows ServiceBase**
+- Replaces the generic Host service host (could show Running without opening the pipe).
+- Fixes `sc` binPath quoting; reinstall recreates **phone-box-helper** correctly.
+
 ## 0.9.29-gtech.93 — 2026-12-20
 
 **Hyper-V helper pipe reachable**

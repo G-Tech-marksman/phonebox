@@ -7,7 +7,7 @@ using PhoneBox.Agent;
 // SYSTEM Hyper-V helper (Windows service phone-box-helper) — before any settings/endpoint init.
 if (args.Contains("--hyperv-helper"))
 {
-    await HyperVHelper.RunAsServiceAsync(args);
+    HyperVHelper.RunAsService();
     return;
 }
 if (args.Contains("--hyperv-helper-install"))

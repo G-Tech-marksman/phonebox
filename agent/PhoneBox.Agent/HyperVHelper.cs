@@ -5,10 +5,6 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-
 namespace PhoneBox.Agent;
 
 /// <summary>
@@ -212,7 +208,8 @@ public static class HyperVHelper
             KillStrayHelpers(exceptPid: Environment.ProcessId);
             Thread.Sleep(400);
 
-            var binPath = "\"" + exe + "\" --hyperv-helper";
+            var binPath = ServiceBinPath(exe);
+            Log("install: binPath=" + binPath);
             if (ServiceInstalled())
             {
                 var cfg = RunTool("sc.exe", ["config", ServiceName, "binPath=", binPath, "start=", "auto", "obj=", "LocalSystem"]);
@@ -232,6 +229,8 @@ public static class HyperVHelper
 
             _ = RunTool("sc.exe", ["description", ServiceName, "PhoneBox Hyper-V helper (LocalSystem named pipe for Get-VM)"]);
             _ = RunTool("sc.exe", ["failure", ServiceName, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/5000"]);
+            var qc = RunTool("sc.exe", ["qc", ServiceName]);
+            Log("install: sc qc " + Trunc(qc.Out, 400));
 
             return StartElevatedCore();
         }
@@ -241,6 +240,12 @@ public static class HyperVHelper
             return 4;
         }
     }
+
+    /// <summary>sc.exe ImagePath: quote exe only when the path contains spaces.</summary>
+    internal static string ServiceBinPath(string exe) =>
+        exe.Contains(' ', StringComparison.Ordinal)
+            ? "\"" + exe + "\" --hyperv-helper"
+            : exe + " --hyperv-helper";
 
     private static bool CreateService(string binPath)
     {
@@ -338,42 +343,29 @@ public static class HyperVHelper
         return q.Code == 0;
     }
 
-    /// <summary>Host as Windows service (SCM) or console when run interactively.</summary>
-    public static async Task RunAsServiceAsync(string[] args)
+    /// <summary>
+    /// Entry for <c>--hyperv-helper</c>: classic ServiceBase under SCM (non-interactive),
+    /// or a foreground pipe loop when launched manually for debugging.
+    /// </summary>
+    public static void RunAsService()
     {
-        // Only one helper on the machine; drop legacy task + stray processes that hold the pipe.
-        using var mutex = new Mutex(true, @"Global\PhoneBox.HyperV.Helper", out var createdNew);
-        if (!createdNew)
+        Log("helper: RunAsService interactive=" + Environment.UserInteractive + " user=" + Environment.UserName + " pid=" + Environment.ProcessId);
+#if WINDOWS_AGENT
+        if (!Environment.UserInteractive)
         {
-            Log("helper: Global\\PhoneBox.HyperV.Helper already held — exiting duplicate");
+            System.ServiceProcess.ServiceBase.Run(new HyperVPipeService());
             return;
         }
-        try
-        {
-            CleanupLegacyTask();
-            KillStrayHelpers(exceptPid: Environment.ProcessId);
-            Thread.Sleep(300);
-
-            var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
-            Log("helper: host starting as " + Environment.UserName + " pid=" + Environment.ProcessId + " dir=" + exeDir);
-            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
-            {
-                Args = args,
-                ContentRootPath = exeDir,
-                ApplicationName = ServiceName,
-            });
-            builder.Logging.ClearProviders();
-            builder.Services.AddWindowsService(o => o.ServiceName = ServiceName);
-            builder.Services.AddHostedService<HyperVHelperWorker>();
-            await builder.Build().RunAsync();
-            Log("helper: host stopped");
-        }
-        finally
-        {
-            try { mutex.ReleaseMutex(); } catch { /* ignore */ }
-            try { File.Delete(ReadyMarkerPath()); } catch { /* ignore */ }
-        }
+#endif
+        // Manual/debug: run the pipe until cancelled (Ctrl+C not hooked — process lifetime).
+        CleanupLegacyTask();
+        KillStrayHelpers(exceptPid: Environment.ProcessId);
+        RunServerAsync().GetAwaiter().GetResult();
     }
+
+    internal static void LogLine(string message) => Log(message);
+    internal static void CleanupLegacyTaskPublic() => CleanupLegacyTask();
+    internal static void KillStrayHelpersPublic(int exceptPid) => KillStrayHelpers(exceptPid);
 
     public static string ReadyMarkerPath() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PhoneBox", "hyperv-helper.ready");
@@ -745,10 +737,4 @@ public static class HyperVHelper
             if (line.Length > 0) return line;
         return null;
     }
-}
-
-file sealed class HyperVHelperWorker : BackgroundService
-{
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-        => HyperVHelper.RunServerAsync(stoppingToken);
 }
