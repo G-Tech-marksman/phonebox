@@ -90,17 +90,37 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             return;
         }
 
-        // Prefer SYSTEM helper (Settings › Hyper-V › Install helper) — works without UAC run-as.
-        if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(ct))
+        // Prefer SYSTEM helper (service phone-box-helper). If the service exists, do not fall back to
+        // Get-VM as the tray user — that only produces a misleading "access denied / Install helper" message.
+        if (RunnerOverride is null && OperatingSystem.IsWindows())
         {
-            var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
-            if (!ok)
+            var helperUp = await HyperVHelper.PingAsync(ct);
+            if (!helperUp && HyperVHelper.ServiceInstalled())
             {
-                _snap = new(false, FriendlyError(err ?? "Hyper-V helper list failed"), [], Now());
+                for (var i = 0; i < 4 && !helperUp; i++)
+                {
+                    await Task.Delay(400, ct);
+                    helperUp = await HyperVHelper.PingAsync(ct);
+                }
+            }
+            if (helperUp)
+            {
+                var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+                if (!ok)
+                {
+                    _snap = new(false, FriendlyError(err ?? "Hyper-V helper list failed"), [], Now());
+                    return;
+                }
+                _snap = new(true, null, ParseVms(raw ?? ""), Now());
                 return;
             }
-            _snap = new(true, null, ParseVms(raw ?? ""), Now());
-            return;
+            if (HyperVHelper.ServiceInstalled())
+            {
+                _snap = new(false,
+                    "Service phone-box-helper is installed but not answering. In services.msc restart PhoneBox Hyper-V Helper, or Settings › Hyper-V › Start. Check " + HyperVHelper.HelperLogPath(),
+                    [], Now());
+                return;
+            }
         }
 
         var script = BuildListScript(hv);
@@ -147,13 +167,36 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             hv.Password = config.Get().HyperV!.Password;
         try
         {
-            if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(ct))
+            if (RunnerOverride is null && OperatingSystem.IsWindows())
             {
-                var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
-                if (!ok)
-                    return new { ok = false, error = FriendlyError(err ?? "helper failed"), detail = err, helper = true };
-                var hvms = ParseVms(raw ?? "");
-                return new { ok = true, count = hvms.Count, running = hvms.Count(v => v.State == "running"), names = hvms.Take(8).Select(v => v.Name).ToArray(), helper = true };
+                var helperUp = await HyperVHelper.PingAsync(ct);
+                if (!helperUp && HyperVHelper.ServiceInstalled())
+                {
+                    for (var i = 0; i < 4 && !helperUp; i++)
+                    {
+                        await Task.Delay(400, ct);
+                        helperUp = await HyperVHelper.PingAsync(ct);
+                    }
+                }
+                if (helperUp)
+                {
+                    var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+                    if (!ok)
+                        return new { ok = false, error = FriendlyError(err ?? "helper failed"), detail = err, helper = true };
+                    var hvms = ParseVms(raw ?? "");
+                    return new { ok = true, count = hvms.Count, running = hvms.Count(v => v.State == "running"), names = hvms.Take(8).Select(v => v.Name).ToArray(), helper = true };
+                }
+                if (HyperVHelper.ServiceInstalled())
+                {
+                    return new
+                    {
+                        ok = false,
+                        error = "phone-box-helper is running in services.msc but the named pipe is not answering. Restart the service (or Settings › Start). Log: " + HyperVHelper.HelperLogPath(),
+                        detail = "pipe ping failed",
+                        helper = true,
+                        service = HyperVHelper.ServiceName,
+                    };
+                }
             }
 
             var script = BuildListScript(hv);

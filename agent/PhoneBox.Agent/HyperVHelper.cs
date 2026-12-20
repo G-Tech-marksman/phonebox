@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace PhoneBox.Agent;
 
@@ -65,6 +66,7 @@ public static class HyperVHelper
             running,
             service = ServiceName,
             serviceState = svc,
+            readyMarker = File.Exists(ReadyMarkerPath()),
             task = TaskName,
             exe = AgentExePath(),
             log = HelperLogPath(),
@@ -339,24 +341,67 @@ public static class HyperVHelper
     /// <summary>Host as Windows service (SCM) or console when run interactively.</summary>
     public static async Task RunAsServiceAsync(string[] args)
     {
-        Log("helper: host starting as " + Environment.UserName + " pid=" + Environment.ProcessId);
-        var builder = Host.CreateApplicationBuilder(args);
-        builder.Services.AddWindowsService(o => o.ServiceName = ServiceName);
-        builder.Services.AddHostedService<HyperVHelperWorker>();
-        await builder.Build().RunAsync();
-        Log("helper: host stopped");
+        // Only one helper on the machine; drop legacy task + stray processes that hold the pipe.
+        using var mutex = new Mutex(true, @"Global\PhoneBox.HyperV.Helper", out var createdNew);
+        if (!createdNew)
+        {
+            Log("helper: Global\\PhoneBox.HyperV.Helper already held — exiting duplicate");
+            return;
+        }
+        try
+        {
+            CleanupLegacyTask();
+            KillStrayHelpers(exceptPid: Environment.ProcessId);
+            Thread.Sleep(300);
+
+            var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+            Log("helper: host starting as " + Environment.UserName + " pid=" + Environment.ProcessId + " dir=" + exeDir);
+            var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+            {
+                Args = args,
+                ContentRootPath = exeDir,
+                ApplicationName = ServiceName,
+            });
+            builder.Logging.ClearProviders();
+            builder.Services.AddWindowsService(o => o.ServiceName = ServiceName);
+            builder.Services.AddHostedService<HyperVHelperWorker>();
+            await builder.Build().RunAsync();
+            Log("helper: host stopped");
+        }
+        finally
+        {
+            try { mutex.ReleaseMutex(); } catch { /* ignore */ }
+            try { File.Delete(ReadyMarkerPath()); } catch { /* ignore */ }
+        }
+    }
+
+    public static string ReadyMarkerPath() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PhoneBox", "hyperv-helper.ready");
+
+    private static void WriteReadyMarker(bool ready)
+    {
+        try
+        {
+            var path = ReadyMarkerPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!ready) { File.Delete(path); return; }
+            File.WriteAllText(path, DateTime.UtcNow.ToString("o") + " pid=" + Environment.ProcessId + Environment.NewLine);
+        }
+        catch (Exception ex) { Log("helper: ready marker " + ex.Message); }
     }
 
     /// <summary>Named-pipe server (LocalSystem). One pipe instance, reconnect after each client.</summary>
     public static async Task RunServerAsync(CancellationToken ct = default)
     {
         Log("helper: starting pipe server " + PipeName + " as " + Environment.UserName + " pid=" + Environment.ProcessId);
+        KillStrayHelpers(exceptPid: Environment.ProcessId);
         while (!ct.IsCancellationRequested)
         {
             NamedPipeServerStream? server = null;
             try
             {
-                server = CreateServerPipe();
+                server = await CreateServerPipeWithRetryAsync(ct);
+                WriteReadyMarker(true);
                 Log("helper: pipe created, waiting for connection");
                 while (!ct.IsCancellationRequested)
                 {
@@ -393,23 +438,38 @@ public static class HyperVHelper
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (IOException ex) when (ex.Message.Contains("busy", StringComparison.OrdinalIgnoreCase))
-            {
-                // Another helper still owns the pipe — wait; install should have killed strays.
-                Log("helper: pipe busy (another instance?). waiting…");
-                try { await Task.Delay(1500, ct); } catch { break; }
-            }
             catch (Exception ex)
             {
+                WriteReadyMarker(false);
                 Log("helper: loop error " + ex.GetType().Name + ": " + ex.Message);
-                try { await Task.Delay(500, ct); } catch { break; }
+                KillStrayHelpers(exceptPid: Environment.ProcessId);
+                try { await Task.Delay(750, ct); } catch { break; }
             }
             finally
             {
                 try { server?.Dispose(); } catch { /* ignore */ }
             }
         }
+        WriteReadyMarker(false);
         Log("helper: stopped");
+    }
+
+    private static async Task<NamedPipeServerStream> CreateServerPipeWithRetryAsync(CancellationToken ct)
+    {
+        for (var attempt = 1; attempt <= 8; attempt++)
+        {
+            try
+            {
+                return CreateServerPipe();
+            }
+            catch (IOException ex) when (ex.Message.Contains("busy", StringComparison.OrdinalIgnoreCase))
+            {
+                Log("helper: pipe busy on create attempt " + attempt + " — killing strays");
+                KillStrayHelpers(exceptPid: Environment.ProcessId);
+                await Task.Delay(400 * attempt, ct);
+            }
+        }
+        return CreateServerPipe();
     }
 
     private static NamedPipeServerStream CreateServerPipe()
@@ -428,9 +488,10 @@ public static class HyperVHelper
     private static NamedPipeServerStream CreateServerPipeWindows()
     {
         var security = new PipeSecurity();
+        // Session-0 service → interactive user agent: allow Everyone to connect (local machine only).
         security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
-            PipeAccessRights.ReadWrite,
+            new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+            PipeAccessRights.FullControl,
             AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),

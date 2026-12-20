@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.93 — 2026-12-20
+
+**Hyper-V helper pipe reachable**
+- Service starts before settings init; claims `Global\PhoneBox.HyperV.Helper`, kills strays, opens pipe with Everyone ACL.
+- Widget no longer shows misleading “access denied / Install helper” when `phone-box-helper` is installed but the pipe is dead.
+
 ## 0.9.29-gtech.92 — 2026-12-20
 
 **Hyper-V helper = Windows service `phone-box-helper`**

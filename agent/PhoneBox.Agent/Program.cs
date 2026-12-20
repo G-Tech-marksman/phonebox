@@ -4,11 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
-var endpoint = AgentEndpoint.FromArgs(args);
-var Port = endpoint.Port;
-string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
-
-// SYSTEM Hyper-V helper (Windows service phone-box-helper) — no tray / settings host.
+// SYSTEM Hyper-V helper (Windows service phone-box-helper) — before any settings/endpoint init.
 if (args.Contains("--hyperv-helper"))
 {
     await HyperVHelper.RunAsServiceAsync(args);
@@ -29,6 +25,10 @@ if (args.Contains("--hyperv-helper-uninstall"))
     Environment.ExitCode = HyperVHelper.UninstallElevated();
     return;
 }
+
+var endpoint = AgentEndpoint.FromArgs(args);
+var Port = endpoint.Port;
+string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
 
 // Older installers expect one line. The paired flag lets new installers ask even an old agent without starting it.
 if (args.Contains("--print-install-dir"))
