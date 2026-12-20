@@ -13,7 +13,7 @@ public sealed class MainForm : Form
     private readonly FlowLayoutPanel _stack = new();
     private readonly Label _empty;
     private readonly Dictionary<string, SessionPane> _panes = new(StringComparer.OrdinalIgnoreCase);
-    private CoreWebView2Environment? _env;
+    private string? _userDataRoot;
     private string? _panelRoot;
     private SessionPane? _focused;
     private bool _ready;
@@ -105,11 +105,13 @@ public sealed class MainForm : Form
     {
         try
         {
-            var userData = Path.Combine(
+            _userDataRoot = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "PhoneBox", "panel-webview");
-            Directory.CreateDirectory(userData);
-            _env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            Directory.CreateDirectory(_userDataRoot);
+            // Touch WebView2 once so a missing runtime fails fast with a clear message.
+            _ = await CoreWebView2Environment.CreateAsync(
+                userDataFolder: Path.Combine(_userDataRoot, "_boot"));
         }
         catch (Exception ex)
         {
@@ -134,15 +136,29 @@ public sealed class MainForm : Form
         _panelRoot = EnsureAssetLayout(wwwRoot);
         _ready = true;
 
-        await SyncPanesAsync().ConfigureAwait(true);
-        if (_store.Pcs.Count == 0)
-            ShowSessionsDialog();
+        // Finish Load first — modal dialogs / WebView init during Load can freeze the form.
+        BeginInvoke(new Action(() => _ = FinishOpenAsync()));
+    }
+
+    private async Task FinishOpenAsync()
+    {
+        try
+        {
+            await SyncPanesAsync().ConfigureAwait(true);
+            if (_store.Pcs.Count == 0)
+                ShowSessionsDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Panel failed to open sessions:\n" + ex.Message,
+                "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     /// <summary>Create panes for shown sessions; tear down hidden/removed ones. Never replaces siblings.</summary>
     private async Task SyncPanesAsync()
     {
-        if (!_ready || _env is null || _panelRoot is null) return;
+        if (!_ready || _userDataRoot is null || _panelRoot is null) return;
 
         var pcs = _store.Pcs.ToList();
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -161,7 +177,7 @@ public sealed class MainForm : Form
             _stack.Controls.Add(pane);
             try
             {
-                await pane.StartAsync(_env).ConfigureAwait(true);
+                await pane.StartAsync(_userDataRoot).ConfigureAwait(true);
             }
             catch (Exception ex)
             {

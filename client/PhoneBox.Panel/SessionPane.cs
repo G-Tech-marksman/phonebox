@@ -111,11 +111,20 @@ public sealed class SessionPane : UserControl
             : $"{_pc.Name}  ·  {host}:{_pc.Port}";
     }
 
-    public async Task StartAsync(CoreWebView2Environment env)
+    public async Task StartAsync(string userDataRoot)
     {
         _client = new AgentClient(_deviceId, _deviceModel, _version);
+        // Instant bind on UI thread — never sync-probe (that froze Panel open in gtech.62).
         _client.UsePaired(_pc);
 
+        // WebView2 needs a created HWND before EnsureCoreWebView2Async.
+        if (!IsHandleCreated) CreateHandle();
+        _web.CreateControl();
+
+        // Per-session profile avoids multi-WebView contention on one user-data folder.
+        var folder = Path.Combine(userDataRoot, "s-" + SafeFolder(_pc.Id));
+        Directory.CreateDirectory(folder);
+        var env = await CoreWebView2Environment.CreateAsync(userDataFolder: folder).ConfigureAwait(true);
         await _web.EnsureCoreWebView2Async(env).ConfigureAwait(true);
         var core = _web.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;
@@ -233,6 +242,25 @@ public sealed class SessionPane : UserControl
         });
         _stream.Start();
         NavigatePanel();
+
+        // Refine http/https off the critical path (short budget inside UsePairedAsync).
+        _ = RefineEndpointAsync();
+    }
+
+    private async Task RefineEndpointAsync()
+    {
+        if (_client is null) return;
+        try
+        {
+            var before = _client.BaseUrl;
+            await _client.UsePairedAsync(_pc).ConfigureAwait(true);
+            if (!string.Equals(before, _client.BaseUrl, StringComparison.Ordinal))
+            {
+                _stream?.Stop();
+                _stream?.Start();
+            }
+        }
+        catch { /* keep instant bind */ }
     }
 
     public void NavigatePanel()
@@ -248,6 +276,13 @@ public sealed class SessionPane : UserControl
         _client.UsePaired(_pc);
         _stream?.Start();
         NavigatePanel();
+        _ = RefineEndpointAsync();
+    }
+
+    private static string SafeFolder(string id)
+    {
+        var s = new string(id.Where(c => char.IsAsciiLetterOrDigit(c)).Take(16).ToArray());
+        return string.IsNullOrEmpty(s) ? "session" : s.ToLowerInvariant();
     }
 
     public Task ExecScriptAsync(string script)
