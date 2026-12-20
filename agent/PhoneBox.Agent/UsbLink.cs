@@ -25,11 +25,30 @@ public sealed partial class UsbLink(int port, string pin)
     /// <summary>SHA-256 of the tunnel's TLS certificate (lower-case hex), which the app pins.</summary>
     public string Pin { get; } = pin;
 
-    public const string Package = "net.oxog.phonebox.deskpanel";
+    /// <summary>Current lean APK id (1.0.2+). Installs beside legacy TRY1/g19 without uninstall.</summary>
+    public const string Package = "net.oxog.phonebox.gtech";
+    /// <summary>Older TRY1 / g19 / 1.0.1 applicationId.</summary>
+    public const string LegacyPackage = "net.oxog.phonebox.deskpanel";
+    /// <summary>Prefer the fresh id, then the legacy deskpanel install.</summary>
+    public static readonly string[] Packages = [Package, LegacyPackage];
+
+    /// <summary>Kotlin/Java namespace inside the APK (unchanged when applicationId moved to gtech).</summary>
+    public const string ClassPackage = "net.oxog.phonebox.deskpanel";
+
     /// <summary>The content provider in the PhoneBox app that hands its USB key to the adb shell.</summary>
-    public const string KeyUri = "content://net.oxog.phonebox.deskpanel.usb/key";
+    public const string KeyUri = "content://net.oxog.phonebox.gtech.usb/key";
     /// <summary>Where the agent writes its certificate's fingerprint (insert, also DUMP only).</summary>
-    public const string PinUri = "content://net.oxog.phonebox.deskpanel.usb/pin";
+    public const string PinUri = "content://net.oxog.phonebox.gtech.usb/pin";
+    public const string LegacyKeyUri = "content://net.oxog.phonebox.deskpanel.usb/key";
+    public const string LegacyPinUri = "content://net.oxog.phonebox.deskpanel.usb/pin";
+
+    public static string KeyUriFor(string packageId) => $"content://{packageId}.usb/key";
+    public static string PinUriFor(string packageId) => $"content://{packageId}.usb/pin";
+    /// <summary>Component name for am start / set-home-activity (applicationId may differ from class package).</summary>
+    public static string PanelActivityFor(string packageId) =>
+        packageId == ClassPackage ? $"{packageId}/.MainActivity" : $"{packageId}/{ClassPackage}.MainActivity";
+    public static string HomeAliasFor(string packageId) =>
+        packageId == ClassPackage ? $"{packageId}/.HomeAlias" : $"{packageId}/{ClassPackage}.HomeAlias";
 
     private readonly ConcurrentDictionary<string, string> _keys = new(); // adb serial -> the key its app made
     private int _unknownKey;
@@ -85,13 +104,14 @@ public sealed partial class UsbLink(int port, string pin)
         KeyRow().Match(output) is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>
-    /// True when "dumpsys package net.oxog.phonebox.deskpanel" lists the key provider as the app's own. Another app
-    /// could have taken the provider name while an older PhoneBox without it was installed; the name can belong to one
-    /// app only, so the app's own listing settles it. Output in any other shape counts as not the app's.
+    /// True when dumpsys lists the key provider as PhoneBox's own (fresh gtech id or legacy deskpanel).
+    /// Another app that claimed the provider name first must not supply the key.
     /// </summary>
     internal static bool OwnsKeyProvider(string dumpsys) => OwnedProvider().IsMatch(dumpsys);
 
-    [GeneratedRegex(@"^\s*\[net\.oxog\.phonebox\.deskpanel\.usb\]:\s*\r?\n\s*Provider\{[0-9a-f]+ net\.oxog\.phonebox\.deskpanel/(?:\.|net\.oxog\.phonebox\.deskpanel\.)UsbKeyProvider\}", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^\s*\[net\.oxog\.phonebox\.(gtech|deskpanel)\.usb\]:\s*\r?\n\s*Provider\{[0-9a-f]+ net\.oxog\.phonebox\.(?:\1|gtech|deskpanel)/(?:\.|net\.oxog\.phonebox\.deskpanel\.)UsbKeyProvider\}",
+        RegexOptions.Multiline)]
     private static partial Regex OwnedProvider();
 
     /// <summary>The app's versionName in "dumpsys package" output, or null.</summary>

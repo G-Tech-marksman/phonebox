@@ -122,7 +122,8 @@ public sealed class PairingCodes
     {
         repo = repo.Trim().Trim('/');
         if (repo.Equals("G-Tech-marksman/phonebox", StringComparison.OrdinalIgnoreCase))
-            return "https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk";
+            // Fresh applicationId (net.oxog.phonebox.gtech) — installs beside TRY1 without uninstall.
+            return "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox.apk";
         var v = version.Trim().TrimStart('v');
         return $"https://github.com/{repo}/releases/download/v{v}/PhoneBox-{v}.apk";
     }

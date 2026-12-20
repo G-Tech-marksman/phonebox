@@ -124,10 +124,15 @@ public class UsbLinkTests
         + "ContentProvider Authorities:\n  [net.oxog.phonebox.deskpanel.usb]:\n    Provider{3ec2f24 net.oxog.phonebox.deskpanel/.UsbKeyProvider}\n"
         + "      applicationInfo=ApplicationInfo{a39b11a net.oxog.phonebox.deskpanel}\n";
 
+    private const string OwnedFresh = "Packages:\n  Package [net.oxog.phonebox.gtech] (1a2b3c):\n    versionName=1.0.2\n"
+        + "ContentProvider Authorities:\n  [net.oxog.phonebox.gtech.usb]:\n    Provider{3ec2f24 net.oxog.phonebox.gtech/net.oxog.phonebox.deskpanel.UsbKeyProvider}\n"
+        + "      applicationInfo=ApplicationInfo{a39b11a net.oxog.phonebox.gtech}\n";
+
     [Fact]
     public void TheKeyIsTrustedOnlyFromTheAppsOwnProvider()
     {
         Assert.True(UsbLink.OwnsKeyProvider(Owned));
+        Assert.True(UsbLink.OwnsKeyProvider(OwnedFresh));
         Assert.True(UsbLink.OwnsKeyProvider(Owned.Replace("\n", "\r\n")));
         Assert.True(UsbLink.OwnsKeyProvider(Owned.Replace("/.UsbKeyProvider", "/net.oxog.phonebox.deskpanel.UsbKeyProvider")));
         // an older PhoneBox without the provider: the name may belong to another app, so no key is read

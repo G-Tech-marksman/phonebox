@@ -133,7 +133,7 @@ code { font-size: 13px; }
   // Fallback stays on this agent (same origin), never a third-party GitHub Pages host.
   const fallback = encodeURIComponent(location.origin + location.pathname.replace(/\/?$/, '/') + '?cannot-open=1');
   document.getElementById('open').href = android
-    ? `intent://pair?${query}#Intent;scheme=phonebox;package=net.oxog.phonebox.deskpanel;S.browser_fallback_url=${fallback};end`
+    ? `intent://pair?${query}#Intent;scheme=phonebox;package=net.oxog.phonebox.gtech;S.browser_fallback_url=${fallback};end`
     : `phonebox://pair?${query}`;
   document.getElementById('plain').href = `phonebox://pair?${query}`;
   document.getElementById('plainWrap').hidden = !android;

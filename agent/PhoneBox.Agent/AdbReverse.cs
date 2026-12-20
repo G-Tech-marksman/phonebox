@@ -12,8 +12,7 @@ namespace PhoneBox.Agent;
 public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEndpoint? endpoint = null, UsbLink? usb = null,
     IHostApplicationLifetime? lifetime = null) : BackgroundService
 {
-    public const string PanelActivity = "net.oxog.phonebox.deskpanel/.MainActivity";
-    private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
+    public static string PanelActivity => UsbLink.PanelActivityFor(UsbLink.Package);
     private readonly HashSet<string> _homeSet = [];
     private readonly HashSet<string> _awakeSet = [];
     /// <summary>Phones this agent process has already woken since it started (see LightPanel).</summary>
@@ -442,7 +441,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
         foreach (var d in _devices)
         {
             await Adb(adb, ["-s", d, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], CancellationToken.None);
-            await Adb(adb, ["-s", d, "shell", "am", "start", "-n", PanelActivity], CancellationToken.None);
+            await StartPanelAsync(adb, d, CancellationToken.None);
         }
     }
 
@@ -502,12 +501,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             }
         }
 
-        var startArguments = new List<string> { "-s", device, "shell", "am", "start", "-n", PanelActivity };
         // Only a standby wake with Wake on unlock on may let the app dismiss the keyguard.
-        if (standby && cfg.Get().Display.WakeOnUnlock)
-            startArguments.AddRange(["--ez", "agentWake", "true"]);
-
-        await Adb(adb, startArguments, ct);
+        string[]? wakeExtras = standby && cfg.Get().Display.WakeOnUnlock ? ["--ez", "agentWake", "true"] : null;
+        await StartPanelAsync(adb, device, ct, wakeExtras);
 
         log.LogInformation("{Device}: {Why}, panel opened", device, why);
     }
@@ -580,7 +576,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             await Adb(adb, ["-s", device, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], ct);
             // A secure PIN/password keyguard still needs the user's unlock.
             await Adb(adb, ["-s", device, "shell", "wm", "dismiss-keyguard"], ct);
-            await Adb(adb, ["-s", device, "shell", "am", "start", "-n", PanelActivity], ct);
+            await StartPanelAsync(adb, device, ct);
         }
         log.LogInformation("{Device}: phone screen {State}", device, locked ? "asleep" : "awake");
     }
@@ -814,7 +810,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                 continue;
             }
             // is the app there at all? (the agent may have been installed on its own, with winget or Scoop)
-            var installed = (await Adb(adb, ["-s", d, "shell", "pm", "path", "net.oxog.phonebox.deskpanel"], ct, anyExit: true)).Contains("package:");
+            var installedPkg = await InstalledPanelPackageAsync(adb, d, ct);
+            var installed = installedPkg is not null;
             _missingApp = installed ? _missingApp.Where(x => x != d).ToArray() : _missingApp.Union([d]).ToArray();
             if (!installed) { Report($"{d}: the PhoneBox app is not installed (Settings › General › Install the phone app)"); continue; }
             if (!keyed) await ReadKeyAsync(adb, d, ct);
@@ -857,7 +854,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             foreach (var d in devices.Where(d => !_homeSet.Contains(d) && !unreachable.Contains(d)))
             {
                 // Android answers a refusal with exit code 1; that must not end the round for the other phones and keep-awake.
-                var r = await Adb(adb, ["-s", d, "shell", "cmd", "package", "set-home-activity", HomeAlias], ct, anyExit: true);
+                var pkg = await InstalledPanelPackageAsync(adb, d, ct) ?? UsbLink.Package;
+                var r = await Adb(adb, ["-s", d, "shell", "cmd", "package", "set-home-activity", UsbLink.HomeAliasFor(pkg)], ct, anyExit: true);
                 if (!r.Contains("Success")) continue; // the app has not enabled its home entry yet; try again shortly
                 _homeSet.Add(d);
                 log.LogInformation("{Device}: PhoneBox is now the home app", d);
@@ -929,26 +927,48 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     /// once the key provider is known to be the app's own. An app from before the key has no provider: it can't use
     /// USB until it is updated, which the settings page offers once it knows the app's version.
     /// </summary>
+    private static async Task<string?> InstalledPanelPackageAsync(string adb, string d, CancellationToken ct)
+    {
+        foreach (var pkg in UsbLink.Packages)
+        {
+            if ((await Adb(adb, ["-s", d, "shell", "pm", "path", pkg], ct, anyExit: true)).Contains("package:"))
+                return pkg;
+        }
+        return null;
+    }
+
+    private async Task StartPanelAsync(string adb, string device, CancellationToken ct, string[]? extras = null)
+    {
+        var pkg = await InstalledPanelPackageAsync(adb, device, ct) ?? UsbLink.Package;
+        var args = new List<string> { "-s", device, "shell", "am", "start", "-n", UsbLink.PanelActivityFor(pkg) };
+        if (extras is { Length: > 0 }) args.AddRange(extras);
+        await Adb(adb, args, ct);
+    }
+
     private async Task ReadKeyAsync(string adb, string d, CancellationToken ct)
     {
         if (usb is null) return;
         _keyTriedAt[d] = Environment.TickCount64;
-        var dump = await Adb(adb, ["-s", d, "shell", "dumpsys", "package", UsbLink.Package], ct, anyExit: true);
-        var key = UsbLink.OwnsKeyProvider(dump)
-            ? UsbLink.ParseKey(await Adb(adb, ["-s", d, "shell", "content", "query", "--uri", UsbLink.KeyUri], ct, anyExit: true))
-            : null;
-        if (key is not null)
+        foreach (var pkg in UsbLink.Packages)
         {
-            await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUri, "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: true);
+            var dump = await Adb(adb, ["-s", d, "shell", "dumpsys", "package", pkg], ct, anyExit: true);
+            if (!UsbLink.OwnsKeyProvider(dump)) continue;
+            var key = UsbLink.ParseKey(await Adb(adb, ["-s", d, "shell", "content", "query", "--uri", UsbLink.KeyUriFor(pkg)], ct, anyExit: true));
+            if (key is null) continue;
+            await Adb(adb, ["-s", d, "shell", "content", "insert", "--uri", UsbLink.PinUriFor(pkg), "--bind", $"fp:s:{usb.Pin}"], ct, anyExit: true);
             usb.SetKey(d, key);
             _oldApp.Remove(d);
             return;
         }
+        // Fall through to legacy "too old / missing provider" handling using whichever dump we can get.
+        var oldDump = await Adb(adb, ["-s", d, "shell", "dumpsys", "package", UsbLink.Package], ct, anyExit: true);
+        if (string.IsNullOrWhiteSpace(oldDump) || oldDump.Contains("Unable to find package", StringComparison.Ordinal))
+            oldDump = await Adb(adb, ["-s", d, "shell", "dumpsys", "package", UsbLink.LegacyPackage], ct, anyExit: true);
         usb.Forget(d);
         if (!_oldApp.Add(d)) return;
         log.LogWarning("{Device}: the PhoneBox app on the phone is too old for this agent's USB connection; update it from the settings page", d);
         // it can't report its version over USB any more, so the update check takes it from here
-        if (UsbLink.ParseVersionName(dump) is { } version) UpdateService.AppVersion ??= version;
+        if (UsbLink.ParseVersionName(oldDump) is { } version) UpdateService.AppVersion ??= version;
     }
 
     private bool KeyAskedRecently(string d, long window) =>
