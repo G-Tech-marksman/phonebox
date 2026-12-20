@@ -151,7 +151,18 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
-    public void PickManagerApkAndAgentExePreferVersionedThenDownloadsFallback()
+    public void ManagerApkLocalNameIncludesVersion()
+    {
+        var r = new UpdateService.Release("1.0.2", "https://example/r", null, null, null,
+            ManagerApk: "https://example/PhoneBox-Server-Manager.apk");
+        Assert.Equal("PhoneBox-Server-Manager-1.0.2.apk", UpdateService.ManagerApkLocalName(r));
+        var plain = new UpdateService.Release("downloads", "https://example/r", null, null, null,
+            ManagerApk: "https://example/PhoneBox-Server-Manager.apk");
+        Assert.Equal("PhoneBox-Server-Manager.apk", UpdateService.ManagerApkLocalName(plain));
+    }
+
+    [Fact]
+    public void PickManagerApkPrefersManagerTagThenDownloadsOverGtechBundle()
     {
         using var doc = JsonDocument.Parse("""
             [
@@ -172,13 +183,104 @@ public sealed class UpdateRepoTests
                   { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/48-mgr.apk" },
                   { "name": "PhoneBoxAgent-0.9.29-gtech.48-win-x64.exe", "browser_download_url": "https://example/48-agent.exe" }
                 ]
+              },
+              {
+                "tag_name": "manager-v1.0.1",
+                "draft": false,
+                "html_url": "https://example/r/mgr101",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/101-mgr.apk" }
+                ]
+              },
+              {
+                "tag_name": "manager-v1.0.2",
+                "draft": false,
+                "html_url": "https://example/r/mgr102",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/102-mgr.apk" }
+                ]
               }
             ]
             """);
-        Assert.Equal("v0.9.29-gtech.48", UpdateService.PickManagerApkRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        // Manager app channel wins over agent gtech tags that still ship a Manager APK.
+        Assert.Equal("manager-v1.0.2", UpdateService.PickManagerApkRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("1.0.2", UpdateService.SelectAssets(UpdateService.PickManagerApkRelease(doc.RootElement)!.Value, "win-x64").Version);
+        Assert.Equal("https://example/102-mgr.apk", UpdateService.SelectAssets(UpdateService.PickManagerApkRelease(doc.RootElement)!.Value, "win-x64").ManagerApk);
+        // Agent EXE still prefers versioned PhoneBox releases.
         Assert.Equal("v0.9.29-gtech.48", UpdateService.PickAgentExeRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
-        Assert.Equal("https://example/48-mgr.apk", UpdateService.SelectAssets(UpdateService.PickManagerApkRelease(doc.RootElement)!.Value, "win-x64").ManagerApk);
         Assert.Equal("https://example/48-agent.exe", UpdateService.SelectAssets(UpdateService.PickAgentExeRelease(doc.RootElement)!.Value, "win-x64").AgentExe);
+    }
+
+    [Fact]
+    public void PickPanelExePrefersVersionedThenDownloads()
+    {
+        using var doc = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/dl-panel.exe" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.46",
+                "draft": false,
+                "html_url": "https://example/r/46",
+                "assets": [
+                  { "name": "PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", "browser_download_url": "https://example/46-panel.exe" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.46", UpdateService.PickPanelExeRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
+        var picked = UpdateService.SelectAssets(UpdateService.PickPanelExeRelease(doc.RootElement)!.Value, "win-x64");
+        Assert.Equal("https://example/46-panel.exe", picked.PanelExe);
+        Assert.Equal("46-panel.exe", UpdateService.PanelExeLocalName(picked));
+        var plain = new UpdateService.Release("0.9.29-gtech.46", "https://example/r", null, null, null,
+            PanelExe: "https://example/PhoneBoxPanel.exe");
+        Assert.Equal("PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", UpdateService.PanelExeLocalName(plain));
+    }
+
+    [Fact]
+    public void PickManagerApkFallsBackToDownloadsThenGtech()
+    {
+        using var onlyDl = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/dl-mgr.apk" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.48",
+                "draft": false,
+                "html_url": "https://example/r/48",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/48-mgr.apk" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("downloads", UpdateService.PickManagerApkRelease(onlyDl.RootElement)!.Value.GetProperty("tag_name").GetString());
+
+        using var onlyGtech = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v0.9.29-gtech.48",
+                "draft": false,
+                "html_url": "https://example/r/48",
+                "assets": [
+                  { "name": "PhoneBox-Server-Manager.apk", "browser_download_url": "https://example/48-mgr.apk" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("v0.9.29-gtech.48", UpdateService.PickManagerApkRelease(onlyGtech.RootElement)!.Value.GetProperty("tag_name").GetString());
     }
 
     [Fact]

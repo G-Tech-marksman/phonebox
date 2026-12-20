@@ -20,33 +20,43 @@ h1 { font-size: 18px; margin: 0 0 6px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; max-width: 520px; margin: 0 auto; }
 .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
 label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
-input { font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+input[type=text], input[type=password], input[type=number] {
+  font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit;
+}
+.check { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; font-size: 13.5px; color: var(--text); }
+.check input { width: 18px; height: 18px; }
 .btn { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); padding: 10px 14px; cursor: pointer; color: inherit; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 .btn.danger { color: var(--danger); }
-.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .server { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .server:last-child { border-bottom: 0; }
 .meta { flex: 1; min-width: 0; }
 .name { font-weight: 600; }
 .addr { color: var(--muted); font-size: 13px; }
+.saved { color: var(--accent); font-size: 12px; margin-top: 2px; }
 .err { color: var(--danger); font-size: 13px; min-height: 1.2em; }
 .note { font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+.section { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 8px; }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>PhoneBox Server Manager</h1>
-  <p class="lead">Offline launcher: stores servers in this browser, then opens each agent’s <code>/manager</code> on port 1766 (same-origin login there). Prefer bookmarking <code>http://&lt;host&gt;:1766/manager</code> on a reachable PC when you can.</p>
+  <p class="lead">Add servers, optionally save Settings username/password on this device, then <b>Open</b>. Default port <b>1766</b>.</p>
   <div id="list"></div>
   <p id="empty" class="lead">No servers yet.</p>
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
-  <div class="field"><label for="name">Name (optional)</label><input id="name" maxlength="64"></div>
-  <div class="field"><label for="host">Host / IP</label><input id="host" placeholder="192.168.1.220 or vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div class="section">Add server</div>
+  <div class="field"><label for="name">Name (optional)</label><input id="name" type="text" maxlength="64"></div>
+  <div class="field"><label for="host">Host / IP</label><input id="host" type="text" placeholder="192.168.1.220 or vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="field"><label for="port">Port</label><input id="port" type="number" value="1766" min="1" max="65535"></div>
+  <div class="section">Settings sign-in (optional)</div>
+  <div class="field"><label for="user">Username</label><input id="user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+  <div class="field"><label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password"></div>
+  <label class="check"><input id="saveCreds" type="checkbox" checked> Save username &amp; password on this device</label>
   <p class="err" id="err"></p>
   <button class="btn primary" type="button" id="add">Add server</button>
-  <p class="note">Credentials are never stored here. Opening a server navigates to that host so the Settings session cookie stays same-origin (no cross-origin CORS login on plain HTTP).</p>
+  <p class="note">Saved credentials are stored only on this phone (obfuscated). They are used to auto sign-in when you Open a server.</p>
 </div>
 <script>
 const KEY = 'pb-manager-servers';
@@ -59,29 +69,88 @@ if (!Array.isArray(servers)) servers = [];
 function save() { try { localStorage.setItem(KEY, JSON.stringify(servers)); } catch (_) {} }
 function portOf(p) { const n = parseInt(p, 10); return Number.isFinite(n) && n >= 1 && n <= 65535 ? n : 1766; }
 function uid() { return (crypto.randomUUID && crypto.randomUUID()) || ('s' + Date.now().toString(36)); }
+function hasBridge() { return !!(window.PhoneBoxApp && PhoneBoxApp.openServer); }
+
+function loadNativeCreds(host, port) {
+  try {
+    if (!(window.PhoneBoxApp && PhoneBoxApp.loadCredentials)) return { u: '', p: '', saved: false };
+    const raw = PhoneBoxApp.loadCredentials(host, String(port)) || '';
+    if (!raw) return { u: '', p: '', saved: false };
+    const j = JSON.parse(raw);
+    return { u: (j.u || '').trim(), p: j.p || '', saved: !!(j.u || '').trim() };
+  } catch (_) {
+    return { u: '', p: '', saved: false };
+  }
+}
+
+function persistCreds(host, port, user, pass, doSave) {
+  if (!(window.PhoneBoxApp)) return;
+  if (doSave && user) {
+    if (PhoneBoxApp.saveCredentials) PhoneBoxApp.saveCredentials(host, String(port), user, pass || '');
+  } else if (!doSave && PhoneBoxApp.clearCredentials) {
+    PhoneBoxApp.clearCredentials(host, String(port));
+  }
+}
+
+function fillCredFields(host, port) {
+  const c = loadNativeCreds(host, port);
+  $('user').value = c.u;
+  $('pass').value = c.p;
+  $('saveCreds').checked = c.saved || $('saveCreds').checked;
+}
+
+function openServer(s) {
+  const user = $('user').value.trim();
+  const pass = $('pass').value;
+  const doSave = $('saveCreds').checked;
+  persistCreds(s.host, s.port, user, pass, doSave);
+  if (hasBridge()) {
+    PhoneBoxApp.openServer(s.host, String(s.port), s.name || '', user, pass);
+    return;
+  }
+  const payload = encodeURIComponent(JSON.stringify(servers.map(({ name, host, port }) => ({ name, host, port }))));
+  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host;
+  location.href = `http://${host}:${s.port}/manager#${HASH}=${payload}`;
+}
 
 function render() {
   const box = $('list');
   box.replaceChildren();
   $('empty').hidden = servers.length > 0;
   for (const s of servers) {
+    const c = loadNativeCreds(s.host, s.port);
     const row = document.createElement('div');
     row.className = 'server';
     const meta = document.createElement('div');
     meta.className = 'meta';
-    meta.innerHTML = `<div class="name"></div><div class="addr"></div>`;
+    meta.innerHTML = `<div class="name"></div><div class="addr"></div><div class="saved"></div>`;
     meta.querySelector('.name').textContent = s.name || s.host;
     meta.querySelector('.addr').textContent = `${s.host}:${s.port}`;
+    meta.querySelector('.saved').textContent = c.saved ? 'Saved sign-in' : '';
+    meta.onclick = () => {
+      $('name').value = s.name || '';
+      $('host').value = s.host;
+      $('port').value = String(s.port);
+      fillCredFields(s.host, s.port);
+    };
     const open = document.createElement('button');
     open.className = 'btn primary'; open.type = 'button'; open.textContent = 'Open';
     open.onclick = () => {
-      const payload = encodeURIComponent(JSON.stringify(servers.map(({ name, host, port }) => ({ name, host, port }))));
-      const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host;
-      location.href = `http://${host}:${s.port}/manager#${HASH}=${payload}`;
+      const hostMatch = $('host').value.trim().toLowerCase() === String(s.host).toLowerCase()
+        && portOf($('port').value) === s.port;
+      if (!hostMatch || !$('user').value.trim()) fillCredFields(s.host, s.port);
+      openServer(s);
     };
     const del = document.createElement('button');
     del.className = 'btn danger'; del.type = 'button'; del.textContent = 'Remove';
-    del.onclick = () => { servers = servers.filter(x => x.id !== s.id); save(); render(); };
+    del.onclick = () => {
+      if (window.PhoneBoxApp && PhoneBoxApp.clearCredentials) {
+        PhoneBoxApp.clearCredentials(s.host, String(s.port));
+      }
+      servers = servers.filter(x => x.id !== s.id);
+      save();
+      render();
+    };
     row.append(meta, open, del);
     box.append(row);
   }
@@ -92,15 +161,20 @@ $('add').onclick = () => {
   const host = $('host').value.trim();
   const port = portOf($('port').value);
   const name = $('name').value.trim();
+  const user = $('user').value.trim();
+  const pass = $('pass').value;
+  const doSave = $('saveCreds').checked;
   if (!host) { $('err').textContent = 'Host is required'; return; }
   if (servers.some(s => s.host.toLowerCase() === host.toLowerCase() && s.port === port)) {
     $('err').textContent = 'Already listed'; return;
   }
   servers.push({ id: uid(), name, host, port });
   save();
+  persistCreds(host, port, user, pass, doSave);
   $('host').value = '';
   $('name').value = '';
   $('port').value = '1766';
+  // keep user/pass if they want to reuse; clear if saved for that host only
   render();
 };
 render();

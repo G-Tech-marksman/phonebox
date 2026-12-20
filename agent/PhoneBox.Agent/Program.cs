@@ -551,6 +551,13 @@ app.MapGet("/api/update/agent-exe", async (UpdateService upd, CancellationToken 
         return Results.BadRequest(new { error = error ?? "download failed" });
     return Results.File(path, "application/vnd.microsoft.portable-executable", fileName);
 });
+app.MapGet("/api/update/panel-exe", async (UpdateService upd, CancellationToken ct) =>
+{
+    var (path, fileName, error) = await upd.PreparePanelExeDownloadAsync(ct);
+    if (error is not null || path is null || fileName is null)
+        return Results.BadRequest(new { error = error ?? "download failed" });
+    return Results.File(path, "application/vnd.microsoft.portable-executable", fileName);
+});
 // Settings › Updates: install a PhoneBoxAgent-*-*.zip from this PC, with upload % then restart.
 app.MapPost("/api/update/upload", async (HttpRequest req, UpdateService upd) =>
 {

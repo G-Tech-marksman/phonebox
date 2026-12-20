@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="apk_cache" path="updates/" />
+    <cache-path name="dl_cache" path="downloads/" />
+    <external-cache-path name="apk_ext_cache" path="updates/" />
+    <external-cache-path name="dl_ext_cache" path="downloads/" />
+</paths>

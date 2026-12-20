@@ -2,4 +2,50 @@
 <resources>
     <string name="app_name">PhoneBox Server Manager</string>
     <color name="ic_bg">#0F9D8A</color>
+
+    <string name="app_version_label">v%1$s</string>
+    <string name="downloads_title">DOWNLOADS</string>
+    <string name="downloads_show">Downloads</string>
+    <string name="downloads_hide">Hide downloads</string>
+    <string name="check_all_updates">Check all</string>
+    <string name="check_app_update">Check</string>
+    <string name="download_app_update">Download</string>
+    <string name="dl_manager_title">Server Manager (this app)</string>
+    <string name="dl_phone_title">Phone app (desk panel)</string>
+    <string name="dl_exe_title">Windows agent EXE</string>
+    <string name="dl_panel_title">Windows panel EXE</string>
+    <string name="dl_tap_check">Tap Check for the latest version</string>
+    <string name="dl_checking">Checking…</string>
+    <string name="dl_up_to_date">Up to date (v%1$s)</string>
+    <string name="dl_available">Update available: v%1$s</string>
+    <string name="dl_found">Latest: v%1$s</string>
+    <string name="dl_downloading">Downloading… %1$d%%</string>
+    <string name="download_pct">%1$d%%</string>
+    <string name="dl_ready_install">Download complete — opening installer…</string>
+    <string name="dl_ready_file">Download complete — %1$s</string>
+    <string name="dl_err_check">Could not check for updates</string>
+    <string name="dl_err_download">Could not download</string>
+    <string name="dl_err_install">Could not open the installer</string>
+    <string name="allow_unknown_apps">Allow installs from this app, then tap Download again</string>
+
+    <string name="checking_app_update">Checking for updates…</string>
+    <string name="app_update_available">Update available: v%1$s</string>
+    <string name="app_up_to_date_fmt">Up to date (v%1$s)</string>
+    <string name="downloading_app_update">Downloading update…</string>
+    <string name="downloading_app_pct">Downloading… %1$d%%</string>
+    <string name="installing_app_update">Download complete — opening installer…</string>
+    <string name="err_check_app_update">Could not check for updates</string>
+    <string name="err_download_app_update">Could not download the update</string>
+    <string name="err_install_app_update">Could not open the installer</string>
+
+    <string name="menu">Menu</string>
+    <string name="servers">Servers</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing from server…</string>
+    <string name="side_menu_title">SETTINGS</string>
+    <string name="my_servers">My servers</string>
+    <string name="sign_out">Sign out</string>
+    <string name="signed_out">Signed out</string>
+    <string name="signing_in_title">Signing in…</string>
+    <string name="err_auto_login">Could not auto sign-in — check username/password</string>
 </resources>

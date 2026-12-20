@@ -2,6 +2,84 @@
 
 ## Unreleased
 
+## Server Manager 1.0.6 — 2026-12-20
+
+**Stay in sync with the agent Settings UI**
+- Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
+- Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
+
+## Server Manager 1.0.5 — 2026-12-19
+
+**Windows Panel EXE in Downloads**
+- Downloads hub includes **Windows panel (EXE)** alongside Manager, Phone APK, and Agent EXE.
+
+## 0.9.29-gtech.56 — 2026-12-19
+
+**Updates: Windows Panel EXE**
+- Settings › Updates adds Check / Download for portable **PhoneBoxPanel.exe** (same pattern as agent EXE).
+- Stable downloads asset: `downloads/PhoneBoxPanel.exe`.
+
+## Server Manager 1.0.4 — 2026-12-19
+
+**Downloads collapsed by default**
+- Home **Downloads** section is hidden until you tap **Downloads**; tap **Hide downloads** to collapse again.
+
+## Server Manager 1.0.3 — 2026-12-19
+
+**Downloads hub + fresh Manager APK**
+- Home screen Downloads: Server Manager, Phone app (desk panel), and Windows agent — each with Check / Download and a progress bar.
+- Website Manager Download no longer reuses a stale cached APK when Check already showed 1.0.x (agent gtech.55).
+
+## 0.9.29-gtech.55 — 2026-12-19
+
+**Updates: fresh Manager APK download**
+- Settings › Updates Download for Phone manager re-fetches when the GitHub URL changes (no more serving an old cached `PhoneBox-Server-Manager.apk`).
+- Saved filename includes the Manager version (e.g. `PhoneBox-Server-Manager-1.0.2.apk`).
+
+## 0.9.29-gtech.54 — 2026-12-19
+
+**Updates: Manager APK uses Manager channel**
+- Settings › Updates picks Server Manager from `manager-v*` / `downloads`, not the newest agent `gtech.N` that still bundles an old Manager APK.
+- Website Check/Download now follows Manager **1.0.x** (e.g. 1.0.2).
+
+## Server Manager 1.0.2 — 2026-12-19
+
+**Save username/password + in-app Settings menu**
+- Launcher can save Settings username/password per server on this device (obfuscated).
+- **Open** launches a native Settings shell with side menu; auto sign-in when credentials are saved.
+- App version **1.0.2**.
+
+## Server Manager 1.0.1 — 2026-12-19
+
+**Previous WebView manager + version / update**
+- Restores the original PhoneBox Server Manager (embedded HTML launcher → agent `/manager`).
+- App version **1.0.1** shown in the header.
+- **Check update** / **Download update** with in-app progress bar and percentage; then opens the installer.
+- Version channel: `downloads/PhoneBox-Server-Manager.version` + `downloads/PhoneBox-Server-Manager.apk`.
+
+## 0.9.29-gtech.53 — 2026-12-19
+
+**Server Manager: show version + self-update**
+- Home screen shows **v0.9.29-gtech.N** and Check / Download & install for the latest `PhoneBox-Server-Manager.apk` from GitHub releases.
+
+## 0.9.29-gtech.52 — 2026-12-19
+
+**Server Manager: website left menu**
+- **Manage** shows the real Settings **left menu** (desktop layout) so you browse Pages / Updates / Wi-Fi / … like the website first page.
+- Phone CSS that collapsed the nav into a horizontal strip is overridden in the app WebView.
+
+## 0.9.29-gtech.51 — 2026-12-19
+
+**Server Manager: full Settings + side menu**
+- **Manage** opens the real Settings UI for that agent with a native side menu (Pages, Shortcuts, Rules, Webhooks, General, Wi-Fi, Updates, Users, Advanced) — same sections as the website.
+- Website’s own sidebar is hidden; the app drawer drives navigation.
+
+## 0.9.29-gtech.50 — 2026-12-19
+
+**Native PhoneBox Server Manager**
+- Android **Server Manager** app is native in-app management (server list, sign-in, status, updates, downloads) — no WebView / HTML Settings website.
+- Talks to agent Settings APIs over HTTP with a session cookie; download buttons open the system browser.
+
 ## 0.9.29-gtech.49 — 2026-12-19
 
 **Updates: separate downloads (like phone APK)**

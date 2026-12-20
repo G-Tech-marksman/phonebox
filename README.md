@@ -51,6 +51,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 | [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Desk panel APK (`apk-manual-pair-3124`) — install name **PhoneBox** |
 | [PhoneBox Server Manager APK](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk) | Separate app — install name **PhoneBox Server Manager** (remote multi-server control) |
 | [Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable filename for the latest fork Windows agent (portable) |
+| [Windows panel EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe) | Stable filename for the latest fork Windows desk panel (portable) |
 | [Phone remote manager (HTML)](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html) | Offline multi-server launcher — open on the phone, then jump to each PC’s `/manager` |
 | [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |

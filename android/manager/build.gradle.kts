@@ -14,8 +14,13 @@ android {
         applicationId = "net.oxog.phonebox.servermanager"
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.9.29-gtech.47"
+        // App version counter independent of agent gtech.N
+        versionCode = 106
+        versionName = "1.0.6"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -56,4 +61,5 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.core:core-ktx:1.13.1")
 }
