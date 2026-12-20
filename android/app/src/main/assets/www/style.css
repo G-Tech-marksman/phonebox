@@ -1394,6 +1394,25 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-name { max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-docker { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-docker .w-title { color: #38bdf8; }
+.w-hyperv { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.w-hyperv .w-title { color: #a78bfa; }
+.hv-count { color: var(--muted); font-weight: 600; }
+.hv-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
+.hv-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; font-size: 14px; }
+.hv-row:active, .hv-row.open { background: rgba(255, 255, 255, .06); }
+.hv-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+.hv-row.ok .hv-dot { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
+.hv-row.warn .hv-dot { background: #f59e0b; }
+.hv-row.off { color: var(--muted); }
+.hv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hv-name small { color: var(--muted); font-size: 11.5px; }
+.hv-stat { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.hv-row.ok .hv-stat { color: #86efac; }
+.hv-acts { display: flex; gap: 8px; padding: 2px 6px 6px 22px; }
+.hv-btn { flex: 1; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: var(--text); border-radius: 9px; padding: 7px 0; font: inherit; font-size: 13px; font-weight: 600; }
+.hv-btn.danger { color: #fca5a5; border-color: rgba(239, 68, 68, .4); }
+.hv-btn.go { color: #86efac; border-color: rgba(34, 197, 94, .4); }
+.hv-list > * { flex-shrink: 0; }
 .w-bmc { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-bmc .w-title { color: #94a3b8; }
 .bmc-count { color: var(--muted); font-weight: 600; }

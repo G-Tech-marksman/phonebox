@@ -127,6 +127,7 @@ AddMonitor<UpdateService>(builder.Services);
 AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
+AddMonitor<HyperVMonitor>(builder.Services);
 AddMonitor<BmcMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
@@ -1067,6 +1068,12 @@ app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>
     Results.Json(new { snapshot = await docker.SnapshotAsync(ct), control = docker.ControlAllowed() }));
 app.MapPost("/api/docker/{id}/{action}", async (string id, string action, DockerMonitor docker) =>
     await docker.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// Hyper-V VMs (Windows): name + on/off (and related states). Start/stop only if a widget allows it.
+app.MapGet("/api/hyperv", async (HyperVMonitor hyperv, CancellationToken ct) =>
+    Results.Json(new { snapshot = await hyperv.SnapshotAsync(ct), control = hyperv.ControlAllowed() }));
+app.MapPost("/api/hyperv/{id}/{action}", async (string id, string action, HyperVMonitor hyperv) =>
+    await hyperv.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
 // BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
 app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>

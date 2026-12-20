@@ -79,7 +79,7 @@
         const t = byId[id], seen = {};
         return { appearance: null, id, title: t.title, icon: t.icon, enabled: true, idleSec: null, widgets: t.widgets.map((w) => {
           const n = (seen[w.type] = (seen[w.type] || 0) + 1);
-          const control = w.type === 'docker' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
+          const control = w.type === 'docker' || w.type === 'hyperv' || /^obs(-|$)/.test(w.type) ? { control: true } : {};
           return { ...w, id: n === 1 ? w.type : `${w.type}-${n}`, options: { ...(w.options || {}), ...control } };
         }) };
       }),
@@ -283,6 +283,17 @@
   function docker() {
     const live = containers.map((c) => c.state === 'running' && c.cpu != null ? { ...c, cpu: Math.max(0.1, c.cpu * (0.8 + Math.random() * 0.4)) } : c);
     return { snapshot: { available: true, error: null, containers: live, updated: now() } };
+  }
+
+  // Hyper-V VMs for the Hyper-V widget demo
+  const hyperVms = [
+    { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', name: 'web-prod', state: 'running', status: 'Operating normally', uptime: '2.04:12:08' },
+    { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', name: 'db-lab', state: 'running', status: 'Operating normally', uptime: '05:41:02' },
+    { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', name: 'build-agent', state: 'off', status: 'Operating normally', uptime: null },
+    { id: 'dddddddd-dddd-dddd-dddd-dddddddddddd', name: 'win11-dev', state: 'paused', status: 'Operating normally', uptime: '00:22:15' },
+  ];
+  function hyperv() {
+    return { snapshot: { available: true, error: null, vms: hyperVms.map((v) => ({ ...v })), updated: now() } };
   }
 
   // made-up calendar around the current time: one meeting is on now
@@ -659,6 +670,7 @@
     }
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
+    if (path === '/api/hyperv') return json({ ...hyperv(), control: allows(await config(), (t) => t === 'hyperv') });
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
     if (path === '/api/discord') {
       const c = await config();
@@ -854,6 +866,16 @@
       if (!c) return json({ error: 'unknown container' }, 400);
       if (c && action === 'stop') Object.assign(c, { state: 'exited', status: 'Exited (0) 1 second ago', cpu: null, mem: null, health: null });
       if (c && (action === 'start' || action === 'restart')) Object.assign(c, { state: 'running', status: 'Up 1 second', cpu: 2, mem: '40MiB', health: null });
+      return json({ ok: true });
+    }
+    if (path.startsWith('/api/hyperv/') && method === 'POST') {
+      const [, , , id, action] = path.split('/');
+      if (!allows(await config(), (t) => t === 'hyperv')) return json({ error: "starting and stopping VMs is turned off in the widget's settings" }, 400);
+      if (!['start', 'stop', 'restart'].includes(action)) return json({ error: 'unknown action' }, 400);
+      const v = hyperVms.find((x) => x.id === id || x.name === id);
+      if (!v) return json({ error: 'unknown VM' }, 400);
+      if (action === 'stop') Object.assign(v, { state: 'off', uptime: null });
+      if (action === 'start' || action === 'restart') Object.assign(v, { state: 'running', status: 'Operating normally', uptime: '00:00:01' });
       return json({ ok: true });
     }
     if (path === '/api/work') return json(work());

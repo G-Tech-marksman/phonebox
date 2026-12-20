@@ -605,6 +605,19 @@ test('docker widget clears loading state when filtered or stopped containers yie
   await expect(page.locator('.w-docker .empty')).toHaveText('No containers match "missing"');
 });
 
+test('hyperv widget lists VM names with on/off and handles empty filters', async ({ page }) => {
+  await layout(page, [widget('hyperv', { title: 'Hyper-V', stopped: true })]);
+  await expect(page.locator('.w-hyperv .w-title')).toContainText('Hyper-V');
+  await expect(page.locator('.w-hyperv .hv-name').first()).toContainText('web-prod');
+  await expect(page.locator('.w-hyperv .hv-stat').first()).toHaveText('On');
+
+  await layout(page, [widget('hyperv', { title: 'Hyper-V', filter: 'build', stopped: false })]);
+  await expect(page.locator('.w-hyperv .empty')).toHaveText('No running VMs (1 off)');
+
+  await layout(page, [widget('hyperv', { title: 'Hyper-V', filter: 'missing', stopped: false })]);
+  await expect(page.locator('.w-hyperv .empty')).toHaveText('No VMs match "missing"');
+});
+
 test('the charge guard serves the battery the phone reports', async ({ page }) => {
   await layout(page, [widget('clock')]);
   // the panel posts the demo phone's battery (82 %) a few seconds after boot; /api/charge must serve the report

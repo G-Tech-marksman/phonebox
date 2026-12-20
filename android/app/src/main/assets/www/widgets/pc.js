@@ -1715,6 +1715,89 @@ W.docker = {
   },
 };
 
+const hvStateLabel = (state) => {
+  switch (String(state || '').toLowerCase()) {
+    case 'running': return tp('On');
+    case 'off': return tp('Off');
+    case 'paused': return tp('Paused');
+    case 'saved': return tp('Saved');
+    case 'starting': return tp('Starting');
+    case 'stopping': return tp('Stopping');
+    default: return state || '—';
+  }
+};
+
+W.hyperv = {
+  needs: ['tick'],
+  create(box, { o }) {
+    const filter = String(o.filter || '').toLowerCase();
+    let data = null, open = null, busy = null, lastKey = '';
+    const list = h('div', 'hv-list'), head = h('div', 'w-title', o.title || en('Hyper-V'), h('span', 'hv-count'));
+    box.append(head, list);
+    const act = async (v, action) => {
+      haptic();
+      busy = v.id; render(true);
+      try {
+        const r = await fetch(`${API}/hyperv/${encodeURIComponent(v.id)}/${action}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) toast(j.error || tpv(action === 'stop' ? 'Could not stop {name}' : action === 'start' ? 'Could not start {name}' : 'Could not restart {name}', { name: v.name }), 'err');
+        else toast(`${v.name}: ${tp(action === 'stop' ? 'stopped' : action === 'start' ? 'started' : 'restarted')}`, 'ok');
+      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); }
+      busy = null; open = null;
+      await load(); render(true);
+    };
+    const load = async () => { try { data = await api('/hyperv'); } catch (_) {} };
+    const render = (force = false) => {
+      const snap = data?.snapshot;
+      const matched = (snap?.vms || []).filter((v) => !filter || v.name.toLowerCase().includes(filter));
+      const items = o.stopped === false ? matched.filter((v) => v.state === 'running') : matched;
+      const key = JSON.stringify([!!data, snap?.available, snap?.error, snap?.updated === 0, matched.length, items, data?.control, open, busy, box.clientHeight]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      const running = items.filter((v) => v.state === 'running').length;
+      head.querySelector('.hv-count').textContent = snap?.available && (!snap.error || matched.length) ? ` ${running}/${matched.length}` : '';
+      if (!data || (!snap?.updated && !snap?.error)) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!snap.available || (snap.error && !items.length)) {
+        list.replaceChildren(h('div', 'empty', snap.error || tp('Hyper-V is not available')));
+        return;
+      }
+      if (!items.length) {
+        const msg = matched.length
+          ? tpv('No running VMs ({n} off)', { n: matched.length })
+          : filter ? tpv('No VMs match "{filter}"', { filter: o.filter }) : tp('No virtual machines');
+        list.replaceChildren(h('div', 'empty', msg));
+        return;
+      }
+      list.replaceChildren(...items.map((v) => {
+        const st = v.state === 'running' ? 'ok'
+          : v.state === 'paused' || v.state === 'saved' || v.state === 'starting' || v.state === 'stopping' ? 'warn'
+          : 'off';
+        const sub = [v.status, v.state === 'running' && v.uptime ? v.uptime : ''].filter(Boolean).join(' · ');
+        const row = h('div', 'hv-row ' + st + (open === v.id ? ' open' : ''),
+          h('span', 'hv-dot'),
+          h('span', 'hv-name', v.name, sub ? h('small', null, ' ' + sub) : null),
+          h('span', 'hv-stat', busy === v.id ? '…' : hvStateLabel(v.state)));
+        row.addEventListener('click', () => {
+          if (!data.control) { toast(tp('Turn on "Allow start / stop" in the widget settings on the PC')); return; }
+          haptic(); open = open === v.id ? null : v.id; render(true);
+        });
+        if (open !== v.id) return row;
+        const btn = (label, action, cls = '') => {
+          const b = h('button', 'hv-btn ' + cls, label);
+          b.addEventListener('click', (e) => { e.stopPropagation(); act(v, action); });
+          return b;
+        };
+        const acts = v.state === 'running'
+          ? [btn('↻ ' + tp('Restart'), 'restart'), btn('■ ' + tp('Stop'), 'stop', 'danger')]
+          : [btn('▶ ' + tp('Start'), 'start', 'go')];
+        return h('div', 'hv-wrap', row, h('div', 'hv-acts', ...acts));
+      }));
+    };
+    const tick = every(5000, async () => { await load(); render(); });
+    return { update: () => { tick(); render(); } };
+  },
+};
+
 // The computer's installed applications (macOS): search, tap one to open it (or bring it forward) on the computer.
 // The phone only sends the app's id; the agent opens apps from its own scan.
 W.apps = {
