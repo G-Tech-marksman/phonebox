@@ -125,7 +125,11 @@ header .ver { color: var(--muted); font-size: 12px; }
       <div id="serverList"></div>
       <p class="muted" id="serverEmpty" hidden>No servers yet — add one below.</p>
       <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
-      <h2 style="font-size:15px;margin:0 0 10px">Add server</h2>
+      <div style="display:flex;align-items:center;gap:8px;margin:0 0 10px">
+        <h2 style="font-size:15px;margin:0;flex:1">Add server</h2>
+        <button class="btn" type="button" id="toggleAdd" aria-expanded="false" aria-controls="addForm" style="min-height:36px;padding:6px 10px">Show</button>
+      </div>
+      <div id="addForm" hidden>
       <div class="field"><label for="srvName">Name (optional)</label><input id="srvName" type="text" placeholder="Home PC" maxlength="64" autocomplete="off"></div>
       <div class="field"><label for="srvHost">Host / IP</label><input id="srvHost" type="text" placeholder="192.168.1.220 or vpn.example.com" required autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="field"><label for="srvPort">Port</label><input id="srvPort" type="number" min="1" max="65535" value="1766" required></div>
@@ -135,6 +139,7 @@ header .ver { color: var(--muted); font-size: 12px; }
         Switching servers navigates to that host so the Settings session cookie stays same-origin.
         Credentials are never stored in the server list or URL.
       </p>
+      </div>
     </section>
 
     <section id="viewDownloads" class="card hidden" style="margin-top:12px">
@@ -303,6 +308,14 @@ function setTab(name) {
   }
 }
 
+function setAddFormOpen(open) {
+  $('addForm').hidden = !open;
+  $('toggleAdd').textContent = open ? 'Hide' : 'Show';
+  $('toggleAdd').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('toggleAdd').onclick = () => setAddFormOpen($('addForm').hidden);
+setAddFormOpen(false);
+
 $('addBtn').onclick = () => {
   $('addErr').textContent = '';
   const host = $('srvHost').value.trim();
@@ -318,6 +331,7 @@ $('addBtn').onclick = () => {
   $('srvHost').value = '';
   $('srvName').value = '';
   $('srvPort').value = String(DEFAULT_PORT);
+  setAddFormOpen(false);
   renderServers();
 };
 
