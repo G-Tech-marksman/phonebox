@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.75 — 2026-12-20
+
+**Panel pulls widget UI from the agent after Updates**
+- After Settings › Updates installs a new agent, a paired **PhoneBox Panel** syncs widget JS/CSS from the agent (`/api/panel-www`) into `%LOCALAPPDATA%\PhoneBox\panel-assets`.
+- File → **Reconnect all** re-checks and reloads; no separate Panel EXE install needed for new/changed widgets.
+- Bundled Panel www remains the offline fallback.
+
 ## 0.9.29-gtech.74 — 2026-12-20
 
 **Server drives: size, SSD/HDD, health**

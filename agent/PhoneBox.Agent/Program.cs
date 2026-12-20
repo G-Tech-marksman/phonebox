@@ -683,6 +683,33 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
     };
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
 });
+// Desk Panel (PhoneBoxPanel) syncs widget UI from the agent after Settings › Updates — same embedded www as /panel/.
+app.MapGet("/api/panel-www", () =>
+{
+    var files = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceNames()
+        .Where(n => n.StartsWith("www/", StringComparison.Ordinal))
+        .Select(n => n["www/".Length..])
+        .Where(f => System.Text.RegularExpressions.Regex.IsMatch(f, @"^(widgets/)?[A-Za-z0-9_.-]+$"))
+        .OrderBy(f => f, StringComparer.Ordinal)
+        .ToList();
+    return Results.Json(new { version = AppPaths.Version, files });
+});
+app.MapGet("/api/panel-www/{*file}", (string file) =>
+{
+    if (string.IsNullOrEmpty(file) || file.Contains("..", StringComparison.Ordinal)
+        || !System.Text.RegularExpressions.Regex.IsMatch(file, @"^(widgets/)?[A-Za-z0-9_.-]+$"))
+        return Results.NotFound();
+    var type = Path.GetExtension(file) switch
+    {
+        ".html" => "text/html; charset=utf-8",
+        ".js" => "text/javascript; charset=utf-8",
+        ".css" => "text/css; charset=utf-8",
+        _ => "application/octet-stream",
+    };
+    return AppPaths.Resource("www/" + file) is { } s
+        ? Results.Stream(s, type)
+        : Results.NotFound();
+});
 app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Results.Stream(s, "image/x-icon") : Results.NotFound());
 
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).

@@ -16,6 +16,12 @@ internal static class WwwAssets
     /// <summary>Directory that contains index.html (…/www).</summary>
     public static string? Resolve()
     {
+        // Prefer www synced from a paired agent (Settings › Updates) over a stale sibling folder next to the EXE.
+        var synced = PanelWwwSync.AssetsWwwDir;
+        if (!string.IsNullOrEmpty(PanelWwwSync.CurrentStamp())
+            && File.Exists(Path.Combine(synced, "index.html")))
+            return synced;
+
         foreach (var dir in CandidateDirs())
         {
             if (File.Exists(Path.Combine(dir, "index.html")))
@@ -46,9 +52,7 @@ internal static class WwwAssets
         }
         catch { /* ignore */ }
 
-        list.Add(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PhoneBox", "panel-assets", "assets", "www"));
+        list.Add(PanelWwwSync.AssetsWwwDir);
         return list;
     }
 

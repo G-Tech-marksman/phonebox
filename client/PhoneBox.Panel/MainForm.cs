@@ -400,6 +400,7 @@ public sealed class MainForm : Form
 
     private async Task ReloadAllAsync()
     {
+        // Soft reload of layouts/config; use Reconnect all to re-sync widget JS from the agent.
         foreach (var pane in _panes.Values)
         {
             try
