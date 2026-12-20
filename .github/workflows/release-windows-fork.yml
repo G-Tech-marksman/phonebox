@@ -51,6 +51,15 @@ jobs:
           -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
           -o out-agent --nologo
+      - name: Publish Hyper-V helper (win-x64)
+        run: >
+          dotnet publish agent/PhoneBox.HyperVHelper -c Release
+          -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
+          -o out-agent --nologo
+      - name: Ensure helper EXE present
+        shell: bash
+        run: test -f out-agent/PhoneBoxHyperVHelper.exe
       - name: Build panel (win-x64 Go)
         shell: bash
         run: |

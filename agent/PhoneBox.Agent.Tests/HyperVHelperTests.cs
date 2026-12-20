@@ -19,5 +19,25 @@ public class HyperVHelperTests
         Assert.Equal("PhoneBox.HyperV", HyperVHelper.PipeName);
         Assert.Equal("phone-box-helper", HyperVHelper.ServiceName);
         Assert.Equal("PhoneBoxHyperVHelper", HyperVHelper.TaskName);
+        Assert.Equal("PhoneBoxHyperVHelper.exe", HyperVHelper.DedicatedHelperExeName);
     }
+
+    [Theory]
+    [InlineData(@"C:\PhoneBox\PhoneBoxHyperVHelper.exe", @"C:\PhoneBox\PhoneBoxHyperVHelper.exe")]
+    [InlineData(@"C:\Program Files\PhoneBox\PhoneBoxHyperVHelper.exe", @"""C:\Program Files\PhoneBox\PhoneBoxHyperVHelper.exe""")]
+    [InlineData(@"C:\PhoneBox\PhoneBoxAgent.exe", @"C:\PhoneBox\PhoneBoxAgent.exe --hyperv-helper")]
+    [InlineData(@"C:\Program Files\PhoneBox\PhoneBoxAgent.exe", @"""C:\Program Files\PhoneBox\PhoneBoxAgent.exe"" --hyperv-helper")]
+    public void ServiceBinPathQuotesAndArgs(string exe, string expected)
+        => Assert.Equal(expected, HyperVHelper.ServiceBinPath(exe));
+
+    [Theory]
+    [InlineData(@"CommandLine=""C:\app\PhoneBoxAgent.exe"" --hyperv-helper", true)]
+    [InlineData(@"C:\app\PhoneBoxAgent.exe --hyperv-helper", true)]
+    [InlineData(@"C:\app\PhoneBoxAgent.exe --hyperv-helper-install", false)]
+    [InlineData(@"C:\app\PhoneBoxAgent.exe --hyperv-helper-start", false)]
+    [InlineData(@"C:\app\PhoneBoxAgent.exe --hyperv-helper-uninstall", false)]
+    [InlineData(@"C:\app\PhoneBoxAgent.exe", false)]
+    [InlineData("", false)]
+    public void LegacyHelperCommandLineIsExactToken(string cl, bool expected)
+        => Assert.Equal(expected, HyperVHelper.IsLegacyHelperCommandLine(cl));
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.95 — 2026-12-20
+
+**Hyper-V: dedicated PhoneBoxHyperVHelper.exe**
+- Windows service **phone-box-helper** now runs a separate helper EXE (not the tray agent).
+- Fixes install/start killing the live helper: stray cleanup only matches `--hyperv-helper`, never `-install`/`-start`/`-uninstall`.
+- Start no longer kills a healthy pipe before restarting the service.
+
 ## 0.9.29-gtech.94 — 2026-12-20
 
 **Hyper-V helper: classic Windows ServiceBase**

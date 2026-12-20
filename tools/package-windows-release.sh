@@ -23,9 +23,17 @@ dotnet publish "$root/agent/PhoneBox.Agent" -c Release \
   -p:TargetFrameworks='net10.0-windows10.0.19041.0%3Bnet10.0' \
   -p:Version="$VER" -o "$WIN_OUT" --nologo
 
+echo "==> Publish dedicated Hyper-V helper $VER"
+dotnet publish "$root/agent/PhoneBox.HyperVHelper" -c Release \
+  -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:EnableWindowsTargeting=true \
+  -p:Version="$VER" -o "$WIN_OUT" --nologo
+
 exe="$WIN_OUT/PhoneBoxAgent.exe"
+helper="$WIN_OUT/PhoneBoxHyperVHelper.exe"
 notices="$WIN_OUT/THIRD-PARTY-NOTICES.txt"
 [[ -f "$exe" ]] || { echo "missing $exe" >&2; exit 1; }
+[[ -f "$helper" ]] || { echo "missing $helper" >&2; exit 1; }
 [[ -f "$notices" ]] || { echo "missing $notices" >&2; exit 1; }
 
 # Bundle LibreHardwareMonitor portable build next to the agent (CPU/GPU sensors on Windows).
@@ -74,6 +82,7 @@ if [[ -n "$ISCC" ]]; then
   echo "==> Inno Setup installer via Wine ($ISCC)"
   export WINEPREFIX WINEARCH=win64 WINEDLLOVERRIDES="mscoree,mshtml="
   wine_exe="Z:${exe}"
+  wine_helper="Z:${helper}"
   wine_notices="Z:${notices}"
   wine_out="Z:${OUT}"
   wine_iss="Z:${root}/packaging/windows/PhoneBox.iss"
@@ -81,6 +90,7 @@ if [[ -n "$ISCC" ]]; then
   wine "$ISCC" \
     "/DAppVersion=$VER" \
     "/DSourceExe=$wine_exe" \
+    "/DSourceHelperExe=$wine_helper" \
     "/DSourceNotices=$wine_notices" \
     "/DSourceLhmDir=$wine_lhm" \
     "/DOutDir=$wine_out" \

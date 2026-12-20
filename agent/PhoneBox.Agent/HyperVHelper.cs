@@ -9,8 +9,9 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// LocalSystem Hyper-V helper: Windows service <c>phone-box-helper</c> runs
-/// <c>PhoneBoxAgent.exe --hyperv-helper</c> so Get-VM works without UAC. The tray agent
+/// <c>PhoneBoxHyperVHelper.exe</c> (dedicated) so Get-VM works without UAC. The tray agent
 /// talks to it over a named pipe; Settings installs the service once (UAC).
+/// Falls back to <c>PhoneBoxAgent.exe --hyperv-helper</c> when the dedicated EXE is missing.
 /// </summary>
 public static class HyperVHelper
 {
@@ -20,6 +21,7 @@ public static class HyperVHelper
     public const string ServiceDisplayName = "PhoneBox Hyper-V Helper";
     /// <summary>Legacy scheduled task from gtech.88–.91 — removed on install.</summary>
     public const string TaskName = "PhoneBoxHyperVHelper";
+    public const string DedicatedHelperExeName = "PhoneBoxHyperVHelper.exe";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -35,11 +37,29 @@ public static class HyperVHelper
             ?? Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent");
     }
 
+    /// <summary>Dedicated helper beside the agent, or agent EXE for legacy <c>--hyperv-helper</c>.</summary>
+    public static string HelperExePath()
+    {
+        var agent = AgentExePath();
+        var dir = Path.GetDirectoryName(agent);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            var dedicated = Path.Combine(dir, DedicatedHelperExeName);
+            if (File.Exists(dedicated)) return dedicated;
+        }
+        var besideBase = Path.Combine(AppContext.BaseDirectory, DedicatedHelperExeName);
+        if (File.Exists(besideBase)) return besideBase;
+        return agent;
+    }
+
+    public static bool UsesDedicatedHelper() =>
+        Path.GetFileName(HelperExePath()).Equals(DedicatedHelperExeName, StringComparison.OrdinalIgnoreCase);
+
     public static string HelperLogPath()
     {
         try
         {
-            var dir = Path.GetDirectoryName(AgentExePath());
+            var dir = Path.GetDirectoryName(HelperExePath()) ?? Path.GetDirectoryName(AgentExePath());
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
                 return Path.Combine(dir, "hyperv-helper.log");
         }
@@ -64,7 +84,9 @@ public static class HyperVHelper
             serviceState = svc,
             readyMarker = File.Exists(ReadyMarkerPath()),
             task = TaskName,
-            exe = AgentExePath(),
+            exe = HelperExePath(),
+            agentExe = AgentExePath(),
+            dedicated = UsesDedicatedHelper(),
             log = HelperLogPath(),
             lastLog,
             hint = running
@@ -194,10 +216,10 @@ public static class HyperVHelper
     public static int InstallElevated()
     {
         if (!OperatingSystem.IsWindows()) return 2;
-        var exe = AgentExePath();
-        if (!File.Exists(exe))
+        var helperExe = HelperExePath();
+        if (!File.Exists(helperExe))
         {
-            Log("install: missing exe " + exe);
+            Log("install: missing helper exe " + helperExe);
             return 3;
         }
         try
@@ -208,8 +230,8 @@ public static class HyperVHelper
             KillStrayHelpers(exceptPid: Environment.ProcessId);
             Thread.Sleep(400);
 
-            var binPath = ServiceBinPath(exe);
-            Log("install: binPath=" + binPath);
+            var binPath = ServiceBinPath(helperExe);
+            Log("install: helper=" + helperExe + " dedicated=" + UsesDedicatedHelper() + " binPath=" + binPath);
             if (ServiceInstalled())
             {
                 var cfg = RunTool("sc.exe", ["config", ServiceName, "binPath=", binPath, "start=", "auto", "obj=", "LocalSystem"]);
@@ -241,11 +263,22 @@ public static class HyperVHelper
         }
     }
 
-    /// <summary>sc.exe ImagePath: quote exe only when the path contains spaces.</summary>
-    internal static string ServiceBinPath(string exe) =>
-        exe.Contains(' ', StringComparison.Ordinal)
-            ? "\"" + exe + "\" --hyperv-helper"
-            : exe + " --hyperv-helper";
+    /// <summary>
+    /// sc.exe ImagePath. Dedicated <c>PhoneBoxHyperVHelper.exe</c> needs no args (ServiceBase under SCM).
+    /// Legacy agent path appends <c>--hyperv-helper</c>. Quote the exe only when the path contains spaces.
+    /// </summary>
+    internal static string ServiceBinPath(string helperExe)
+    {
+        // Path.GetFileName is OS-sensitive; Windows install paths must parse on Linux CI too.
+        var normalized = helperExe.Replace('\\', '/');
+        var dedicated = normalized.EndsWith("/" + DedicatedHelperExeName, StringComparison.OrdinalIgnoreCase)
+                        || normalized.Equals(DedicatedHelperExeName, StringComparison.OrdinalIgnoreCase);
+        if (dedicated)
+            return helperExe.Contains(' ', StringComparison.Ordinal) ? "\"" + helperExe + "\"" : helperExe;
+        return helperExe.Contains(' ', StringComparison.Ordinal)
+            ? "\"" + helperExe + "\" --hyperv-helper"
+            : helperExe + " --hyperv-helper";
+    }
 
     private static bool CreateService(string binPath)
     {
@@ -268,6 +301,12 @@ public static class HyperVHelper
         {
             Log("start: service not installed");
             return 3;
+        }
+        // Do not kill a healthy helper — that was racing with Start and leaving the pipe dead.
+        if (IsRunning())
+        {
+            Log("start: pipe already up (skip kill)");
+            return 0;
         }
         KillStrayHelpers(exceptPid: Environment.ProcessId);
         Thread.Sleep(300);
@@ -536,32 +575,40 @@ public static class HyperVHelper
         return "UNKNOWN";
     }
 
-    /// <summary>Kill other PhoneBoxAgent processes started with --hyperv-helper (stuck pipe owners).</summary>
+    /// <summary>
+    /// Kill stuck pipe owners: dedicated <c>PhoneBoxHyperVHelper</c> processes, and legacy
+    /// <c>PhoneBoxAgent.exe --hyperv-helper</c> only (never -install / -start / -uninstall).
+    /// </summary>
     private static void KillStrayHelpers(int exceptPid)
     {
         try
         {
+            foreach (var p in Process.GetProcessesByName("PhoneBoxHyperVHelper"))
+            {
+                try
+                {
+                    if (p.Id == exceptPid) continue;
+                    Log("cleanup: killing dedicated helper pid=" + p.Id);
+                    p.Kill(entireProcessTree: true);
+                    p.WaitForExit(5000);
+                }
+                catch (Exception ex)
+                {
+                    Log("cleanup: kill dedicated pid=" + p.Id + " " + ex.Message);
+                }
+            }
+
             foreach (var p in Process.GetProcessesByName("PhoneBoxAgent"))
             {
                 try
                 {
                     if (p.Id == exceptPid) continue;
-                    string? cmd = null;
-                    try
-                    {
-                        // Best-effort: Windows WMI not always available; match by process start + pipe busy survivors.
-                        cmd = p.MainModule?.FileName;
-                    }
-                    catch { /* access denied for SYSTEM-owned from user — elevated install can kill */ }
-
-                    // Elevated installer can kill SYSTEM helpers; match any PhoneBoxAgent that isn't the tray
-                    // by checking command line via WMIC when available.
                     var wmic = RunTool("wmic.exe",
                     [
                         "process", "where", "ProcessId=" + p.Id, "get", "CommandLine", "/VALUE",
                     ]);
                     var cl = wmic.Out ?? "";
-                    if (!cl.Contains("--hyperv-helper", StringComparison.OrdinalIgnoreCase))
+                    if (!IsLegacyHelperCommandLine(cl))
                         continue;
                     Log("cleanup: killing stray helper pid=" + p.Id + " cmd=" + Trunc(cl));
                     p.Kill(entireProcessTree: true);
@@ -577,6 +624,21 @@ public static class HyperVHelper
         {
             Log("cleanup: KillStrayHelpers " + ex.Message);
         }
+    }
+
+    /// <summary>
+    /// True only for the legacy pipe host arg <c>--hyperv-helper</c>, not install/start/uninstall.
+    /// </summary>
+    internal static bool IsLegacyHelperCommandLine(string commandLine)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine)) return false;
+        // Whole-token match: "--hyperv-helper" must not be a prefix of -install/-start/-uninstall.
+        foreach (var raw in commandLine.Split([' ', '\t', '\r', '\n', '"', '='], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (raw.Equals("--hyperv-helper", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static async Task<string> HandleLineAsync(string? line)
