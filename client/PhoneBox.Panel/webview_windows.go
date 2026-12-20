@@ -3,6 +3,8 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/jchv/go-webview2"
 )
 
@@ -11,7 +13,7 @@ func openWebView(url string) error {
 		Debug:     false,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "PhoneBox Panel v" + appVersion(),
+			Title:  fmt.Sprintf("PhoneBox Panel #%d", appCounter()),
 			Width:  1180,
 			Height: 780,
 			Center: true,

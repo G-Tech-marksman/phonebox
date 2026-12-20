@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -19,6 +20,8 @@ const defaultGithubRepo = "G-Tech-marksman/phonebox"
 const defaultGithubBranch = "main"
 const stablePanelExeURL = "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe"
 const stablePanelVersionURL = "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.version"
+
+// PhoneBoxPanel.version on the downloads channel is the monotonic Panel counter (integer).
 
 type UpdateSettings struct {
 	GithubRepo   string `json:"githubRepo"`
@@ -35,18 +38,40 @@ type UpdateSettingsPublic struct {
 }
 
 type UpdateCheck struct {
-	Current     string `json:"current"`
-	Latest      string `json:"latest"`
-	Tag         string `json:"tag,omitempty"`
-	Branch      string `json:"branch,omitempty"`
-	Newer       bool   `json:"newer"`
-	AssetName   string `json:"assetName,omitempty"`
-	Size        int64  `json:"size,omitempty"`
-	HtmlURL     string `json:"htmlUrl,omitempty"`
-	DownloadURL string `json:"downloadUrl,omitempty"`
-	Hint        string `json:"hint"`
-	TokenSet    bool   `json:"tokenSet"`
-	Repo        string `json:"repo"`
+	Current        string `json:"current"`
+	Latest         string `json:"latest"`
+	CurrentCounter int    `json:"currentCounter"`
+	LatestCounter  int    `json:"latestCounter"`
+	Tag            string `json:"tag,omitempty"`
+	Branch         string `json:"branch,omitempty"`
+	Newer          bool   `json:"newer"`
+	AssetName      string `json:"assetName,omitempty"`
+	Size           int64  `json:"size,omitempty"`
+	HtmlURL        string `json:"htmlUrl,omitempty"`
+	DownloadURL    string `json:"downloadUrl,omitempty"`
+	Hint           string `json:"hint"`
+	TokenSet       bool   `json:"tokenSet"`
+	Repo           string `json:"repo"`
+}
+
+// parsePanelCounter reads a monotonic Panel counter from a downloads/.version body or tag label.
+func parsePanelCounter(raw string) int {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimPrefix(s, "v")
+	s = strings.TrimPrefix(s, "V")
+	if n, err := strconv.Atoi(s); err == nil && n > 0 {
+		return n
+	}
+	// Fallback: last numeric run (e.g. 0.9.29-gtech.67 → 67).
+	parts := strings.FieldsFunc(s, func(r rune) bool {
+		return r == '.' || r == '-' || r == '_' || r == '+'
+	})
+	for i := len(parts) - 1; i >= 0; i-- {
+		if n, err := strconv.Atoi(parts[i]); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 0
 }
 
 func (a *App) settingsPath() string {
@@ -230,11 +255,13 @@ func (a *App) resolveStableDownloadsRelease() (ghRelease, bool) {
 	}
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
 	ver := strings.TrimSpace(string(body))
-	if ver == "" {
+	counter := parsePanelCounter(ver)
+	if counter < 1 {
 		return ghRelease{}, false
 	}
 	rel := ghRelease{
-		TagName: "v" + strings.TrimPrefix(ver, "v"),
+		// TagName carries the counter for downloads-channel updates.
+		TagName: strconv.Itoa(counter),
 		HTMLURL: "https://github.com/G-Tech-marksman/phonebox/releases/tag/downloads",
 	}
 	rel.Assets = append(rel.Assets, struct {
@@ -352,51 +379,67 @@ func (a *App) fetchReleaseByTag(owner, name, tag, token string) (ghRelease, erro
 
 func (a *App) checkPanelUpdate() (UpdateCheck, error) {
 	settings := a.loadUpdateSettings()
-	current := appVersion()
+	currentCounter := appCounter()
+	currentLabel := strconv.Itoa(currentCounter)
+	if currentCounter < 1 {
+		currentLabel = appVersion()
+	}
 	rel, err := a.resolveLatestPanelRelease(settings)
 	if err != nil {
 		return UpdateCheck{
-			Current:  current,
-			Hint:     err.Error(),
-			TokenSet: strings.TrimSpace(settings.GithubToken) != "",
-			Repo:     settings.GithubRepo,
-			Branch:   settings.GithubBranch,
+			Current:        currentLabel,
+			CurrentCounter: currentCounter,
+			Hint:           err.Error(),
+			TokenSet:       strings.TrimSpace(settings.GithubToken) != "",
+			Repo:           settings.GithubRepo,
+			Branch:         settings.GithubBranch,
 		}, err
 	}
-	latest := versionFromPanelTag(rel.TagName)
+	latestCounter := parsePanelCounter(rel.TagName)
+	if latestCounter < 1 {
+		latestCounter = parsePanelCounter(versionFromPanelTag(rel.TagName))
+	}
+	latestLabel := strconv.Itoa(latestCounter)
+	if latestCounter < 1 {
+		latestLabel = versionFromPanelTag(rel.TagName)
+	}
 	assetName, size, browserURL, _, ok := pickPanelExeAsset(rel)
 	if !ok {
 		return UpdateCheck{}, fmt.Errorf("release has no EXE asset")
 	}
-	newer := compareVersions(latest, current) > 0
+	newer := latestCounter > currentCounter
 	branchNote := settings.GithubBranch
 	if strings.TrimSpace(rel.TargetCommitish) != "" {
 		branchNote = strings.TrimPrefix(strings.TrimSpace(rel.TargetCommitish), "refs/heads/")
 	}
-	hint := fmt.Sprintf("Latest on GitHub is %s (v%s). This panel is v%s.", rel.TagName, latest, current)
-	if newer {
-		hint = fmt.Sprintf("Update available: v%s (%s). You have v%s.", latest, rel.TagName, current)
-	} else if compareVersions(latest, current) == 0 {
-		hint = fmt.Sprintf("Up to date — GitHub latest is %s.", rel.TagName)
+	hint := fmt.Sprintf("Latest Panel counter is #%d. This panel is #%d.", latestCounter, currentCounter)
+	if latestCounter < 1 || currentCounter < 1 {
+		hint = fmt.Sprintf("Could not compare counters (latest=%q current=%q).", latestLabel, currentLabel)
+	} else if newer {
+		hint = fmt.Sprintf("Update available: #%d (you have #%d).", latestCounter, currentCounter)
+	} else if latestCounter == currentCounter {
+		hint = fmt.Sprintf("Up to date — Panel counter #%d.", currentCounter)
 	} else {
-		hint = fmt.Sprintf("This panel (v%s) is newer than GitHub latest (v%s).", current, latest)
+		hint = fmt.Sprintf("This panel (#%d) is newer than published (#%d).", currentCounter, latestCounter)
 	}
-	if branchNote != "" {
+	if branchNote != "" && !strings.EqualFold(rel.HTMLURL, "https://github.com/G-Tech-marksman/phonebox/releases/tag/downloads") {
 		hint += fmt.Sprintf(" Release target: %s.", branchNote)
 	}
 	return UpdateCheck{
-		Current:     current,
-		Latest:      latest,
-		Tag:         rel.TagName,
-		Branch:      branchNote,
-		Newer:       newer,
-		AssetName:   assetName,
-		Size:        size,
-		HtmlURL:     rel.HTMLURL,
-		DownloadURL: browserURL,
-		Hint:        hint,
-		TokenSet:    strings.TrimSpace(settings.GithubToken) != "",
-		Repo:        settings.GithubRepo,
+		Current:        currentLabel,
+		Latest:         latestLabel,
+		CurrentCounter: currentCounter,
+		LatestCounter:  latestCounter,
+		Tag:            rel.TagName,
+		Branch:         branchNote,
+		Newer:          newer,
+		AssetName:      assetName,
+		Size:           size,
+		HtmlURL:        rel.HTMLURL,
+		DownloadURL:    browserURL,
+		Hint:           hint,
+		TokenSet:       strings.TrimSpace(settings.GithubToken) != "",
+		Repo:           settings.GithubRepo,
 	}, nil
 }
 
@@ -456,7 +499,14 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 	if err != nil {
 		return fail(err)
 	}
-	latest := versionFromPanelTag(rel.TagName)
+	latestCounter := parsePanelCounter(rel.TagName)
+	if latestCounter < 1 {
+		latestCounter = parsePanelCounter(versionFromPanelTag(rel.TagName))
+	}
+	latest := strconv.Itoa(latestCounter)
+	if latestCounter < 1 {
+		latest = versionFromPanelTag(rel.TagName)
+	}
 	assetName, size, browserURL, apiURL, ok := pickPanelExeAsset(rel)
 	if !ok {
 		return fail(fmt.Errorf("release has no EXE asset"))
@@ -472,12 +522,12 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 	}
 
 	a.setUpdateProgress(UpdateProgress{
-		Active:   true,
-		Stage:    "downloading",
-		Percent:  0,
-		Total:    size,
-		Version:  latest,
-		Message:  fmt.Sprintf("Downloading v%s…", latest),
+		Active:  true,
+		Stage:   "downloading",
+		Percent: 0,
+		Total:   size,
+		Version: latest,
+		Message: fmt.Sprintf("Downloading Panel #%s…", latest),
 	})
 
 	req, err := http.NewRequest(http.MethodGet, downloadURL, nil)
@@ -521,11 +571,11 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 		Percent: 0,
 		Total:   total,
 		Version: latest,
-		Message: fmt.Sprintf("Downloading v%s…", latest),
+		Message: fmt.Sprintf("Downloading Panel #%s…", latest),
 	})
 
 	dir := exeDir()
-	versionedName := fmt.Sprintf("PhoneBoxPanel-v%s.exe", latest)
+	versionedName := fmt.Sprintf("PhoneBoxPanel-%s.exe", latest)
 	if !strings.HasSuffix(strings.ToLower(assetName), ".exe") {
 		assetName = versionedName
 	}
@@ -560,7 +610,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 				Bytes:   written,
 				Total:   tot,
 				Version: latest,
-				Message: fmt.Sprintf("Downloading v%s… %d%%", latest, int(pct+0.5)),
+				Message: fmt.Sprintf("Downloading Panel #%s… %d%%", latest, int(pct+0.5)),
 			})
 		},
 	}
@@ -586,7 +636,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 		Bytes:   written,
 		Total:   total,
 		Version: latest,
-		Message: fmt.Sprintf("Downloaded v%s — preparing install…", latest),
+		Message: fmt.Sprintf("Downloaded Panel #%s — preparing install…", latest),
 	})
 
 	// Keep a versioned copy next to the EXE.
@@ -597,18 +647,19 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 	}
 
 	result := map[string]any{
-		"ok":        true,
-		"version":   latest,
-		"tag":       rel.TagName,
-		"path":      outPath,
-		"size":      written,
+		"ok":      true,
+		"version": latest,
+		"counter": latestCounter,
+		"tag":     rel.TagName,
+		"path":    outPath,
+		"size":    written,
 		"assetName": assetName,
 		"expected":  size,
 		"applied":   false,
 	}
 
 	if !apply || runtime.GOOS != "windows" {
-		result["hint"] = fmt.Sprintf("Downloaded v%s to %s. Run that EXE to use the new version.", latest, filepath.Base(outPath))
+		result["hint"] = fmt.Sprintf("Downloaded Panel #%s to %s. Run that EXE to use the new version.", latest, filepath.Base(outPath))
 		// Clean tmp if we already have versioned copy.
 		if outPath != tmpPath {
 			_ = os.Remove(tmpPath)
@@ -627,7 +678,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 
 	exePath, err := os.Executable()
 	if err != nil {
-		result["hint"] = fmt.Sprintf("Downloaded v%s. Could not locate running EXE — open %s manually.", latest, filepath.Base(outPath))
+		result["hint"] = fmt.Sprintf("Downloaded Panel #%s. Could not locate running EXE — open %s manually.", latest, filepath.Base(outPath))
 		a.setUpdateProgress(UpdateProgress{
 			Active: false, Stage: "done", Percent: 100, Bytes: written, Total: total, Version: latest, Message: result["hint"].(string),
 		})
@@ -656,7 +707,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 		tmpPath, exePath, outPath, outPath,
 		sessionsJSON, sessionsJSON, phoneboxJSON, phoneboxJSON, exePath)
 	if err := os.WriteFile(batPath, []byte(bat), 0o700); err != nil {
-		result["hint"] = fmt.Sprintf("Downloaded v%s to %s. Could not write apply script — run the new EXE manually.", latest, filepath.Base(outPath))
+		result["hint"] = fmt.Sprintf("Downloaded Panel #%s to %s. Could not write apply script — run the new EXE manually.", latest, filepath.Base(outPath))
 		a.setUpdateProgress(UpdateProgress{
 			Active: false, Stage: "done", Percent: 100, Bytes: written, Total: total, Version: latest, Message: result["hint"].(string),
 		})
@@ -666,7 +717,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 	cmd := exec.Command("cmd", "/C", "start", "", batPath)
 	cmd.Dir = dir
 	if err := cmd.Start(); err != nil {
-		result["hint"] = fmt.Sprintf("Downloaded v%s to %s. Start apply-panel-update.bat manually after closing this app.", latest, filepath.Base(outPath))
+		result["hint"] = fmt.Sprintf("Downloaded Panel #%s to %s. Start apply-panel-update.bat manually after closing this app.", latest, filepath.Base(outPath))
 		a.setUpdateProgress(UpdateProgress{
 			Active: false, Stage: "done", Percent: 100, Bytes: written, Total: total, Version: latest, Message: result["hint"].(string),
 		})
@@ -675,7 +726,7 @@ func (a *App) downloadPanelUpdate(apply bool) (map[string]any, error) {
 
 	result["applied"] = true
 	result["restarting"] = true
-	result["hint"] = fmt.Sprintf("Installing v%s and restarting…", latest)
+	result["hint"] = fmt.Sprintf("Installing Panel #%s and restarting…", latest)
 	a.setUpdateProgress(UpdateProgress{
 		Active:  false,
 		Stage:   "done",
@@ -778,11 +829,12 @@ func (a *App) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	info, err := a.checkPanelUpdate()
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{
-			"error":   err.Error(),
-			"current": info.Current,
-			"hint":    info.Hint,
-			"tokenSet": info.TokenSet,
-			"repo":    info.Repo,
+			"error":          err.Error(),
+			"current":        info.Current,
+			"currentCounter": info.CurrentCounter,
+			"hint":           info.Hint,
+			"tokenSet":       info.TokenSet,
+			"repo":           info.Repo,
 		})
 		return
 	}

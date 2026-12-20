@@ -44,13 +44,17 @@ echo "  $OUT/LibreHardwareMonitor.zip"
 
 echo "==> Build Windows panel (Go WebView2 rail shell) $VER"
 printf '%s\n' "$VER" > "$root/client/PhoneBox.Panel/VERSION"
+panel_counter="$(tr -d '[:space:]' <"$root/client/PhoneBox.Panel/COUNTER")"
+[[ "$panel_counter" =~ ^[0-9]+$ ]] || { echo "invalid Panel COUNTER" >&2; exit 1; }
 "$root/client/PhoneBox.Panel/build-windows.sh" "$PANEL_OUT/PhoneBoxPanel.exe"
 panel_exe="$PANEL_OUT/PhoneBoxPanel.exe"
 [[ -f "$panel_exe" ]] || { echo "missing $panel_exe" >&2; exit 1; }
 cp -f "$panel_exe" "$OUT/PhoneBoxPanel-$VER-win-x64.exe"
+printf '%s\n' "$panel_counter" > "$OUT/PhoneBoxPanel.version"
 (cd "$PANEL_OUT" && zip -qr "$OUT/PhoneBoxPanel-$VER-win-x64.zip" PhoneBoxPanel.exe)
-echo "  $OUT/PhoneBoxPanel-$VER-win-x64.exe"
+echo "  $OUT/PhoneBoxPanel-$VER-win-x64.exe (counter #$panel_counter)"
 echo "  $OUT/PhoneBoxPanel-$VER-win-x64.zip"
+echo "  $OUT/PhoneBoxPanel.version"
 
 # Inno Setup installer via Wine when available (agent only)
 ISCC=""

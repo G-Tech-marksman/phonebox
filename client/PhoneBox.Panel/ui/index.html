@@ -846,8 +846,9 @@
     <div class="modal" style="width:min(480px,100%)">
       <h2 id="update-title">Update settings</h2>
       <p class="hint" style="margin:0">
-        Check / Download prefers the stable <code style="font-family:var(--mono);font-size:0.78rem">downloads/PhoneBoxPanel.exe</code> channel,
-        then tagged releases with a Panel EXE. Installing an update <strong>clears all sessions</strong> — use Backup first if needed.
+        Check / Download compares the Panel <strong>counter</strong> on
+        <code style="font-family:var(--mono);font-size:0.78rem">downloads/PhoneBoxPanel.version</code>
+        (integer). Installing an update <strong>clears all sessions</strong> — use Backup first if needed.
       </p>
       <div class="fields">
         <label>GitHub repository
@@ -1759,11 +1760,13 @@
     async function checkPanelUpdate() {
       state.updateBusy = true
       renderUpdateButtons()
-      setUpdateStatus('Checking GitHub for PhoneBoxPanel / downloads channel…')
+      setUpdateStatus('Checking Panel counter on downloads channel…')
       try {
         const info = await api('/api/update/check')
         state.updateInfo = info
-        setUpdateStatus(info.hint || `Latest v${info.latest} (you have v${info.current})`, info.newer ? 'ok' : '')
+        const cur = info.currentCounter ?? info.current
+        const lat = info.latestCounter ?? info.latest
+        setUpdateStatus(info.hint || `Latest #${lat} (you have #${cur})`, info.newer ? 'ok' : '')
       } catch (e) {
         state.updateInfo = null
         const msg = e.message || String(e)
@@ -1787,8 +1790,8 @@
         clearInterval(progressTimer)
         progressTimer = null
         await pollUpdateProgressOnce()
-        setUpdateProgressUI(100, true, result.hint || `Downloaded v${result.version}`)
-        setUpdateStatus(result.hint || `Downloaded v${result.version}`, 'ok')
+        setUpdateProgressUI(100, true, result.hint || `Downloaded Panel #${result.version}`)
+        setUpdateStatus(result.hint || `Downloaded Panel #${result.version}`, 'ok')
         if (result.restarting) {
           setUpdateStatus(result.hint || 'Installing and restarting…', 'ok')
         }
@@ -2138,11 +2141,12 @@
     async function loadVersion() {
       try {
         const data = await api('/api/version')
-        const label = data.version ? `v${data.version}` : ''
+        const counter = Number(data.counter) || 0
+        const label = counter > 0 ? `#${counter}` : (data.version ? `v${data.version}` : '')
         const el = document.getElementById('app-version')
         const sub = document.getElementById('app-version-sub')
         if (el) el.textContent = label
-        if (sub) sub.textContent = label || 'portable'
+        if (sub) sub.textContent = counter > 0 ? `build ${counter}` : (label || 'portable')
         const product = state.mode === 'phonebox' ? 'Phonebox' : 'System Gauges'
         if (label) document.title = `PhoneBox ${product} ${label}`
         else document.title = `PhoneBox ${product}`

@@ -33,4 +33,8 @@ Requires Go 1.24+ (cross-compiles `GOOS=windows`). Target PC needs WebView2 Ever
 | `phonebox-www/` | Desk widgets (built from Android `www` + `ehd-bridge.js`) |
 | `*.go` | Local HTTP API, pair/claim, agent proxy, updater |
 
-Version: see `VERSION`.
+## Version counter
+
+- `COUNTER` — monotonic integer used by **Update → Check for updates** (compare + report).
+- `VERSION` — optional human label (e.g. `0.9.29-gtech.67`).
+- Stable channel file `downloads/PhoneBoxPanel.version` publishes the **counter** only.

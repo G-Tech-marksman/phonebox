@@ -29,14 +29,30 @@ var phoneboxWwwFS embed.FS
 //go:embed VERSION
 var versionFile string
 
+//go:embed COUNTER
+var counterFile string
+
 const defaultSessionCount = 1
 const maxSessions = 50
 const pollEvery = 2 * time.Second
 const httpTimeout = 2500 * time.Millisecond
 
+// appCounter is the monotonic Panel build counter used for update checks.
+func appCounter() int {
+	n, err := strconv.Atoi(strings.TrimSpace(counterFile))
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
+}
+
+// appVersion is a human label (marketing / release tag). Update compare uses appCounter().
 func appVersion() string {
 	v := strings.TrimSpace(versionFile)
 	if v == "" {
+		if c := appCounter(); c > 0 {
+			return strconv.Itoa(c)
+		}
 		return "0.0.0"
 	}
 	return v
@@ -787,6 +803,7 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"name":             "PhoneBox Panel",
 			"version":          appVersion(),
+			"counter":          appCounter(),
 			"sessions":         count,
 			"phoneboxSessions": phoneCount,
 			"max":              maxSessions,
@@ -822,7 +839,7 @@ func main() {
 		}
 	}()
 
-	fmt.Printf("PhoneBox Panel v%s\nUI: %s\nSessions file: %s\nPhonebox file: %s\n", appVersion(), url, app.dataPath, app.phoneboxPath())
+	fmt.Printf("PhoneBox Panel #%d (%s)\nUI: %s\nSessions file: %s\nPhonebox file: %s\n", appCounter(), appVersion(), url, app.dataPath, app.phoneboxPath())
 	if err := openUI(url); err != nil {
 		fmt.Fprintf(os.Stderr, "could not open UI automatically: %v\nOpen %s manually.\n", err, url)
 		// Keep server running so the user can open the URL.

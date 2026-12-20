@@ -57,6 +57,7 @@ jobs:
           mkdir -p out-panel
           printf '%s\n' '${{ steps.v.outputs.version }}' > client/PhoneBox.Panel/VERSION
           ./client/PhoneBox.Panel/build-windows.sh "$PWD/out-panel/PhoneBoxPanel.exe"
+          tr -d '[:space:]' < client/PhoneBox.Panel/COUNTER > out-panel/PhoneBoxPanel.version
       - name: Smoke-test agent
         shell: pwsh
         run: |
