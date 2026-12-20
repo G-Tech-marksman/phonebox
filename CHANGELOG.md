@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.90 — 2026-12-20
+
+**Hyper-V helper install/start fix**
+- Named pipe ACL: Authenticated Users can connect (SYSTEM-only ACL blocked the Settings agent).
+- Task created via XML (reliable exe path); **Start** also elevates (SYSTEM `/Run` needs admin).
+- Writes `%LOCALAPPDATA%\PhoneBox\app\hyperv-helper.log` for diagnostics.
+
 ## 0.9.29-gtech.89 — 2026-12-20
 
 **Servers monitors › AI Agents (Cursor)**

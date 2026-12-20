@@ -3290,7 +3290,9 @@ async function refreshHvHelperStatus() {
   if (!el) return;
   try {
     const r = await (await fetch('/api/hyperv/helper')).json();
-    el.textContent = r.running ? 'Helper: running (SYSTEM)' : r.installed ? 'Helper: installed, not running' : 'Helper: not installed';
+    if (r.running) el.textContent = 'Helper: running (SYSTEM)';
+    else if (r.installed) el.textContent = 'Helper: installed, not running — click Start (UAC)';
+    else el.textContent = 'Helper: not installed';
   } catch (_) { el.textContent = 'Helper: status unavailable'; }
 }
 $('hvHelperInstall').onclick = async () => {
@@ -3300,14 +3302,16 @@ $('hvHelperInstall').onclick = async () => {
     const r = await (await fetch('/api/hyperv/helper/install', { method: 'POST' })).json();
     el.textContent = r.ok ? 'Helper: running (SYSTEM)' : ('Helper: ' + (r.error || 'install failed'));
     if (r.ok) toast('Hyper-V helper installed');
+    else if (r.lastLog) el.title = r.lastLog;
   } catch (e) { el.textContent = 'Helper: ' + (e.message || 'install failed'); }
 };
 $('hvHelperStart').onclick = async () => {
   const el = $('hvHelperStatus');
-  el.textContent = 'Helper: starting…';
+  el.textContent = 'Helper: approve UAC to start…';
   try {
     const r = await (await fetch('/api/hyperv/helper/start', { method: 'POST' })).json();
-    el.textContent = r.running ? 'Helper: running (SYSTEM)' : 'Helper: could not start';
+    el.textContent = r.ok || r.running ? 'Helper: running (SYSTEM)' : ('Helper: ' + (r.error || 'could not start'));
+    if (r.lastLog) el.title = r.lastLog;
   } catch (e) { el.textContent = 'Helper: ' + (e.message || 'start failed'); }
 };
 $('hvHelperUninstall').onclick = async () => {

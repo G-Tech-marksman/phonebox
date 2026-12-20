@@ -19,6 +19,11 @@ if (args.Contains("--hyperv-helper-install"))
     Environment.ExitCode = HyperVHelper.InstallElevated();
     return;
 }
+if (args.Contains("--hyperv-helper-start"))
+{
+    Environment.ExitCode = HyperVHelper.StartElevated();
+    return;
+}
 if (args.Contains("--hyperv-helper-uninstall"))
 {
     Environment.ExitCode = HyperVHelper.UninstallElevated();
@@ -1110,8 +1115,8 @@ app.MapPost("/api/hyperv/helper/install", async (CancellationToken ct) =>
     Results.Json(await HyperVHelper.RequestElevatedInstallAsync(ct)));
 app.MapPost("/api/hyperv/helper/uninstall", async (CancellationToken ct) =>
     Results.Json(await HyperVHelper.RequestElevatedUninstallAsync(ct)));
-app.MapPost("/api/hyperv/helper/start", () =>
-    Results.Json(new { ok = HyperVHelper.StartTask(), running = HyperVHelper.IsRunning() }));
+app.MapPost("/api/hyperv/helper/start", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedStartAsync(ct)));
 
 // Cursor AI Agents (cursor.com/agents): dedicated Edge/Chrome window with a persistent PhoneBox profile.
 app.MapGet("/api/ai-agents", () => Results.Json(AiAgentsBrowser.Status()));

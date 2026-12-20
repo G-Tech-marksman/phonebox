@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
-
 namespace PhoneBox.Agent;
 
 /// <summary>
@@ -28,12 +30,26 @@ public static class HyperVHelper
             ?? Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent");
     }
 
+    /// <summary>Writable for SYSTEM and the interactive user — next to the installed agent when possible.</summary>
+    public static string HelperLogPath()
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(AgentExePath());
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                return Path.Combine(dir, "hyperv-helper.log");
+        }
+        catch { /* fall through */ }
+        return Path.Combine(Path.GetTempPath(), "PhoneBox-hyperv-helper.log");
+    }
+
     public static object Status()
     {
         if (!OperatingSystem.IsWindows())
             return new { ok = false, installed = false, running = false, error = "Windows only" };
         var installed = TaskInstalled();
         var running = IsRunning();
+        var lastLog = ReadLastLogLines(8);
         return new
         {
             ok = running,
@@ -41,10 +57,12 @@ public static class HyperVHelper
             running,
             task = TaskName,
             exe = AgentExePath(),
+            log = HelperLogPath(),
+            lastLog,
             hint = running
                 ? "Helper is running as SYSTEM — the Hyper-V widget can list VMs."
                 : installed
-                    ? "Helper is installed but not running. Click Start or Install again."
+                    ? "Helper is installed but not running. Click Start (approve UAC), or reinstall. See hyperv-helper.log next to PhoneBoxAgent.exe."
                     : "Install the Hyper-V helper once (UAC). It runs as SYSTEM so the widget gets VM data without password run-as.",
         };
     }
@@ -63,7 +81,7 @@ public static class HyperVHelper
     {
         try
         {
-            var resp = await CallAsync("""{"op":"ping"}""", ct, timeoutMs: 800);
+            var resp = await CallAsync("""{"op":"ping"}""", ct, timeoutMs: 1500);
             using var doc = JsonDocument.Parse(resp);
             return doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
         }
@@ -94,38 +112,70 @@ public static class HyperVHelper
 
     /// <summary>UAC elevation: re-launch this exe with --hyperv-helper-install as admin.</summary>
     public static async Task<object> RequestElevatedInstallAsync(CancellationToken ct)
+        => await RequestElevatedAsync("--hyperv-helper-install", ct, "install");
+
+    /// <summary>UAC elevation: schtasks /Run needs admin for a SYSTEM task.</summary>
+    public static async Task<object> RequestElevatedStartAsync(CancellationToken ct)
+        => await RequestElevatedAsync("--hyperv-helper-start", ct, "start");
+
+    public static async Task<object> RequestElevatedUninstallAsync(CancellationToken ct)
+        => await RequestElevatedAsync("--hyperv-helper-uninstall", ct, "uninstall");
+
+    private static async Task<object> RequestElevatedAsync(string arg, CancellationToken ct, string label)
     {
         if (!OperatingSystem.IsWindows())
             return new { ok = false, error = "Windows only" };
         try
         {
+            var exe = AgentExePath();
             var psi = new ProcessStartInfo
             {
-                FileName = AgentExePath(),
-                Arguments = "--hyperv-helper-install",
+                FileName = exe,
+                Arguments = arg,
                 UseShellExecute = true,
                 Verb = "runas",
-                WorkingDirectory = Path.GetDirectoryName(AgentExePath()) ?? AppContext.BaseDirectory,
+                WorkingDirectory = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory,
             };
             using var p = Process.Start(psi);
-            if (p is null) return new { ok = false, error = "Could not start elevated installer" };
+            if (p is null) return new { ok = false, error = "Could not start elevated " + label };
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
             linked.CancelAfter(TimeSpan.FromSeconds(90));
             await p.WaitForExitAsync(linked.Token);
-            var running = await PingAsync(ct);
+            // Give the pipe a moment after start/install.
+            var running = false;
+            for (var i = 0; i < 20 && !running; i++)
+            {
+                await Task.Delay(250, ct);
+                running = await PingAsync(ct);
+            }
+            var logTail = ReadLastLogLines(6);
+            if (label == "uninstall")
+            {
+                return new
+                {
+                    ok = p.ExitCode == 0,
+                    exitCode = p.ExitCode,
+                    running = IsRunning(),
+                    log = HelperLogPath(),
+                    lastLog = logTail,
+                    error = p.ExitCode == 0 ? null : "Elevated uninstall failed (exit " + p.ExitCode + ").",
+                };
+            }
             return new
             {
                 ok = p.ExitCode == 0 && running,
                 exitCode = p.ExitCode,
                 running,
+                log = HelperLogPath(),
+                lastLog = logTail,
                 error = p.ExitCode == 0
-                    ? (running ? null : "Installed but helper did not start — try Start, or check Task Scheduler › PhoneBoxHyperVHelper")
-                    : "Elevated install failed (exit " + p.ExitCode + "). Approve UAC and run as Administrator.",
+                    ? (running ? null : "Task ran but the helper pipe is not answering. Check " + HelperLogPath() + " and Task Scheduler › " + TaskName)
+                    : "Elevated " + label + " failed (exit " + p.ExitCode + "). Approve UAC. Details: " + (logTail ?? "(no log yet)"),
             };
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            return new { ok = false, error = "UAC cancelled — approve the prompt to install the Hyper-V helper" };
+            return new { ok = false, error = "UAC cancelled — approve the prompt to " + label + " the Hyper-V helper" };
         }
         catch (Exception ex)
         {
@@ -133,76 +183,84 @@ public static class HyperVHelper
         }
     }
 
-    public static async Task<object> RequestElevatedUninstallAsync(CancellationToken ct)
-    {
-        if (!OperatingSystem.IsWindows())
-            return new { ok = false, error = "Windows only" };
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = AgentExePath(),
-                Arguments = "--hyperv-helper-uninstall",
-                UseShellExecute = true,
-                Verb = "runas",
-            };
-            using var p = Process.Start(psi);
-            if (p is null) return new { ok = false, error = "Could not start elevated uninstall" };
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            linked.CancelAfter(TimeSpan.FromSeconds(60));
-            await p.WaitForExitAsync(linked.Token);
-            return new { ok = p.ExitCode == 0, exitCode = p.ExitCode, running = IsRunning() };
-        }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-        {
-            return new { ok = false, error = "UAC cancelled" };
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = ex.Message };
-        }
-    }
-
-    /// <summary>Must run elevated. Creates ONSTART SYSTEM task and starts it.</summary>
+    /// <summary>Must run elevated. Creates a boot SYSTEM task from XML (reliable paths) and starts it.</summary>
     public static int InstallElevated()
     {
         if (!OperatingSystem.IsWindows()) return 2;
         var exe = AgentExePath();
-        if (!File.Exists(exe)) return 3;
-        // /TR: quoted exe path + args (spaces-safe).
-        var tr = "\\\"" + exe + "\\\" --hyperv-helper";
-        _ = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
-        var create = RunTool("schtasks.exe",
-        [
-            "/Create", "/TN", TaskName,
-            "/TR", tr,
-            "/SC", "ONSTART",
-            "/RU", "SYSTEM",
-            "/RL", "HIGHEST",
-            "/F",
-        ]);
-        if (create.Code != 0)
+        if (!File.Exists(exe))
         {
-            // Fallback without escaped quotes (paths without spaces).
-            create = RunTool("schtasks.exe",
-            [
-                "/Create", "/TN", TaskName,
-                "/TR", exe + " --hyperv-helper",
-                "/SC", "ONSTART",
-                "/RU", "SYSTEM",
-                "/RL", "HIGHEST",
-                "/F",
-            ]);
+            Log("install: missing exe " + exe);
+            return 3;
         }
-        if (create.Code != 0) return 4;
+        try
+        {
+            _ = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
+            var xmlPath = Path.Combine(Path.GetTempPath(), "PhoneBoxHyperVHelper-" + Guid.NewGuid().ToString("N") + ".xml");
+            File.WriteAllText(xmlPath, BuildTaskXml(exe), Encoding.Unicode);
+            try
+            {
+                var create = RunTool("schtasks.exe", ["/Create", "/TN", TaskName, "/XML", xmlPath, "/F"]);
+                Log("install: create exit=" + create.Code + " out=" + Trunc(create.Out) + " err=" + Trunc(create.Err));
+                if (create.Code != 0)
+                {
+                    // Fallback: plain /TR without nested escapes (XML is preferred).
+                    create = RunTool("schtasks.exe",
+                    [
+                        "/Create", "/TN", TaskName,
+                        "/TR", "\"" + exe + "\" --hyperv-helper",
+                        "/SC", "ONSTART",
+                        "/RU", "SYSTEM",
+                        "/RL", "HIGHEST",
+                        "/F",
+                    ]);
+                    Log("install: fallback create exit=" + create.Code + " out=" + Trunc(create.Out) + " err=" + Trunc(create.Err));
+                    if (create.Code != 0) return 4;
+                }
+            }
+            finally
+            {
+                try { File.Delete(xmlPath); } catch { /* ignore */ }
+            }
+
+            var start = StartElevatedCore();
+            return start == 0 ? 0 : start == 5 ? 5 : 6;
+        }
+        catch (Exception ex)
+        {
+            Log("install: exception " + ex.Message);
+            return 4;
+        }
+    }
+
+    /// <summary>Must run elevated. schtasks /Run for SYSTEM tasks requires admin.</summary>
+    public static int StartElevated()
+    {
+        if (!OperatingSystem.IsWindows()) return 2;
+        if (!TaskInstalled())
+        {
+            Log("start: task not installed");
+            return 3;
+        }
+        return StartElevatedCore();
+    }
+
+    private static int StartElevatedCore()
+    {
         var run = RunTool("schtasks.exe", ["/Run", "/TN", TaskName]);
+        Log("start: run exit=" + run.Code + " out=" + Trunc(run.Out) + " err=" + Trunc(run.Err));
         if (run.Code != 0) return 5;
         for (var i = 0; i < 40; i++)
         {
             Thread.Sleep(250);
-            if (IsRunning()) return 0;
+            if (IsRunning())
+            {
+                Log("start: pipe up after " + ((i + 1) * 250) + "ms");
+                return 0;
+            }
         }
-        return 6; // task created but pipe not up yet
+        Log("start: task launched but pipe not answering (ACL or process crash). See Task Scheduler last run result.");
+        return 6;
     }
 
     public static int UninstallElevated()
@@ -210,9 +268,11 @@ public static class HyperVHelper
         if (!OperatingSystem.IsWindows()) return 2;
         _ = RunTool("schtasks.exe", ["/End", "/TN", TaskName]);
         var del = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
+        Log("uninstall: delete exit=" + del.Code + " err=" + Trunc(del.Err));
         return del.Code == 0 || del.Err.Contains("cannot find", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
     }
 
+    /// <summary>Non-elevated Start — usually fails for SYSTEM tasks; Settings uses elevated start instead.</summary>
     public static bool StartTask()
     {
         if (!OperatingSystem.IsWindows()) return false;
@@ -237,17 +297,13 @@ public static class HyperVHelper
     /// <summary>Named-pipe server (LocalSystem). Blocks until cancelled.</summary>
     public static async Task RunServerAsync(CancellationToken ct = default)
     {
-        // Avoid a second tray/settings instance when the task starts this exe.
+        Log("helper: starting pipe server " + PipeName + " as " + Environment.UserName + " pid=" + Environment.ProcessId);
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await using var server = new NamedPipeServerStream(
-                    PipeName,
-                    PipeDirection.InOut,
-                    1,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous);
+                await using var server = CreateServerPipe();
+                Log("helper: waiting for connection");
                 await server.WaitForConnectionAsync(ct);
                 using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
                 await using var writer = new StreamWriter(server, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
@@ -256,11 +312,87 @@ public static class HyperVHelper
                 await writer.WriteLineAsync(response.AsMemory(), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch
+            catch (Exception ex)
             {
+                Log("helper: loop error " + ex.GetType().Name + ": " + ex.Message);
                 try { await Task.Delay(500, ct); } catch { break; }
             }
         }
+        Log("helper: stopped");
+    }
+
+    private static NamedPipeServerStream CreateServerPipe()
+    {
+        if (OperatingSystem.IsWindows())
+            return CreateServerPipeWindows();
+        return new NamedPipeServerStream(
+            PipeName,
+            PipeDirection.InOut,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static NamedPipeServerStream CreateServerPipeWindows()
+    {
+        // Default SYSTEM pipe ACL blocks the interactive user agent — allow Authenticated Users to connect.
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
+            PipeAccessRights.ReadWrite,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+        return NamedPipeServerStreamAcl.Create(
+            PipeName,
+            PipeDirection.InOut,
+            maxNumberOfServerInstances: 1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous,
+            inBufferSize: 0,
+            outBufferSize: 0,
+            security);
+    }
+
+    private static string BuildTaskXml(string exe)
+    {
+        var workDir = Path.GetDirectoryName(exe) ?? AppPaths.InstallDir;
+        static string X(string s) => s
+            .Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal)
+            .Replace("\"", "&quot;", StringComparison.Ordinal);
+        return
+            "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+            "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+            "  <RegistrationInfo><Description>PhoneBox Hyper-V helper (SYSTEM named pipe for Get-VM)</Description></RegistrationInfo>\r\n" +
+            "  <Triggers><BootTrigger><Enabled>true</Enabled></BootTrigger></Triggers>\r\n" +
+            "  <Principals><Principal id=\"Author\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
+            "  <Settings>\r\n" +
+            "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+            "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+            "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+            "    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
+            "    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
+            "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
+            "    <Enabled>true</Enabled>\r\n" +
+            "    <Hidden>true</Hidden>\r\n" +
+            "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+            "    <Priority>7</Priority>\r\n" +
+            "  </Settings>\r\n" +
+            "  <Actions Context=\"Author\"><Exec>\r\n" +
+            "    <Command>" + X(exe) + "</Command>\r\n" +
+            "    <Arguments>--hyperv-helper</Arguments>\r\n" +
+            "    <WorkingDirectory>" + X(workDir) + "</WorkingDirectory>\r\n" +
+            "  </Exec></Actions>\r\n" +
+            "</Task>\r\n";
     }
 
     private static async Task<string> HandleLineAsync(string? line)
@@ -325,7 +457,7 @@ public static class HyperVHelper
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         linked.CancelAfter(timeoutMs);
         await using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await client.ConnectAsync(Math.Min(timeoutMs, 3000), linked.Token);
+        await client.ConnectAsync(Math.Min(timeoutMs, 4000), linked.Token);
         await using var writer = new StreamWriter(client, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
         using var reader = new StreamReader(client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
         await writer.WriteLineAsync(requestJson.AsMemory(), linked.Token);
@@ -381,6 +513,37 @@ public static class HyperVHelper
         {
             return (1, "", ex.Message);
         }
+    }
+
+    private static void Log(string message)
+    {
+        try
+        {
+            var line = DateTime.Now.ToString("s") + " " + message + Environment.NewLine;
+            File.AppendAllText(HelperLogPath(), line);
+        }
+        catch { /* never throw from logging */ }
+    }
+
+    private static string? ReadLastLogLines(int maxLines)
+    {
+        try
+        {
+            var path = HelperLogPath();
+            if (!File.Exists(path)) return null;
+            var lines = File.ReadAllLines(path);
+            if (lines.Length == 0) return null;
+            var start = Math.Max(0, lines.Length - maxLines);
+            return string.Join(" | ", lines.Skip(start));
+        }
+        catch { return null; }
+    }
+
+    private static string Trunc(string? s, int max = 180)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        s = s.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return s.Length <= max ? s : s[..max] + "…";
     }
 
     private static string? FirstLine(string? s)
