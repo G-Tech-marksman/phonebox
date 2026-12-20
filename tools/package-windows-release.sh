@@ -28,10 +28,19 @@ notices="$WIN_OUT/THIRD-PARTY-NOTICES.txt"
 [[ -f "$exe" ]] || { echo "missing $exe" >&2; exit 1; }
 [[ -f "$notices" ]] || { echo "missing $notices" >&2; exit 1; }
 
+# Bundle LibreHardwareMonitor portable build next to the agent (CPU/GPU sensors on Windows).
+LHM_DIR="$WIN_OUT/LibreHardwareMonitor"
+"$root/tools/fetch-librehardwaremonitor.sh" --unpack "$LHM_DIR"
+[[ -f "$LHM_DIR/LibreHardwareMonitor.exe" ]] || { echo "missing LibreHardwareMonitor.exe after unpack" >&2; exit 1; }
+cp -f "$root/extras/LibreHardwareMonitor/LibreHardwareMonitor.zip" "$OUT/LibreHardwareMonitor.zip"
+cp -f "$root/extras/LibreHardwareMonitor/VERSION" "$OUT/LibreHardwareMonitor.version"
+echo "  bundled LibreHardwareMonitor $(tr -d '[:space:]' <"$root/extras/LibreHardwareMonitor/VERSION")"
+
 cp -f "$exe" "$OUT/PhoneBoxAgent-$VER-win-x64.exe"
 (cd "$WIN_OUT" && zip -qr "$OUT/PhoneBoxAgent-$VER-win-x64.zip" .)
 echo "  $OUT/PhoneBoxAgent-$VER-win-x64.exe"
 echo "  $OUT/PhoneBoxAgent-$VER-win-x64.zip"
+echo "  $OUT/LibreHardwareMonitor.zip"
 
 echo "==> Publish Windows panel (monitor client) WinExe $VER"
 dotnet publish "$root/client/PhoneBox.Panel" -c Release \
@@ -68,10 +77,12 @@ if [[ -n "$ISCC" ]]; then
   wine_notices="Z:${notices}"
   wine_out="Z:${OUT}"
   wine_iss="Z:${root}/packaging/windows/PhoneBox.iss"
+  wine_lhm="Z:${LHM_DIR}"
   wine "$ISCC" \
     "/DAppVersion=$VER" \
     "/DSourceExe=$wine_exe" \
     "/DSourceNotices=$wine_notices" \
+    "/DSourceLhmDir=$wine_lhm" \
     "/DOutDir=$wine_out" \
     /Qp "$wine_iss"
   setup="$OUT/PhoneBox-$VER-win-x64-setup.exe"

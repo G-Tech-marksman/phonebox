@@ -41,17 +41,21 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 ## Downloads
 
 **[⬇ PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk)** ·
+**[⬇ PhoneBoxWidgets.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk)** ·
 **[⬇ PhoneBox Server Manager](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk)** ·
 **[⬇ Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe)** ·
+**[⬇ LibreHardwareMonitor](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip)** ·
 **[⬇ Manager HTML](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html)** ·
 **[⬇ Latest release](https://github.com/G-Tech-marksman/phonebox/releases/latest)**
 
 | Link | What it is |
 |---|---|
-| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Desk panel APK (`apk-manual-pair-3124`) — install name **PhoneBox** |
+| [Canonical PhoneBox.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk) | Lean desk panel APK (`apk-manual-pair-3124` / gtech.19) — install name **PhoneBox** |
+| [PhoneBoxWidgets.apk](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk) | Optional home-screen widgets channel (fork signing key; uninstall g19 once) |
 | [PhoneBox Server Manager APK](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk) | Separate app — install name **PhoneBox Server Manager** (remote multi-server control) |
-| [Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable filename for the latest fork Windows agent (portable) |
+| [Windows agent EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable filename for the latest fork Windows agent (portable; includes LibreHardwareMonitor folder in the zip) |
 | [Windows panel EXE](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe) | Stable filename for the latest fork Windows desk panel (portable) |
+| [LibreHardwareMonitor.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip) | Portable sensors helper (also bundled next to the agent after setup) |
 | [Phone remote manager (HTML)](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html) | Offline multi-server launcher — open on the phone, then jump to each PC’s `/manager` |
 | [v0.9.29-gtech.29 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk) | Same APK, versioned filename |
 | [Known-good gtech.19 APK](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk) | Fallback if a newer APK will not install |

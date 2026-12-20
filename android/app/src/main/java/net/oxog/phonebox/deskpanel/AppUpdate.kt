@@ -27,9 +27,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object AppUpdate {
     const val REPO = "G-Tech-marksman/phonebox"
-    /** Stable URL always overwritten with the newest fork APK. */
+    /** Stable URL for the lean desk-panel APK (g19 channel). Widgets builds use [WIDGETS_APK]. */
     const val CANONICAL_APK =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk"
+    /** Stable URL for the home-widgets APK channel (fork signing key; not g19). */
+    const val WIDGETS_APK =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk"
 
     private val io = Executors.newSingleThreadExecutor()
     private val checking = AtomicBoolean(false)
@@ -118,10 +121,13 @@ object AppUpdate {
         if (tag.startsWith("apk-", ignoreCase = true)) return null
         val html = release.optString("html_url", "https://github.com/$REPO/releases")
         val assets = release.optJSONArray("assets") ?: return null
+        val wantWidgets = BuildConfig.HOME_WIDGETS
         var versionedUrl: String? = null
         var versionedName: String? = null
         var plainUrl: String? = null
         var plainName: String? = null
+        var widgetsUrl: String? = null
+        var widgetsName: String? = null
         var sumsUrl: String? = null
         for (i in 0 until assets.length()) {
             val a = assets.getJSONObject(i)
@@ -130,22 +136,42 @@ object AppUpdate {
             if (url.isBlank()) continue
             when {
                 name.startsWith("SHA256SUMS", ignoreCase = true) -> sumsUrl = url
+                name.equals("PhoneBoxWidgets.apk", ignoreCase = true)
+                    || (name.startsWith("PhoneBox-", ignoreCase = true)
+                    && name.contains("widgets", ignoreCase = true)
+                    && name.endsWith(".apk", ignoreCase = true)) -> {
+                    widgetsUrl = url; widgetsName = name
+                }
                 name.equals("PhoneBox.apk", ignoreCase = true) -> {
                     plainUrl = url; plainName = name
                 }
                 name.startsWith("PhoneBox-", ignoreCase = true) && name.endsWith(".apk", ignoreCase = true)
-                    && !name.contains("Agent", ignoreCase = true) && !name.contains("Panel", ignoreCase = true) -> {
+                    && !name.contains("Agent", ignoreCase = true)
+                    && !name.contains("Panel", ignoreCase = true)
+                    && !name.contains("Server-Manager", ignoreCase = true)
+                    && !name.contains("ServerManager", ignoreCase = true)
+                    && !name.contains("widgets", ignoreCase = true) -> {
                     versionedUrl = url; versionedName = name
                 }
             }
         }
-        val url = versionedUrl ?: plainUrl ?: return null
-        val apkName = versionedName ?: plainName ?: "PhoneBox.apk"
+        val url: String
+        val apkName: String
+        if (wantWidgets) {
+            url = widgetsUrl ?: return null
+            apkName = widgetsName ?: "PhoneBoxWidgets.apk"
+        } else {
+            url = versionedUrl ?: plainUrl ?: return null
+            apkName = versionedName ?: plainName ?: "PhoneBox.apk"
+        }
         val ver = when {
-            tag.isNotBlank() -> tag
+            tag.isNotBlank() && !tag.equals("downloads", ignoreCase = true) -> tag
             versionedName != null -> Regex("""PhoneBox-(.+)\.apk""", RegexOption.IGNORE_CASE)
                 .find(versionedName)?.groupValues?.getOrNull(1) ?: return null
-            else -> return null
+            widgetsName != null && widgetsName.contains("gtech", ignoreCase = true) ->
+                Regex("""(0\.\d+\.\d+-gtech\.\d+)""", RegexOption.IGNORE_CASE)
+                    .find(widgetsName)?.groupValues?.getOrNull(1) ?: tag.ifBlank { return null }
+            else -> tag.ifBlank { return null }
         }
         val sha = sumsUrl?.let { fetchSha256(it, apkName) }
         return Offer(ver, url, html, current, sha, apkName)

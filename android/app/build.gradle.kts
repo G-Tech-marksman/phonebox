@@ -5,7 +5,7 @@ plugins {
 
 // Release signing: values come from ~/.gradle/gradle.properties or environment variables
 // (PHONEBOX_STORE_FILE, PHONEBOX_STORE_PASSWORD, PHONEBOX_KEY_ALIAS, PHONEBOX_KEY_PASSWORD).
-// Without them, release builds fall back to the debug key so the project still builds anywhere.
+// Without them, release builds fall back to the pinned fork debug key so the project still builds.
 fun signingValue(name: String): String? =
     (project.findProperty(name) as String?) ?: System.getenv(name)
 
@@ -17,9 +17,26 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 74
-        versionName = "0.9.29-gtech.53"
+        versionCode = 75
+        versionName = "0.9.29-gtech.57"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "HOME_WIDGETS", "false")
+    }
+
+    // lean = g19-shaped APK (no AppWidgets). widgets = installable home-screen widgets channel.
+    // Canonical g19 download stays untouched; widgets APK is a separate downloads asset.
+    flavorDimensions += "features"
+    productFlavors {
+        create("lean") {
+            dimension = "features"
+            isDefault = true
+        }
+        create("widgets") {
+            dimension = "features"
+            buildConfigField("boolean", "HOME_WIDGETS", "true")
+            // Same applicationId as lean/g19 so USB key authority stays net.oxog.phonebox.deskpanel.usb.
+            // Signing key differs from g19 (f947… unrecoverable) — clean uninstall once, then install.
+        }
     }
 
     signingConfigs {
@@ -45,9 +62,21 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    // homewidget/ is only compiled into the widgets flavor (not lean).
+    sourceSets {
+        getByName("widgets") {
+            java.srcDir("src/homewidget/java")
+            res.srcDir("src/homewidget/res")
+            manifest.srcFile("src/homewidget/AndroidManifest.xml")
         }
     }
 

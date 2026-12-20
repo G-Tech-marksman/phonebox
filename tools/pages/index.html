@@ -76,13 +76,15 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
     <button id="notify">🔔 Send a notification</button>
     <button id="approval">✳ Claude asks for permission</button>
     <a class="primary" href="settings/#pages" target="_blank" rel="noopener">✎ Open the layout editor ↗</a>
-    <a class="primary" id="apkDownload" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ PhoneBox.apk (desk panel)</a>
+    <a class="primary" id="apkDownload" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ PhoneBox.apk (desk panel, lean)</a>
+    <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk">⬇ PhoneBoxWidgets.apk (home widgets)</a>
     <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">⬇ PhoneBox Server Manager</a>
     <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">⬇ Windows agent EXE</a>
     <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe">⬇ Windows panel EXE</a>
+    <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip">⬇ LibreHardwareMonitor.zip</a>
     <a class="primary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/phonebox-remote-manager.html">⬇ Manager HTML</a>
   </div>
-  <p class="hint">Desk panel APK stays <code>apk-manual-pair-3124/PhoneBox.apk</code>. <b>PhoneBox Server Manager</b> is a separate app for remote multi-server control. Agent EXE / manager HTML use stable <code>downloads/</code> URLs. On a running agent open <code>http://&lt;host&gt;:1766/manager</code>.</p>
+  <p class="hint">Lean desk panel APK stays <code>apk-manual-pair-3124/PhoneBox.apk</code> (g19). <b>PhoneBoxWidgets.apk</b> is a separate widgets channel (fork signing key — uninstall g19 once). <b>LibreHardwareMonitor.zip</b> is also bundled inside the Windows agent zip. Agent / Panel / Manager use stable <code>downloads/</code> URLs. On a running agent open <code>http://&lt;host&gt;:1766/manager</code>.</p>
 
   <div class="grid">
     <div class="card"><h3>{{widgets}} widgets, {{templates}} templates</h3><p>Smart Stack, clocks, weather, calendars, media, gauges, charts, processes, Docker / Podman, OBS, Home Assistant, timers, checklists, markets… on a 12 × 6 grid, as many pages as you like. Every template is a page in this demo.</p></div>
@@ -93,17 +95,29 @@ footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 1
   </div>
 
   <div class="cta">
-    <p><b>Phone app (Android APK):</b>
+    <p id="home-widgets"><b>Add Android home-screen widgets:</b>
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk">⬇ Install PhoneBoxWidgets.apk</a>
+      (stable <code>downloads/</code>). If lean g19 is installed, uninstall PhoneBox once, then install widgets → pair the PC → long-press home → <b>Widgets</b> → <b>PhoneBox</b>.
+      Versioned: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.57/PhoneBox-0.9.29-gtech.57-widgets.apk">gtech.57 widgets</a>.</p>
+    <p id="remove-widgets"><b>Remove widgets:</b>
+      long-press a home-screen widget → <b>Remove</b>/<b>Delete</b> (launcher wording) to drop one instance;
+      remove each instance to clear all while keeping the app;
+      or Settings → Apps → <b>PhoneBox</b> → <b>Uninstall</b> to remove the widgets app entirely.
+      Optional return to lean:
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Reinstall lean PhoneBox.apk</a>
+      (locked g19 path — do not overwrite that URL with the widgets APK).</p>
+    <p><b>Phone app (lean Android APK — no home widgets):</b>
       <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">Download PhoneBox.apk</a>
-      · versioned
-      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.29/PhoneBox-0.9.29-gtech.29.apk">v0.9.29-gtech.29</a>.
-      In the app: <b>Check for update</b> (version + SHA-256). **If install fails:** uninstall PhoneBox first (gtech.19 used a different signing key), then install again. One-time.</p>
+      · locked g19 path
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">v0.9.29-gtech.19</a>.</p>
     <p><b>Windows agent EXE:</b>
       <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">PhoneBoxAgent.exe</a>
       ·
       <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe">PhoneBoxPanel.exe</a>
+      ·
+      <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip">LibreHardwareMonitor.zip</a>
       · <a href="https://github.com/G-Tech-marksman/phonebox/releases/latest">versioned releases</a>
-      (Settings / Manager → Updates).</p>
+      (Settings / Manager → Updates; LHM is also inside the agent zip under <code>LibreHardwareMonitor\</code>).</p>
     <p><b>PhoneBox Server Manager:</b>
       <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">Download APK</a>
       (install name <b>PhoneBox Server Manager</b>) ·
