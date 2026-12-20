@@ -241,10 +241,8 @@ public sealed class SessionPane : UserControl
             catch { /* ignore */ }
         });
         _stream.Start();
-        NavigatePanel();
-
-        // Refine http/https off the critical path (short budget inside UsePairedAsync).
-        _ = RefineEndpointAsync();
+        // Pull widget JS/CSS from the agent when Settings › Updates advanced the agent version.
+        _ = SyncWwwAndNavigateAsync(refineEndpoint: true);
     }
 
     private async Task RefineEndpointAsync()
@@ -263,10 +261,34 @@ public sealed class SessionPane : UserControl
         catch { /* keep instant bind */ }
     }
 
-    public void NavigatePanel()
+    private async Task SyncWwwAndNavigateAsync(bool refineEndpoint)
+    {
+        if (_client is null || !_webReady || _web.CoreWebView2 is null) return;
+        // Paint bundled/local UI first (pre–gtech.75 behavior). Waiting on agent www sync left the
+        // WebView blank for a long time and looked like a broken Panel vs the previous build.
+        NavigatePanel();
+        try
+        {
+            if (refineEndpoint) await RefineEndpointAsync().ConfigureAwait(true);
+            var changed = await PanelWwwSync.TrySyncAsync(_client).ConfigureAwait(true);
+            if (!changed) return;
+            try
+            {
+                await _web.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                    CoreWebView2BrowsingDataKinds.DiskCache
+                    | CoreWebView2BrowsingDataKinds.CacheStorage).ConfigureAwait(true);
+            }
+            catch { /* older runtime / profile busy */ }
+            NavigatePanel(PanelWwwSync.CurrentStamp());
+        }
+        catch { /* keep what we already showed */ }
+    }
+
+    public void NavigatePanel(string? cacheBust = null)
     {
         if (!_webReady || _web.CoreWebView2 is null) return;
-        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html");
+        var q = string.IsNullOrEmpty(cacheBust) ? "" : "?v=" + Uri.EscapeDataString(cacheBust);
+        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html{q}");
     }
 
     public void Reconnect()
@@ -275,8 +297,7 @@ public sealed class SessionPane : UserControl
         _stream?.Stop();
         _client.UsePaired(_pc);
         _stream?.Start();
-        NavigatePanel();
-        _ = RefineEndpointAsync();
+        _ = SyncWwwAndNavigateAsync(refineEndpoint: true);
     }
 
     private static string SafeFolder(string id)

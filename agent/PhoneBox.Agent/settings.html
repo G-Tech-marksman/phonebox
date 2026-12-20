@@ -1091,7 +1091,7 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updExeCheck" data-i18n="s.upd.exeCheck">Check latest EXE</button><button class="btn primary" id="updExeDownload" hidden data-i18n="s.upd.exeDownload">Download latest EXE</button><span class="hint" id="updExeState"></span></div>
         <h3 style="margin:20px 0 8px" data-i18n="s.upd.panelExeTitle">Windows panel (EXE)</h3>
-        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.panelExeHint">Portable PhoneBoxPanel.exe desk monitor client (same role as the phone APK). Check finds it; Download saves the EXE here with a progress bar. The Panel app itself can also update: Help → Check for updates… (progress %, then restart).</p>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.panelExeHint">Portable PhoneBoxPanel.exe desk monitor client (same role as the phone APK). After you Update the agent, a paired Panel pulls the new widget UI automatically (File → Reconnect all if it is already open). Download a new Panel EXE only when you need a newer Panel binary; Help → Check for updates… also works inside Panel.</p>
         <dl id="updPanelExeInfo"></dl>
         <div id="updPanelExeProgress" class="upd-progress" hidden>
           <div class="upd-progress-track"><div class="upd-progress-fill" id="updPanelExeProgressFill"></div></div>
@@ -3160,6 +3160,7 @@ function renderBmc() {
           const parts = [];
           if (r.cpuSockets != null) parts.push(`${r.cpuSockets} CPU`);
           if (r.cpuCores != null) parts.push(`${r.cpuCores} cores`);
+          if (r.memoryGiB != null) parts.push(`${r.memoryGiB} GB RAM` + (r.memoryHealth ? ` (${r.memoryHealth})` : ''));
           if (Array.isArray(r.cpuTemps) && r.cpuTemps.length)
             parts.push(r.cpuTemps.map((t) => `${Math.round(t.tempC)}°`).join('/'));
           else if (r.cpuTempC != null) parts.push(`${Math.round(r.cpuTempC)}°C`);

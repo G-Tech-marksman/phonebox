@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.79 — 2026-12-20
+
+**Panel: stop www sync from breaking the left page bar and gauges**
+- Agent www sync no longer deletes the live `panel-assets/assets/www` folder under WebView2’s mapping (that stripped CSS/JS mid-session).
+- Publishes new files in place, then reloads.
+
+## 0.9.29-gtech.78 — 2026-12-20
+
+**Panel: fix blank/slow open after www sync (gtech.75)**
+- Navigate with local UI immediately; pull agent www in the background and reload only when it changes.
+- A newer Panel EXE no longer stays stuck on an older agent-synced `panel-assets` tree.
+- Panel updater compares `gtech.N` numerically (`gtech.10` > `gtech.9`).
+
+## 0.9.29-gtech.77 — 2026-12-20
+
+**Servers monitors: memory size and health**
+- Widget and Settings › Test show total RAM (GiB) and memory health from Redfish `MemorySummary`, plus present DIMMs (HPE `DIMMStatus` when needed).
+- Unhealthy DIMMs are listed under the memory summary.
+
+## 0.9.29-gtech.76 — 2026-12-20
+
+**iLO drives: read HPE Smart Storage DiskDrives**
+- Servers monitors now finds physical disks on HPE iLO via `SmartStorage/ArrayControllers/*/DiskDrives` (same inventory as the iLO Drives page).
+- Drive labels prefer bay `Location`; capacity uses HPE `CapacityMiB` / `CapacityGB`; protocol from `InterfaceType`.
+
+## 0.9.29-gtech.75 — 2026-12-20
+
+**Panel pulls widget UI from the agent after Updates**
+- After Settings › Updates installs a new agent, a paired **PhoneBox Panel** syncs widget JS/CSS from the agent (`/api/panel-www`) into `%LOCALAPPDATA%\PhoneBox\panel-assets`.
+- File → **Reconnect all** re-checks and reloads; no separate Panel EXE install needed for new/changed widgets.
+- Bundled Panel www remains the offline fallback.
+
 ## 0.9.29-gtech.74 — 2026-12-20
 
 **Server drives: size, SSD/HDD, health**

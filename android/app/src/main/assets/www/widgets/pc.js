@@ -1485,13 +1485,14 @@ W.bmc = {
   create(box, { o }) {
     const showDisks = o.disks !== false;
     const showTemp = o.temp !== false;
+    const showMem = o.memory !== false;
     let data = null, lastKey = '';
     const list = h('div', 'bmc-list'), head = h('div', 'w-title', o.title || en('Servers'), h('span', 'bmc-count'));
     box.append(head, list);
     const load = async () => { try { data = await api('/bmc'); } catch (_) {} };
     const render = (force = false) => {
       const servers = bmcMatchServers(data?.servers, o.servers);
-      const key = JSON.stringify([!!data, data?.updated, servers, showDisks, showTemp, box.clientHeight]);
+      const key = JSON.stringify([!!data, data?.updated, servers, showDisks, showTemp, showMem, box.clientHeight]);
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.bmc-count').textContent = servers.length ? ` ${servers.filter((s) => s.ok).length}/${servers.length}` : '';
@@ -1504,11 +1505,16 @@ W.bmc = {
       }
       list.replaceChildren(...servers.map((s) => {
         const drives = s.drives || [];
+        const modules = s.memoryModules || [];
         const hc = bmcHealthSummary(drives);
-        const st = !s.ok ? 'bad' : hc.Critical ? 'bad' : hc.Warning ? 'warn' : 'ok';
+        const memHc = bmcHealthClass(s.memoryHealth);
+        const st = !s.ok ? 'bad'
+          : (hc.Critical || memHc === 'bad') ? 'bad'
+          : (hc.Warning || memHc === 'warn') ? 'warn' : 'ok';
         const bits = [];
         if (s.cpuSockets != null) bits.push(`${s.cpuSockets} CPU`);
         if (s.cpuCores != null) bits.push(`${s.cpuCores} cores`);
+        if (showMem && s.memoryGiB != null) bits.push(`${s.memoryGiB} GB`);
         if (showTemp && s.cpuTempC != null && Number.isFinite(s.cpuTempC) && !(s.cpuTemps || []).length)
           bits.push(`${Math.round(s.cpuTempC)}°C`);
         if (s.powerState) bits.push(s.powerState);
@@ -1519,10 +1525,16 @@ W.bmc = {
             h('span', 'bmc-name', s.name || s.host, h('small', null, ' ' + (s.vendor || 'redfish') + (s.model ? ' · ' + s.model : ''))),
             h('span', 'bmc-stat', bits.join(' · ') || (s.ok ? 'OK' : '—'))),
         ];
-        if (s.ok && (s.cpuSockets != null || s.cpuCores != null)) {
-          kids.push(h('div', 'bmc-stats',
-            h('div', 'bmc-statbox', h('b', null, String(s.cpuSockets ?? '–')), h('span', null, tp('Sockets'))),
-            h('div', 'bmc-statbox', h('b', null, String(s.cpuCores ?? '–')), h('span', null, tp('Cores')))));
+        if (s.ok && (s.cpuSockets != null || s.cpuCores != null || (showMem && s.memoryGiB != null))) {
+          const boxes = [];
+          if (s.cpuSockets != null || s.cpuCores != null) {
+            boxes.push(h('div', 'bmc-statbox', h('b', null, String(s.cpuSockets ?? '–')), h('span', null, tp('Sockets'))));
+            boxes.push(h('div', 'bmc-statbox', h('b', null, String(s.cpuCores ?? '–')), h('span', null, tp('Cores'))));
+          }
+          if (showMem && s.memoryGiB != null) {
+            boxes.push(h('div', 'bmc-statbox', h('b', null, String(s.memoryGiB)), h('span', null, tp('Memory GB'))));
+          }
+          kids.push(h('div', 'bmc-stats' + (boxes.length > 2 ? ' bmc-stats-3' : ''), ...boxes));
         }
         const temps = s.cpuTemps || [];
         if (s.ok && showTemp && temps.length) {
@@ -1530,6 +1542,27 @@ W.bmc = {
             h('div', 'bmc-temp',
               h('span', 'bmc-tname', String(t.name || 'CPU').replace(/^\d+-/, '')),
               h('b', null, Math.round(Number(t.tempC)) + '°')))));
+        }
+        if (s.ok && showMem && (s.memoryGiB != null || s.memoryHealth || modules.length)) {
+          const memLabel = modules.length
+            ? tpv('{n} DIMMs', { n: modules.length })
+            : tp('Memory');
+          const sizeBit = s.memoryGiB != null ? ` · ${s.memoryGiB} GB` : '';
+          kids.push(h('div', 'bmc-health ' + (memHc === 'off' ? st : memHc),
+            h('span', 'bmc-dot'),
+            h('span', null, memLabel + sizeBit),
+            h('span', 'bmc-hc', s.memoryHealth || '—')));
+          const badMods = modules.filter((m) => {
+            const c = bmcHealthClass(m.health);
+            return c === 'bad' || c === 'warn';
+          });
+          if (badMods.length) {
+            kids.push(h('div', 'bmc-disks', ...badMods.slice(0, 8).map((m) =>
+              h('div', 'bmc-disk ' + bmcHealthClass(m.health),
+                h('span', 'bmc-disk-name', m.name || m.id || 'DIMM',
+                  m.capacityMiB ? h('small', null, ' ' + Math.round(m.capacityMiB / 1024) + ' GB') : null),
+                h('span', 'bmc-disk-h', m.health || m.state || '—')))));
+          }
         }
         if (s.ok && showDisks) {
           const n = drives.length;

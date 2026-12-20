@@ -11,7 +11,7 @@ PhoneBox can read **CPU temperature** and **disk health** from out-of-band manag
 5. **Save** settings.
 6. On the phone panel: add the **Servers monitors** widget (Computer category), or on the widgets APK pick the **Servers** home-widget kind.
 
-The **Servers monitors** widget shows **CPU sockets**, **total cores**, **per-CPU temperatures**, and a **drive** summary (count, SSD/HDD split, health). Each drive line includes **size**, **SSD or HDD**, and **health**. Add the separate **Server drives** widget for a drives-only inventory (up to 64 drives per server).
+The **Servers monitors** widget shows **CPU sockets**, **total cores**, **memory** size and health (plus DIMM warnings), **per-CPU temperatures**, and a **drive** summary (count, SSD/HDD split, health). Each drive line includes **size**, **SSD or HDD**, and **health**. Add the separate **Server drives** widget for a drives-only inventory (up to 64 drives per server).
 
 Passwords are stored only in the agent’s owner-only `config.json` (same private file as OBS / Home Assistant / Steam secrets). They are **never** put in URLs and are **not** sent to the phone. Non-desktop clients that load `/api/settings` get passwords stripped; saving without a password keeps the stored one.
 
@@ -37,10 +37,12 @@ Passwords are stored only in the agent’s owner-only `config.json` (same privat
 - Concurrent Redfish GETs per refresh (root → Systems/Chassis → Thermal/Storage). Aggressive third-party polling on the same BMC can hit **session or rate limits** (iDRAC especially); keep other tools’ intervals polite.
 - CPU temp is chosen from Thermal/Sensors entries whose name/context looks like CPU/Processor (inlet/exhaust/DIMM/HDD sensors are skipped).
 - Disk **Health** values come from Redfish `Status.Health` (`OK` / `Warning` / `Critical`). Controllers that only expose virtual disks may list those instead of physical drives.
-- Drive **size** is Redfish `CapacityBytes` (with GiB/MiB fallbacks). **SSD / HDD** comes from `MediaType`, or is inferred from NVMe protocol / zero RPM when MediaType is missing.
+- Drive **size** is Redfish `CapacityBytes` (with MiB/GiB/GB fallbacks). **SSD / HDD** comes from `MediaType`, or is inferred from NVMe protocol / zero RPM when MediaType is missing.
+- **HPE iLO 4/5** physical disks are read from Smart Storage (`Systems/…/SmartStorage/ArrayControllers/…/DiskDrives`), which is what the iLO “Drives” page uses. Standard `Systems/…/Storage` alone often reports none.
 - Login failures return a clear error; wrong port or blocked HTTPS usually surfaces as a timeout.
 
 ## API (agent)
 
-- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuSockets`, `cpuCores`, `cpuTemps[]`, `cpuTempC`, `drives[]` with `capacityBytes` / `mediaType` / `health`, …). No credentials in the response.
-- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`. Reply includes sockets/cores/temps and drive health counts (plus per-drive size and media type).
+- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuSockets`, `cpuCores`, `memoryGiB`, `memoryHealth`, `memoryModules[]`, `cpuTemps[]`, `drives[]` with `capacityBytes` / `mediaType` / `health`, …). No credentials in the response.
+- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`. Reply includes sockets/cores/memory/temps and drive health counts.
+- Memory comes from Redfish `MemorySummary` (total GiB + health) and `Systems/…/Memory` DIMMs (HPE `Oem.Hpe.DIMMStatus` when `Status` is missing).

@@ -82,6 +82,10 @@ Optional PowerShell (agent):
 
 Applying **Help → Check for updates…** clears all Panel sessions after download (backup first if you need them).
 
+### Widget UI after agent Updates
+
+Settings › **Updates → Update now** replaces the **agent** (including embedded widget JS/CSS). A paired Panel then **pulls that www** into `%LOCALAPPDATA%\PhoneBox\panel-assets` on connect / **File → Reconnect all**. You do not need a new Panel EXE just to get new widgets; download Panel EXE when you want a newer Panel binary itself.
+
 ## Pair / connect the panel (host + port from anywhere)
 
 Same claim protocol as Android — not limited to local discovery or QR:
