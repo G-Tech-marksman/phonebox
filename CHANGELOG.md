@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.59 — 2026-12-20
+
+**Servers monitors UI**
+- Username and password fields sit side by side on one row in Settings › Servers monitors.
+
 ## 0.9.29-gtech.58 — 2026-12-20
 
 **Servers monitors (HP iLO / Dell iDRAC via Redfish)**
