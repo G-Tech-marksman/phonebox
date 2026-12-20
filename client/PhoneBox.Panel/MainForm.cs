@@ -59,12 +59,18 @@ public sealed class MainForm : Form
             BeginInvoke(() => _ = _web.ExecuteScriptAsync(
                 "window.onAndroidKey && document.dispatchEvent(new KeyboardEvent('keydown',{key:'o'}))")));
         var help = new ToolStripMenuItem("Help");
+        help.DropDownItems.Add("Check for updates…", null, (_, _) =>
+        {
+            using var dlg = new UpdateDialog();
+            dlg.ShowDialog(this);
+        });
+        help.DropDownItems.Add(new ToolStripSeparator());
         help.DropDownItems.Add("About", null, (_, _) =>
             MessageBox.Show(
                 "PhoneBox Panel — Windows desk monitor client.\n\n" +
                 "Same role as PhoneBox.apk: connects to a PhoneBox agent to view and control.\n" +
                 "This is not the agent EXE (which runs on the PC being monitored).\n\n" +
-                $"Version {_version}",
+                $"Version {PanelUpdater.CurrentVersion}",
                 "About PhoneBox Panel",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information));
