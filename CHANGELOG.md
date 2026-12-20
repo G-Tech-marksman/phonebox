@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.63 — 2026-12-20
+
+**PhoneBox Panel — fix open hang**
+- Startup no longer sync-probes agents on the UI thread (that froze the window in gtech.62).
+- Per-session WebView2 profiles; session panes start after Load completes.
+
 ## 0.9.29-gtech.62 — 2026-12-20
 
 **PhoneBox Panel — stacked multi-session + show/hide**
