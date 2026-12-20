@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PhoneBox — G-Tech fork downloads</title>
   <style>
-    :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; --ok:#2dd4bf; }
+    :root { --bg:#0f1419; --fg:#e7ecf1; --muted:#9aa7b5; --accent:#3d9cf0; --card:#1a222c; --ok:#2dd4bf; --warn:#fbbf24; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background: radial-gradient(1200px 600px at 20% -10%, #1c2a3a, var(--bg)); color: var(--fg); min-height: 100vh; }
     main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
@@ -13,10 +13,14 @@
     h2 { font-size: 1.15rem; margin: 0 0 .55rem; }
     p { color: var(--muted); line-height: 1.5; }
     .card { background: var(--card); border: 1px solid #2a3644; border-radius: 12px; padding: 1.25rem 1.35rem; margin: 1.25rem 0; }
+    .card.widgets { border-color: #2a5a4a; }
     .btn { display:inline-block; margin: .4rem .5rem .4rem 0; padding: .7rem 1.1rem; border-radius: 8px; background: var(--accent); color: #061018; text-decoration: none; font-weight: 650; }
     .btn.ok { background: var(--ok); color: #062b26; }
     .btn.secondary { background: transparent; color: var(--fg); border: 1px solid #3a4a5c; }
     .meta, code { font-size: .92rem; }
+    .steps { margin: .6rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+    .steps li { margin: .35rem 0; }
+    .note { color: var(--warn); font-size: .92rem; margin-top: .7rem; }
     a { color: var(--accent); }
   </style>
 </head>
@@ -26,29 +30,55 @@
   <p>G-Tech-marksman fork — downloads (same style as the desk-panel APK).</p>
 
   <div class="card">
-    <h2>Desk panel APK (PhoneBox)</h2>
-    <p><b>Working APK:</b> known-good <b>gtech.19</b> / <code>apk-manual-pair-3124</code> (verified on-device). Install name: <b>PhoneBox</b>.</p>
-    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download PhoneBox.apk</a>
+    <h2>Desk panel APK (lean / gtech.19)</h2>
+    <p><b>Working APK:</b> known-good <b>gtech.19</b> / <code>apk-manual-pair-3124</code> (verified on-device). Install name: <b>PhoneBox</b>. No Android home-screen widgets.</p>
+    <a class="btn" href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk">⬇ Download PhoneBox.apk (lean)</a>
     <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.19/PhoneBox.apk">Same file on v0.9.29-gtech.19</a>
     <p class="meta">SHA-256: <code>c6af5b66b87654f27adc486b76eef7dff6450924619752ce87893a151a81ea87</code><br>
       Checksums: <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+  </div>
+
+  <div class="card widgets" id="home-widgets">
+    <h2>Home-screen widgets APK (separate channel)</h2>
+    <p>Optional build with Android <b>home-screen widgets</b> (long-press home → Widgets → PhoneBox). Same install name <b>PhoneBox</b>, different signing key than g19.</p>
+    <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxWidgets.apk">⬇ Download PhoneBoxWidgets.apk</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.57/PhoneBox-0.9.29-gtech.57-widgets.apk">Versioned gtech.57 widgets</a>
+    <ol class="steps">
+      <li>If you still have the lean <b>gtech.19</b> app: Settings → Apps → <b>PhoneBox</b> → <b>Uninstall</b> (one-time; certs differ).</li>
+      <li>Open the APK download and allow <b>Install unknown apps</b> for your browser/Files if asked.</li>
+      <li>Pair the PC agent in the app, then long-press the home screen → <b>Widgets</b> → <b>PhoneBox</b> → pick a panel.</li>
+    </ol>
+    <p class="note">Do not overwrite the locked lean g19 download URL. Keep lean and widgets as separate channels.</p>
+    <p class="meta">Stable URL: <code>downloads/PhoneBoxWidgets.apk</code> · also agent Settings › Updates › Phone home widgets APK.</p>
   </div>
 
   <div class="card">
     <h2>PhoneBox Server Manager (APK)</h2>
     <p>Separate app for remote multi-server control. Install name on the phone: <b>PhoneBox Server Manager</b>.</p>
     <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox-Server-Manager.apk">⬇ Download PhoneBox Server Manager</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBox-Server-Manager.apk">Same file on v0.9.29-gtech.47</a>
     <p class="meta">Package <code>net.oxog.phonebox.servermanager</code> — does not replace the desk-panel APK.</p>
   </div>
 
   <div class="card">
-    <h2>Windows agent (EXE)</h2>
-    <p>Portable Windows agent. After install, open <code>http://&lt;PC&gt;:1766/manager</code> from your phone.</p>
+    <h2>Windows agent + panel (EXE)</h2>
+    <p>Portable Windows agent. After install, open <code>http://&lt;PC&gt;:1766/manager</code> from your phone. Agent zip also includes <code>LibreHardwareMonitor\</code>.</p>
     <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe">⬇ Download PhoneBoxAgent.exe</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBoxAgent-0.9.29-gtech.47-win-x64.exe">Versioned gtech.47 EXE</a>
-    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.47/PhoneBoxAgent-0.9.29-gtech.47-win-x64.zip">Agent zip (Updates / setup)</a>
-    <p class="meta">Stable URL always points at the latest fork agent EXE on the <code>downloads</code> release.</p>
+    <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe">⬇ Download PhoneBoxPanel.exe</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.57/PhoneBoxAgent-0.9.29-gtech.57-win-x64.zip">Agent zip gtech.57</a>
+    <p class="meta">Stable URLs always point at the latest fork builds on the <code>downloads</code> release.</p>
+  </div>
+
+  <div class="card" id="librehardwaremonitor">
+    <h2>LibreHardwareMonitor (Windows sensors)</h2>
+    <p>Portable sensors helper for CPU temp / extra GPU readings. Stable download + bundled with the agent zip.</p>
+    <a class="btn ok" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip">⬇ Download LibreHardwareMonitor.zip</a>
+    <a class="btn secondary" href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.version">Version file</a>
+    <ol class="steps">
+      <li>Unzip (or use <code>%LOCALAPPDATA%\PhoneBox\app\LibreHardwareMonitor\</code> after agent install).</li>
+      <li>Run <code>LibreHardwareMonitor.exe</code> <b>as administrator</b>.</li>
+      <li>Options › Remote Web Server › Run (port <b>8085</b>).</li>
+    </ol>
+    <p class="meta">Pinned <b>0.9.6</b> · also Settings › Updates › LibreHardwareMonitor.</p>
   </div>
 
   <div class="card">
@@ -58,7 +88,8 @@
   </div>
 
   <p class="meta">Repo: <a href="https://github.com/G-Tech-marksman/phonebox">G-Tech-marksman/phonebox</a> ·
-    Releases: <a href="https://github.com/G-Tech-marksman/phonebox/releases">all releases</a></p>
+    Releases: <a href="https://github.com/G-Tech-marksman/phonebox/releases">all releases</a> ·
+    Widgets/LHM: <a href="https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.57">v0.9.29-gtech.57</a></p>
 </main>
 </body>
 </html>
