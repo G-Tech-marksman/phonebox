@@ -12,7 +12,9 @@ public sealed record UpdateStatus(string AgentVersion, string? AppVersion, strin
     string? ApkLatest = null, string? ApkUrl = null, string? ApkName = null,
     string? ManagerApkLatest = null, string? ManagerApkUrl = null, string? ManagerApkName = null,
     string? AgentExeLatest = null, string? AgentExeUrl = null, string? AgentExeName = null,
-    string? PanelExeLatest = null, string? PanelExeUrl = null, string? PanelExeName = null);
+    string? PanelExeLatest = null, string? PanelExeUrl = null, string? PanelExeName = null,
+    string? WidgetsApkLatest = null, string? WidgetsApkUrl = null, string? WidgetsApkName = null,
+    string? LhmZipLatest = null, string? LhmZipUrl = null, string? LhmZipName = null);
 
 /// <summary>
 /// Keeps the agent and the phone app up to date from GitHub releases (PhoneBox-&lt;v&gt;.apk / PhoneBox.apk and
@@ -40,6 +42,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     private Release? _latestManagerApk;
     private Release? _latestAgentExe;
     private Release? _latestPanelExe;
+    private Release? _latestWidgetsApk;
+    private Release? _latestLhmZip;
     private long? _lastCheck;
     private string _state = "idle";
     private string? _error;
@@ -109,6 +113,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         _latestPanelExe?.PanelExe is not null ? _latestPanelExe
         : _latest?.PanelExe is not null ? _latest : null;
 
+    private Release? WidgetsApkSource =>
+        _latestWidgetsApk?.WidgetsApk is not null ? _latestWidgetsApk
+        : _latest?.WidgetsApk is not null ? _latest : null;
+
+    private Release? LhmZipSource =>
+        _latestLhmZip?.LhmZip is not null ? _latestLhmZip
+        : _latest?.LhmZip is not null ? _latest : null;
+
     /// <summary>A phone whose app update to the latest release failed has not had a successful retry yet.</summary>
     private bool PhoneRetryPending => ApkSource?.Version is { } latest && _phoneRetryFor == latest
         && _phoneRetry.Any(cfg.Get().UsesUsbDevice);
@@ -122,6 +134,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var mgr = ManagerApkSource;
         var exe = AgentExeSource;
         var panel = PanelExeSource;
+        var widgets = WidgetsApkSource;
+        var lhm = LhmZipSource;
         return new UpdateStatus(AppPaths.Version, AppVersion, latest, _latest?.Url,
             latest is not null && Newer(latest, AppPaths.Version) && (RunningInBundle ? _latest!.AgentDmg : _latest!.AgentZip) is not null,
             apkVer is not null && (AppVersion is not null && Newer(apkVer, AppVersion) || retry),
@@ -135,7 +149,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             exe?.AgentExe is not null ? AssetName(exe.AgentExe) : null,
             panel?.PanelExe is not null ? panel.Version : null,
             panel?.PanelExe,
-            panel?.PanelExe is not null ? AssetName(panel.PanelExe) : null);
+            panel?.PanelExe is not null ? AssetName(panel.PanelExe) : null,
+            widgets?.WidgetsApk is not null ? widgets.Version : null,
+            widgets?.WidgetsApk,
+            widgets?.WidgetsApk is not null ? AssetName(widgets.WidgetsApk) : null,
+            lhm?.LhmZip is not null ? lhm.Version : null,
+            lhm?.LhmZip,
+            lhm?.LhmZip is not null ? AssetName(lhm.LhmZip) : null);
     }
 
     /// <summary>0–100 while a download or zip receive is in progress; null when idle or unknown size.</summary>
@@ -191,6 +211,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             JsonElement? mgrRel = PickManagerApkRelease(list.RootElement, branch);
             JsonElement? exeRel = PickAgentExeRelease(list.RootElement, "win-x64", branch);
             JsonElement? panelRel = PickPanelExeRelease(list.RootElement, "win-x64", branch);
+            JsonElement? widgetsRel = PickWidgetsApkRelease(list.RootElement, branch);
+            JsonElement? lhmRel = PickLhmZipRelease(list.RootElement, branch);
             if (r is null)
             {
                 using var latest = JsonDocument.Parse(await ApiStringAsync($"https://api.github.com/repos/{repo}/releases/latest", ct));
@@ -200,22 +222,32 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             mgrRel ??= r;
             exeRel ??= r;
             panelRel ??= r;
+            widgetsRel ??= r;
+            lhmRel ??= r;
             var release = r.Value;
             var apkRelease = apkRel!.Value;
             var mgrRelease = mgrRel!.Value;
             var exeRelease = exeRel!.Value;
             var panelRelease = panelRel!.Value;
+            var widgetsRelease = widgetsRel!.Value;
+            var lhmRelease = lhmRel!.Value;
             RememberAssetApiUrls(release);
             RememberAssetApiUrls(apkRelease);
             RememberAssetApiUrls(mgrRelease);
             RememberAssetApiUrls(exeRelease);
             RememberAssetApiUrls(panelRelease);
+            RememberAssetApiUrls(widgetsRelease);
+            RememberAssetApiUrls(lhmRelease);
             _latest = SelectAssets(release, AppPaths.Rid);
             _latestApk = SelectAssets(apkRelease, AppPaths.Rid);
             _latestManagerApk = await ResolveManagerReleaseVersionAsync(
                 SelectAssets(mgrRelease, AppPaths.Rid), mgrRelease, ct);
             _latestAgentExe = SelectAssets(exeRelease, "win-x64");
             _latestPanelExe = SelectAssets(panelRelease, "win-x64");
+            _latestWidgetsApk = await ResolveWidgetsReleaseVersionAsync(
+                SelectAssets(widgetsRelease, AppPaths.Rid), widgetsRelease, ct);
+            _latestLhmZip = await ResolveLhmReleaseVersionAsync(
+                SelectAssets(lhmRelease, AppPaths.Rid), lhmRelease, ct);
             _lastCheck = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _error = null;
             _state = "idle";
@@ -872,6 +904,58 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
+    /// <summary>Downloads the home-widgets desk-panel APK channel (Settings → Updates).</summary>
+    public async Task<(string? Path, string? FileName, string? Error)> PrepareWidgetsApkDownloadAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct)) return (null, null, "an update is already running");
+        try
+        {
+            _state = "downloading widgets apk";
+            SetProgress(null);
+            await CheckCoreAsync(ct);
+            _state = "downloading widgets apk";
+            var release = WidgetsApkSource;
+            if (release?.WidgetsApk is null)
+                return (null, null, "could not find PhoneBoxWidgets.apk in the GitHub releases");
+            var name = WidgetsApkLocalName(release);
+            var path = await VerifiedDownloadAsync(release.WidgetsApk, name, ct, release: release);
+            return (path, name, null);
+        }
+        catch (Exception ex) { return (null, null, RedactToken(ex.Message)); }
+        finally
+        {
+            _state = "idle";
+            SetProgress(null);
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Downloads the bundled LibreHardwareMonitor portable zip (Settings → Updates).</summary>
+    public async Task<(string? Path, string? FileName, string? Error)> PrepareLhmZipDownloadAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct)) return (null, null, "an update is already running");
+        try
+        {
+            _state = "downloading librehardwaremonitor";
+            SetProgress(null);
+            await CheckCoreAsync(ct);
+            _state = "downloading librehardwaremonitor";
+            var release = LhmZipSource;
+            if (release?.LhmZip is null)
+                return (null, null, "could not find LibreHardwareMonitor.zip in the GitHub releases");
+            var name = LhmZipLocalName(release);
+            var path = await VerifiedDownloadAsync(release.LhmZip, name, ct, release: release);
+            return (path, name, null);
+        }
+        catch (Exception ex) { return (null, null, RedactToken(ex.Message)); }
+        finally
+        {
+            _state = "idle";
+            SetProgress(null);
+            _gate.Release();
+        }
+    }
+
     /// <summary>Local filename for a downloaded desk-panel APK: keep <c>PhoneBox.apk</c> as-is, else <c>PhoneBox-&lt;v&gt;.apk</c>.</summary>
     internal static string ApkLocalName(Release release)
     {
@@ -898,6 +982,25 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         if (asset.Equals("PhoneBoxAgent.exe", StringComparison.OrdinalIgnoreCase)
             && TryParsePhoneBoxVersion(release.Version, out _))
             return $"PhoneBoxAgent-{release.Version}-win-x64.exe";
+        return asset;
+    }
+
+    internal static string WidgetsApkLocalName(Release release)
+    {
+        var asset = release.WidgetsApk is not null ? AssetName(release.WidgetsApk) : "PhoneBoxWidgets.apk";
+        if (asset.Equals("PhoneBoxWidgets.apk", StringComparison.OrdinalIgnoreCase)
+            && TryParsePhoneBoxVersion(release.Version, out _))
+            return $"PhoneBox-{release.Version}-widgets.apk";
+        return asset;
+    }
+
+    internal static string LhmZipLocalName(Release release)
+    {
+        var asset = release.LhmZip is not null ? AssetName(release.LhmZip) : "LibreHardwareMonitor.zip";
+        if (asset.Equals("LibreHardwareMonitor.zip", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(release.Version)
+            && !release.Version.Equals("downloads", StringComparison.OrdinalIgnoreCase))
+            return $"LibreHardwareMonitor-{release.Version}.zip";
         return asset;
     }
 
@@ -1333,9 +1436,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     internal sealed record Release(string Version, string? Url, string? Apk, string? AgentZip, string? Sums,
-        string? AgentDmg = null, string? ManagerApk = null, string? AgentExe = null, string? PanelExe = null);
+        string? AgentDmg = null, string? ManagerApk = null, string? AgentExe = null, string? PanelExe = null,
+        string? WidgetsApk = null, string? LhmZip = null);
 
-    /// <summary>Desk-panel APK only — not Server Manager / Agent / Panel packages.</summary>
+    /// <summary>Lean desk-panel APK only — not Server Manager / widgets / Agent / Panel packages.</summary>
     internal static bool IsDeskPanelApkName(string name) =>
         name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)
         || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
@@ -1343,7 +1447,20 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             && !name.Contains("Agent", StringComparison.OrdinalIgnoreCase)
             && !name.Contains("Panel", StringComparison.OrdinalIgnoreCase)
             && !name.Contains("Server-Manager", StringComparison.OrdinalIgnoreCase)
-            && !name.Contains("ServerManager", StringComparison.OrdinalIgnoreCase));
+            && !name.Contains("ServerManager", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("widgets", StringComparison.OrdinalIgnoreCase)
+            && !name.Equals("PhoneBoxWidgets.apk", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool IsWidgetsApkName(string name) =>
+        name.Equals("PhoneBoxWidgets.apk", StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+            && name.Contains("widgets", StringComparison.OrdinalIgnoreCase));
+
+    internal static bool IsLhmZipName(string name) =>
+        name.Equals("LibreHardwareMonitor.zip", StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith("LibreHardwareMonitor-", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsManagerApkName(string name) =>
         name.Equals("PhoneBox-Server-Manager.apk", StringComparison.OrdinalIgnoreCase)
@@ -1362,12 +1479,17 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     internal static Release SelectAssets(JsonElement release, string rid)
     {
         string? apk = null, plainApk = null, zip = null, sums = null, dmg = null, managerApk = null, exe = null, plainExe = null;
-        string? panelExe = null, plainPanel = null;
+        string? panelExe = null, plainPanel = null, widgetsApk = null, plainWidgets = null, lhmZip = null, plainLhm = null;
         foreach (var a in release.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
             var url = a.GetProperty("browser_download_url").GetString();
             if (IsManagerApkName(name)) managerApk = url;
+            else if (IsWidgetsApkName(name))
+            {
+                if (name.Equals("PhoneBoxWidgets.apk", StringComparison.OrdinalIgnoreCase)) plainWidgets = url;
+                else widgetsApk = url;
+            }
             else if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) plainApk = url;
             else if (IsDeskPanelApkName(name)) apk = url;
             if (name.Equals("PhoneBoxAgent.exe", StringComparison.OrdinalIgnoreCase)) plainExe = url;
@@ -1378,6 +1500,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             else if (name.StartsWith("PhoneBoxPanel-", StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith($"-{rid}.exe", StringComparison.OrdinalIgnoreCase))
                 panelExe = url;
+            if (IsLhmZipName(name))
+            {
+                if (name.Equals("LibreHardwareMonitor.zip", StringComparison.OrdinalIgnoreCase)) plainLhm = url;
+                else lhmZip = url;
+            }
             if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.zip", StringComparison.OrdinalIgnoreCase)) zip = url;
             if (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-{rid}.dmg", StringComparison.OrdinalIgnoreCase)) dmg = url;
             if (name.StartsWith("SHA256SUMS-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) sums = url;
@@ -1387,7 +1514,141 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             ? managerVer
             : tag.TrimStart('v', 'V');
         return new Release(version, release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg,
-            managerApk, exe ?? plainExe, panelExe ?? plainPanel);
+            managerApk, exe ?? plainExe, panelExe ?? plainPanel, widgetsApk ?? plainWidgets, lhmZip ?? plainLhm);
+    }
+
+    /// <summary>
+    /// Prefer a versioned widgets APK release; fall back to the stable <c>downloads</c> channel asset.
+    /// </summary>
+    public static JsonElement? PickWidgetsApkRelease(JsonElement releases, string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? bestAny = null;
+        string? bestAnyVer = null;
+        JsonElement? downloads = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, "win-x64");
+            if (selected.WidgetsApk is null) continue;
+            var tag = item.TryGetProperty("tag_name", out var tn) ? tn.GetString() ?? "" : "";
+            if (tag.Equals("downloads", StringComparison.OrdinalIgnoreCase))
+            {
+                downloads ??= item.Clone();
+                continue;
+            }
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (!TryParsePhoneBoxVersion(selected.Version, out _)) continue;
+            if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+            if (bestAnyVer is null || Newer(selected.Version, bestAnyVer))
+            {
+                bestAny = item.Clone();
+                bestAnyVer = selected.Version;
+            }
+        }
+        return best ?? bestAny ?? downloads;
+    }
+
+    /// <summary>Prefer a versioned LibreHardwareMonitor zip; fall back to <c>downloads</c>.</summary>
+    public static JsonElement? PickLhmZipRelease(JsonElement releases, string? branch = null)
+    {
+        JsonElement? best = null;
+        string? bestVer = null;
+        JsonElement? downloads = null;
+        JsonElement? any = null;
+        foreach (var item in releases.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
+            var selected = SelectAssets(item, "win-x64");
+            if (selected.LhmZip is null) continue;
+            var tag = item.TryGetProperty("tag_name", out var tn) ? tn.GetString() ?? "" : "";
+            if (tag.Equals("downloads", StringComparison.OrdinalIgnoreCase))
+            {
+                downloads ??= item.Clone();
+                continue;
+            }
+            any ??= item.Clone();
+            var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
+            var branchMatch = branch is null
+                || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+            if (!branchMatch) continue;
+            if (bestVer is null || string.CompareOrdinal(selected.Version, bestVer) > 0)
+            {
+                best = item.Clone();
+                bestVer = selected.Version;
+            }
+        }
+        return best ?? downloads ?? any;
+    }
+
+    private async Task<Release> ResolveWidgetsReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.WidgetsApk is null) return selected;
+        if (TryParsePhoneBoxVersion(selected.Version, out _)) return selected;
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("PhoneBoxWidgets.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var t = part.Trim();
+                if (t.Length == 0) continue;
+                return selected with { Version = t.TrimStart('v', 'V') };
+            }
+        }
+        catch { /* keep tag */ }
+        return selected;
+    }
+
+    private async Task<Release> ResolveLhmReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.LhmZip is null) return selected;
+        if (!selected.Version.Equals("downloads", StringComparison.OrdinalIgnoreCase)
+            && selected.Version.Length > 0
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("LibreHardwareMonitor.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var t = part.Trim();
+                if (t.Length == 0) continue;
+                return selected with { Version = t.TrimStart('v', 'V') };
+            }
+        }
+        catch { /* keep tag */ }
+        return selected;
     }
 
     /// <summary>

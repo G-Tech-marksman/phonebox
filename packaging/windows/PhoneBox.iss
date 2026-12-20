@@ -9,6 +9,7 @@
 ;   AppVersion     the release version, e.g. 0.9.28
 ;   SourceExe      the published PhoneBoxAgent.exe (signed, when the release signs it)
 ;   SourceNotices  THIRD-PARTY-NOTICES.txt
+;   SourceLhmDir   optional folder with LibreHardwareMonitor.exe (portable sensors)
 ;   OutDir         where PhoneBox-<version>-win-x64-setup.exe is written
 
 #ifndef AppVersion
@@ -22,6 +23,11 @@
 #endif
 #ifndef OutDir
   #define OutDir "."
+#endif
+#ifdef SourceLhmDir
+  #define HasLhm 1
+#else
+  #define HasLhm 0
 #endif
 
 [Setup]
@@ -60,6 +66,9 @@ Name: "autostart"; Description: "Start PhoneBox with Windows"; Flags: unchecked
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceNotices}"; DestDir: "{app}"; Flags: ignoreversion
+#if HasLhm
+Source: "{#SourceLhmDir}\*"; DestDir: "{app}\LibreHardwareMonitor"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 
 [Icons]
 ; the same shortcuts scripts\install.ps1 and the tray menu make, so they recognise each other

@@ -27,6 +27,9 @@ dist/
 .playwright-mcp/
 .claude/
 extras/**/backup/
+# LibreHardwareMonitor portable zip is fetched by tools/fetch-librehardwaremonitor.sh (not committed).
+extras/LibreHardwareMonitor/*.zip
+extras/LibreHardwareMonitor/LibreHardwareMonitor/
 
 # OS
 Thumbs.db

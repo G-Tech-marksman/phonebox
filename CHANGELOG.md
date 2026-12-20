@@ -8,6 +8,15 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.57 — 2026-12-20
+
+**Home widgets APK channel + LibreHardwareMonitor bundled**
+- Android product flavors: **lean** (default, no AppWidgets — keeps the locked g19-shaped path) and **widgets** (`PhoneBoxWidgets.apk` with home-screen widgets).
+- Widgets APK uses the fork signing key (`8976…`). It cannot update over canonical g19/TRY1 (`f947…`, private key unrecoverable); uninstall g19 once, then sideload. Canonical `apk-manual-pair-3124/PhoneBox.apk` is unchanged.
+- Windows agent zip / Inno installer bundle pinned **LibreHardwareMonitor 0.9.6** under `LibreHardwareMonitor\`.
+- Stable downloads: `downloads/PhoneBoxWidgets.apk`, `downloads/LibreHardwareMonitor.zip` (+ `.version` sidecars).
+- Settings › Updates: Check / Download for widgets APK and LibreHardwareMonitor zip.
+
 ## Server Manager 1.0.5 — 2026-12-19
 
 **Windows Panel EXE in Downloads**

@@ -290,10 +290,12 @@ both: the card is the main GPU, the GPU details widget can show either.
 PhoneBox reads LibreHardwareMonitor's sensor list from `http://127.0.0.1:8085/data.json` whenever it is there; there
 is nothing to turn on in PhoneBox.
 
-1. Download the latest release from
-   [LibreHardwareMonitor's releases](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases), unzip it
-   to a folder of its own and start `LibreHardwareMonitor.exe` **as administrator** (CPU temperatures and several GPU
-   sensors need it).
+The Windows agent zip / installer ships a pinned portable build under `%LOCALAPPDATA%\PhoneBox\app\LibreHardwareMonitor\`
+(currently **0.9.6**). You can also download the same zip from
+[downloads/LibreHardwareMonitor.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip)
+or Settings › Updates › LibreHardwareMonitor.
+
+1. Start `LibreHardwareMonitor.exe` **as administrator** (CPU temperatures and several GPU sensors need it).
 2. In its menu choose **Options › Remote Web Server › Run**. The port stays **8085** (PhoneBox only looks there).
 3. Check it in a browser on the PC: <http://127.0.0.1:8085/data.json> should show a long JSON text. Within a few
    seconds the CPU temperature, the CPU power (when your CPU reports a package power there) and the extra GPU values
