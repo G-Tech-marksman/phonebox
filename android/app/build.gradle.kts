@@ -17,8 +17,8 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 78
-        versionName = "0.9.29-gtech.60"
+        versionCode = 91
+        versionName = "0.9.29-gtech.73"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "HOME_WIDGETS", "false")
     }

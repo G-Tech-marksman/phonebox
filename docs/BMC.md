@@ -11,6 +11,8 @@ PhoneBox can read **CPU temperature** and **disk health** from out-of-band manag
 5. **Save** settings.
 6. On the phone panel: add the **Servers monitors** widget (Computer category), or on the widgets APK pick the **Servers** home-widget kind.
 
+The widget shows **CPU sockets**, **total cores**, **per-CPU temperatures**, **drive count** with an OK/Warning/Critical summary, and a drive list.
+
 Passwords are stored only in the agent’s owner-only `config.json` (same private file as OBS / Home Assistant / Steam secrets). They are **never** put in URLs and are **not** sent to the phone. Non-desktop clients that load `/api/settings` get passwords stripped; saving without a password keeps the stored one.
 
 ## Network requirements
@@ -39,5 +41,5 @@ Passwords are stored only in the agent’s owner-only `config.json` (same privat
 
 ## API (agent)
 
-- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuTempC`, `drives[]`, …). No credentials in the response.
-- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`.
+- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuSockets`, `cpuCores`, `cpuTemps[]`, `cpuTempC`, `drives[]`, …). No credentials in the response.
+- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`. Reply includes sockets/cores/temps and drive health counts.

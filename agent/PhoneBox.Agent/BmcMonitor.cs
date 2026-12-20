@@ -9,6 +9,8 @@ namespace PhoneBox.Agent;
 
 public sealed record BmcDrive(string Id, string Name, string? Model, string? Health, string? State, long? CapacityBytes);
 
+public sealed record BmcCpuTemp(string Name, double TempC);
+
 public sealed record BmcServerSnap(
     string Id,
     string Name,
@@ -21,6 +23,9 @@ public sealed record BmcServerSnap(
     string? PowerState,
     double? CpuTempC,
     string? CpuTempName,
+    int? CpuSockets,
+    int? CpuCores,
+    IReadOnlyList<BmcCpuTemp> CpuTemps,
     IReadOnlyList<BmcDrive> Drives,
     long Updated);
 
@@ -76,6 +81,11 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
                 powerState = snap.PowerState,
                 cpuTempC = snap.CpuTempC,
                 cpuTempName = snap.CpuTempName,
+                cpuSockets = snap.CpuSockets,
+                cpuCores = snap.CpuCores,
+                cpuTemps = snap.CpuTemps.Select(t => new { t.Name, t.TempC }).ToList(),
+                driveCount = snap.Drives.Count,
+                healthCounts = HealthCounts(snap.Drives),
                 drives = snap.Drives.Select(d => new { d.Name, d.Health, d.State, d.CapacityBytes }).ToList(),
             };
         }
@@ -233,6 +243,13 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
         model ??= sysModel;
 
         var (cpuTemp, cpuName) = await ReadCpuTempAsync(client, baseUri, chassis, systems, ct);
+        var cpuTemps = await ReadAllCpuTempsAsync(client, baseUri, chassis, systems, ct);
+        if (cpuTemp is null && cpuTemps.Count > 0)
+        {
+            cpuTemp = cpuTemps[0].TempC;
+            cpuName = cpuTemps[0].Name;
+        }
+        var (sockets, cores) = await ReadProcessorsAsync(client, baseUri, systems, ct);
         var drives = await ReadDrivesAsync(client, baseUri, systems, chassis, ct);
 
         return new BmcServerSnap(
@@ -247,6 +264,9 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
             PowerState: power,
             CpuTempC: cpuTemp,
             CpuTempName: cpuName,
+            CpuSockets: sockets,
+            CpuCores: cores,
+            CpuTemps: cpuTemps,
             Drives: drives,
             Updated: Now());
     }
@@ -281,6 +301,124 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
             }
         }
         return (null, null);
+    }
+
+    /// <summary>All CPU-like temperature sensors (iLO often has one per socket: "01-CPU 1", "02-CPU 2").</summary>
+    private static async Task<IReadOnlyList<BmcCpuTemp>> ReadAllCpuTempsAsync(
+        HttpClient client, Uri baseUri, List<JsonElement> chassis, List<JsonElement> systems, CancellationToken ct)
+    {
+        var found = new Dictionary<string, BmcCpuTemp>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? name, double? reading)
+        {
+            if (reading is null || double.IsNaN(reading.Value) || string.IsNullOrWhiteSpace(name)) return;
+            if (CpuTempScore(name, null) <= 0) return;
+            found[name] = new BmcCpuTemp(name, reading.Value);
+        }
+
+        foreach (var ch in chassis.Take(4))
+        {
+            var thermal = await GetLinkedAsync(client, baseUri, ch, "Thermal", ct)
+                ?? await GetLinkedAsync(client, baseUri, ch, "ThermalSubsystem", ct);
+            if (thermal is { } t && t.TryGetProperty("Temperatures", out var temps) && temps.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var el in temps.EnumerateArray())
+                {
+                    var name = Str(el, "Name", "MemberId", "PhysicalContext");
+                    var reading = Num(el, "ReadingCelsius", "Reading");
+                    var status = StatusHealth(el);
+                    if (status is "Absent" or "Disabled") continue;
+                    if (CpuTempScore(name ?? "", Str(el, "PhysicalContext")) <= 0) continue;
+                    Add(name, reading);
+                }
+            }
+            var sen = await GetLinkedAsync(client, baseUri, ch, "Sensors", ct);
+            if (sen is { } sensors)
+            {
+                foreach (var (n, v) in EnumerateSensorCpuTemps(sensors))
+                    Add(n, v);
+            }
+        }
+        foreach (var sys in systems.Take(3))
+        {
+            var metrics = await GetLinkedAsync(client, baseUri, sys, "Metrics", ct);
+            if (metrics is { } m)
+            {
+                var t = Num(m, "CPUTemperatureCelsius", "CpuTemperatureCelsius", "TemperatureCelsius");
+                if (t is not null) Add("CPU", t);
+            }
+        }
+        return found.Values.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static IEnumerable<(string Name, double Temp)> EnumerateSensorCpuTemps(JsonElement sensors)
+    {
+        var list = new List<JsonElement>();
+        if (sensors.TryGetProperty("Members", out var members) && members.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var m in members.EnumerateArray())
+                if (m.ValueKind == JsonValueKind.Object) list.Add(m);
+        }
+        else if (sensors.ValueKind == JsonValueKind.Object)
+            list.Add(sensors);
+
+        foreach (var s in list)
+        {
+            var name = Str(s, "Name", "Id", "PhysicalContext") ?? "";
+            var reading = Num(s, "Reading", "ReadingCelsius");
+            var unit = Str(s, "ReadingUnits", "Units");
+            if (reading is null) continue;
+            if (unit is not null && !unit.Contains("Cel", StringComparison.OrdinalIgnoreCase)
+                && !unit.Contains("°", StringComparison.Ordinal) && !unit.Equals("C", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (CpuTempScore(name, Str(s, "PhysicalContext")) <= 0) continue;
+            yield return (name, reading.Value);
+        }
+    }
+
+    private static async Task<(int? Sockets, int? Cores)> ReadProcessorsAsync(
+        HttpClient client, Uri baseUri, List<JsonElement> systems, CancellationToken ct)
+    {
+        var sockets = 0;
+        var cores = 0;
+        foreach (var sys in systems.Take(3))
+        {
+            var procs = await GetLinkedAsync(client, baseUri, sys, "Processors", ct);
+            if (procs is null) continue;
+            if (!procs.Value.TryGetProperty("Members", out var members) || members.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var m in members.EnumerateArray())
+            {
+                JsonElement? proc = m.ValueKind == JsonValueKind.Object ? m : null;
+                if (proc is { } p0 && !p0.TryGetProperty("TotalCores", out _)
+                    && p0.TryGetProperty("@odata.id", out var id) && id.GetString() is { Length: > 0 } href)
+                    proc = await GetJsonAsync(client, Resolve(baseUri, href), ct);
+                if (proc is not { } p) continue;
+                sockets++;
+                if (Num(p, "TotalCores") is { } n)
+                    cores += (int)n;
+            }
+        }
+        return sockets > 0 ? (sockets, cores) : (null, null);
+    }
+
+    private static Dictionary<string, int> HealthCounts(IReadOnlyList<BmcDrive> drives)
+    {
+        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["OK"] = 0, ["Warning"] = 0, ["Critical"] = 0, ["Unknown"] = 0,
+        };
+        foreach (var d in drives)
+        {
+            var h = (d.Health ?? "").Trim() switch
+            {
+                var x when x.Equals("OK", StringComparison.OrdinalIgnoreCase) => "OK",
+                var x when x.Equals("Warning", StringComparison.OrdinalIgnoreCase) => "Warning",
+                var x when x.Equals("Critical", StringComparison.OrdinalIgnoreCase) => "Critical",
+                _ => "Unknown",
+            };
+            map[h] = map.GetValueOrDefault(h) + 1;
+        }
+        return map;
     }
 
     private static (double? Temp, string? Name) PickCpuTemp(JsonElement thermal)
@@ -590,6 +728,9 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
         PowerState: null,
         CpuTempC: null,
         CpuTempName: null,
+        CpuSockets: null,
+        CpuCores: null,
+        CpuTemps: [],
         Drives: [],
         Updated: Now());
 

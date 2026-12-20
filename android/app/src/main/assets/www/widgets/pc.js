@@ -1443,6 +1443,17 @@ W.bmc = {
       if (v === 'critical' || v === 'bad') return 'bad';
       return 'off';
     };
+    const healthSummary = (drives) => {
+      const counts = { OK: 0, Warning: 0, Critical: 0, Unknown: 0 };
+      for (const d of drives || []) {
+        const c = healthClass(d.health);
+        if (c === 'ok') counts.OK++;
+        else if (c === 'warn') counts.Warning++;
+        else if (c === 'bad') counts.Critical++;
+        else counts.Unknown++;
+      }
+      return counts;
+    };
     const render = (force = false) => {
       const servers = (data?.servers || []).filter(match);
       const key = JSON.stringify([!!data, data?.updated, servers, showDisks, showTemp, box.clientHeight]);
@@ -1457,23 +1468,52 @@ W.bmc = {
         return;
       }
       list.replaceChildren(...servers.map((s) => {
-        const st = !s.ok ? 'bad' : (s.drives || []).some((d) => healthClass(d.health) === 'bad') ? 'bad'
-          : (s.drives || []).some((d) => healthClass(d.health) === 'warn') ? 'warn' : 'ok';
+        const drives = s.drives || [];
+        const hc = healthSummary(drives);
+        const st = !s.ok ? 'bad' : hc.Critical ? 'bad' : hc.Warning ? 'warn' : 'ok';
         const bits = [];
-        if (showTemp && s.cpuTempC != null && Number.isFinite(s.cpuTempC))
+        if (s.cpuSockets != null) bits.push(`${s.cpuSockets} CPU`);
+        if (s.cpuCores != null) bits.push(`${s.cpuCores} cores`);
+        if (showTemp && s.cpuTempC != null && Number.isFinite(s.cpuTempC) && !(s.cpuTemps || []).length)
           bits.push(`${Math.round(s.cpuTempC)}°C`);
         if (s.powerState) bits.push(s.powerState);
         if (!s.ok && s.error) bits.push(s.error);
-        const row = h('div', 'bmc-row ' + st,
-          h('span', 'bmc-dot'),
-          h('span', 'bmc-name', s.name || s.host, h('small', null, ' ' + (s.vendor || 'redfish') + (s.model ? ' · ' + s.model : ''))),
-          h('span', 'bmc-stat', bits.join(' · ') || (s.ok ? 'OK' : '—')));
-        if (!showDisks || !s.ok || !(s.drives || []).length) return row;
-        const disks = h('div', 'bmc-disks', ...(s.drives || []).slice(0, 8).map((d) =>
-          h('div', 'bmc-disk ' + healthClass(d.health),
-            h('span', 'bmc-disk-name', d.name || d.id || 'Disk'),
-            h('span', 'bmc-disk-h', d.health || d.state || '—'))));
-        return h('div', 'bmc-wrap', row, disks);
+        const kids = [
+          h('div', 'bmc-row ' + st,
+            h('span', 'bmc-dot'),
+            h('span', 'bmc-name', s.name || s.host, h('small', null, ' ' + (s.vendor || 'redfish') + (s.model ? ' · ' + s.model : ''))),
+            h('span', 'bmc-stat', bits.join(' · ') || (s.ok ? 'OK' : '—'))),
+        ];
+        if (s.ok && (s.cpuSockets != null || s.cpuCores != null)) {
+          kids.push(h('div', 'bmc-stats',
+            h('div', 'bmc-statbox', h('b', null, String(s.cpuSockets ?? '–')), h('span', null, tp('Sockets'))),
+            h('div', 'bmc-statbox', h('b', null, String(s.cpuCores ?? '–')), h('span', null, tp('Cores')))));
+        }
+        const temps = s.cpuTemps || [];
+        if (s.ok && showTemp && temps.length) {
+          kids.push(h('div', 'bmc-temps', ...temps.map((t) =>
+            h('div', 'bmc-temp',
+              h('span', 'bmc-tname', String(t.name || 'CPU').replace(/^\d+-/, '')),
+              h('b', null, Math.round(Number(t.tempC)) + '°')))));
+        }
+        if (s.ok && showDisks) {
+          const n = drives.length;
+          kids.push(h('div', 'bmc-health ' + st,
+            h('span', 'bmc-dot'),
+            h('span', null, tpv('{n} drives', { n })),
+            h('span', 'bmc-hc',
+              `${hc.OK} OK`
+              + (hc.Warning ? ` · ${hc.Warning} warn` : '')
+              + (hc.Critical ? ` · ${hc.Critical} crit` : '')
+              + (hc.Unknown ? ` · ${hc.Unknown} ?` : ''))));
+          if (n) {
+            kids.push(h('div', 'bmc-disks', ...drives.slice(0, 12).map((d) =>
+              h('div', 'bmc-disk ' + healthClass(d.health),
+                h('span', 'bmc-disk-name', d.name || d.id || 'Disk'),
+                h('span', 'bmc-disk-h', d.health || d.state || '—')))));
+          }
+        }
+        return h('div', 'bmc-wrap', ...kids);
       }));
     };
     const tick = every(8000, async () => { await load(); render(); });
