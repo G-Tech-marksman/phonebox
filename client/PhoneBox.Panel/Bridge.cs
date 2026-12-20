@@ -18,6 +18,7 @@ public class Bridge
     private readonly AgentClient _client;
     private readonly Action _openManualPair;
     private readonly Action<string> _onSelectPc;
+    private readonly Action<string> _onForgetPc;
     private readonly string _version;
 
     public Bridge(
@@ -26,6 +27,7 @@ public class Bridge
         AgentClient client,
         Action openManualPair,
         Action<string> onSelectPc,
+        Action<string> onForgetPc,
         string version)
     {
         _key = key;
@@ -33,6 +35,7 @@ public class Bridge
         _client = client;
         _openManualPair = openManualPair;
         _onSelectPc = onSelectPc;
+        _onForgetPc = onForgetPc;
         _version = version;
     }
 
@@ -103,7 +106,8 @@ public class Bridge
     public void forgetPc(string key, string id)
     {
         if (!Ok(key)) return;
-        _store.Forget(id);
+        // MainForm ForgetSessionAsync persists + removes the stacked pane.
+        _onForgetPc(id);
     }
 
     public bool canWake(string key) => false;

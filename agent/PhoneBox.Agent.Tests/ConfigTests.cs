@@ -23,6 +23,45 @@ public class ConfigTests
         Assert.False(ConfigStore.PreserveSteamApiKey(proposed, null));
     }
 
+    [Fact]
+    public void NullBmcPasswordKeepsStoredSecretButEmptyClearsIt()
+    {
+        var stored = new List<BmcServerConfig>
+        {
+            new() { Id = "ilo1", Host = "10.0.0.5", Password = "keep-me" },
+        };
+        var proposed = JsonSerializer.Deserialize<AgentConfig>(
+            """{"bmc":{"servers":[{"id":"ilo1","host":"10.0.0.5","password":null}]}}""", ConfigStore.ReadOpts)!;
+        Assert.True(ConfigStore.PreserveBmcPasswords(proposed, stored));
+        Assert.Equal("keep-me", proposed.Bmc.Servers[0].Password);
+
+        proposed.Bmc.Servers[0].Password = "";
+        Assert.False(ConfigStore.PreserveBmcPasswords(proposed, stored));
+        Assert.Equal("", proposed.Bmc.Servers[0].Password);
+    }
+
+    [Fact]
+    public void BmcNormalizeStripsCredentialsAndSchemeFromHost()
+    {
+        var c = Load("""{"bmc":{"servers":[{"name":"Lab","host":"https://user:secret@192.168.1.20:8443/redfish","port":0,"username":"admin","password":"x"}]}}""");
+        var s = Assert.Single(c.Bmc.Servers);
+        Assert.Equal("192.168.1.20", s.Host);
+        Assert.Equal(8443, s.Port);
+        Assert.Equal("admin", s.Username);
+        Assert.Equal("x", s.Password);
+        Assert.False(string.IsNullOrWhiteSpace(s.Id));
+    }
+
+    [Fact]
+    public void BmcCertCallbackOnlyAllowsConfiguredHostAndPort()
+    {
+        var uri = new Uri("https://192.168.1.20:443/redfish/v1/");
+        Assert.True(BmcMonitor.AcceptBmcCertificate(uri, "192.168.1.20", 443, System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch));
+        Assert.False(BmcMonitor.AcceptBmcCertificate(uri, "192.168.1.21", 443, System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch));
+        Assert.False(BmcMonitor.AcceptBmcCertificate(uri, "192.168.1.20", 8443, System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch));
+        Assert.True(BmcMonitor.AcceptBmcCertificate(uri, "192.168.1.20", 443, System.Net.Security.SslPolicyErrors.None));
+    }
+
     private static AgentConfig Load(string json)
     {
         var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
@@ -475,6 +514,8 @@ public class LanTests
     [InlineData("/api/codex/hook", false)]
     [InlineData("/api/obs-test", false)]
     [InlineData("/api/ha/test", false)]
+    [InlineData("/api/bmc", true)]
+    [InlineData("/api/bmc/test", false)]
     [InlineData("/api/phones", false)]
     [InlineData("/api/rules/test", false)]
     [InlineData("/panel/main.js", false)]

@@ -19,13 +19,24 @@ public sealed class PairingStore
     private readonly object _gate = new();
     private StoreFile _file;
 
+    /// <summary>AppData path for the sessions file (also cleared on Panel self-update).</summary>
+    public static string StoreFilePath
+    {
+        get
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "PhoneBox");
+            Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "panel-client.json");
+        }
+    }
+
+    public string PathOnDisk => _path;
+
     public PairingStore()
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "PhoneBox");
-        Directory.CreateDirectory(dir);
-        _path = Path.Combine(dir, "panel-client.json");
+        _path = StoreFilePath;
         _file = Load();
     }
 
@@ -47,6 +58,9 @@ public sealed class PairingStore
     {
         lock (_gate)
         {
+            var existing = _file.Pcs.FirstOrDefault(p => p.Id.Equals(pc.Id, StringComparison.OrdinalIgnoreCase));
+            // Re-pair keeps show/hide preference.
+            if (existing is not null) pc.Shown = existing.Shown;
             _file.Pcs = _file.Pcs.Where(p => !p.Id.Equals(pc.Id, StringComparison.OrdinalIgnoreCase)).Append(pc).ToList();
             if (makeActive) _file.ActiveId = pc.Id;
             Persist();
@@ -64,6 +78,19 @@ public sealed class PairingStore
         }
     }
 
+    /// <summary>Show or hide a session in the stacked multi-session view (pairing kept).</summary>
+    public bool SetShown(string id, bool shown)
+    {
+        lock (_gate)
+        {
+            var pc = _file.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (pc is null) return false;
+            pc.Shown = shown;
+            Persist();
+            return true;
+        }
+    }
+
     public void Forget(string id)
     {
         lock (_gate)
@@ -75,6 +102,65 @@ public sealed class PairingStore
         }
     }
 
+    /// <summary>Forget every pairing (used after Panel self-update and before a restore overwrite).</summary>
+    public void ClearAll()
+    {
+        lock (_gate)
+        {
+            _file = new StoreFile();
+            try
+            {
+                if (File.Exists(_path)) File.Delete(_path);
+            }
+            catch
+            {
+                Persist();
+            }
+        }
+    }
+
+    /// <summary>Delete the on-disk sessions file even if no PairingStore instance is alive (update script / exit path).</summary>
+    public static void DeleteStoreFile()
+    {
+        try
+        {
+            var path = StoreFilePath;
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch { /* best-effort */ }
+    }
+
+    /// <summary>Write a local backup of all sessions (includes tokens — keep the file private).</summary>
+    public void BackupTo(string destPath)
+    {
+        lock (_gate)
+        {
+            Persist();
+            File.Copy(_path, destPath, overwrite: true);
+        }
+    }
+
+    /// <summary>Replace sessions from a local backup file. Returns how many PCs were loaded.</summary>
+    public int RestoreFrom(string srcPath)
+    {
+        if (!File.Exists(srcPath)) throw new FileNotFoundException("Backup file not found.", srcPath);
+        var json = File.ReadAllText(srcPath);
+        var parsed = JsonSerializer.Deserialize<StoreFile>(json, JsonOpts)
+            ?? throw new InvalidOperationException("Backup file is empty or invalid.");
+        lock (_gate)
+        {
+            _file = parsed;
+            _file.Pcs ??= [];
+            Persist();
+            return _file.Pcs.Count;
+        }
+    }
+
+    public void ReloadFromDisk()
+    {
+        lock (_gate) _file = Load();
+    }
+
     public string PcsJson()
     {
         lock (_gate)
@@ -84,6 +170,7 @@ public sealed class PairingStore
                 id = p.Id,
                 name = p.Name,
                 active = p.Id.Equals(_file.ActiveId, StringComparison.OrdinalIgnoreCase),
+                shown = p.Shown,
             });
             return JsonSerializer.Serialize(rows);
         }
@@ -130,6 +217,8 @@ public sealed class PairingStore
         public List<string> Hosts { get; set; } = [];
         public int Port { get; set; } = 1766;
         public string Token { get; set; } = "";
+        /// <summary>When false, pairing stays but the session is hidden from the stacked view.</summary>
+        public bool Shown { get; set; } = true;
     }
 
     private sealed class StoreFile

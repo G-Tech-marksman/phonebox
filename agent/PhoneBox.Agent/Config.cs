@@ -46,6 +46,8 @@ public sealed class AgentConfig
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
+    /// <summary>BMC / out-of-band servers (HP iLO, Dell iDRAC) over Redfish; passwords never go to the phone.</summary>
+    public BmcConfig Bmc { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -607,6 +609,28 @@ public sealed class HomeAssistantConfig
     public string? Token { get; set; }
 }
 
+/// <summary>BMC connections for Servers monitors (iLO / iDRAC via Redfish).</summary>
+public sealed class BmcConfig
+{
+    public List<BmcServerConfig> Servers { get; set; } = [];
+}
+
+public sealed class BmcServerConfig
+{
+    /// <summary>Stable id for widgets; not derived from the name so renaming keeps the link.</summary>
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>Hint: ilo, idrac, or empty (auto from Redfish).</summary>
+    public string Vendor { get; set; } = "";
+    /// <summary>Hostname or IP only — never user:pass@ or a full URL with credentials.</summary>
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = BmcMonitor.DefaultPort;
+    public string Username { get; set; } = "";
+    /// <summary>Stored in the owner-only config file; never sent to the phone.</summary>
+    public string? Password { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
 public sealed class PhoneConfig
 {
     /// <summary>The id the phone sends (X-PhoneBox-Device).</summary>
@@ -700,6 +724,27 @@ public sealed partial class ConfigStore(string path)
         if (proposed?.Updates is not { Token: null } updates || storedToken is null) return false;
         updates.Token = storedToken;
         return true;
+    }
+
+    /// <summary>
+    /// Keep BMC passwords when a redacted settings client omits them (password property missing → null).
+    /// Matched by server id; a blank password string still clears the stored secret.
+    /// </summary>
+    internal static bool PreserveBmcPasswords(AgentConfig? proposed, IReadOnlyList<BmcServerConfig> stored)
+    {
+        if (proposed?.Bmc?.Servers is not { Count: > 0 } servers || stored.Count == 0) return false;
+        var byId = stored.Where(s => !string.IsNullOrWhiteSpace(s.Id))
+            .GroupBy(s => s.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Password, StringComparer.Ordinal);
+        var changed = false;
+        foreach (var s in servers)
+        {
+            if (s.Password is not null) continue;
+            if (string.IsNullOrWhiteSpace(s.Id) || !byId.TryGetValue(s.Id, out var keep) || keep is null) continue;
+            s.Password = keep;
+            changed = true;
+        }
+        return changed;
     }
 
     private readonly Lock _lock = new();
@@ -1009,6 +1054,46 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
+        c.Bmc ??= new();
+        c.Bmc.Servers = (c.Bmc.Servers ?? []).Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Host)).Take(BmcMonitor.MaxServers).ToList();
+        var bmcIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in c.Bmc.Servers)
+        {
+            s.Name = Cap((s.Name ?? "").Trim(), 80);
+            s.Vendor = (s.Vendor ?? "").Trim().ToLowerInvariant() switch
+            {
+                "ilo" or "hp" or "hpe" => "ilo",
+                "idrac" or "dell" => "idrac",
+                "" => "",
+                _ => Cap((s.Vendor ?? "").Trim().ToLowerInvariant(), 24),
+            };
+            var host = (s.Host ?? "").Trim();
+            if (host.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(host, UriKind.Absolute, out var u))
+            {
+                host = u.Host;
+                if (s.Port is <= 0 or > 65535 && !u.IsDefaultPort) s.Port = u.Port;
+            }
+            // Never keep credentials in the host field (user:pass@host).
+            if (host.Contains('@')) host = host[(host.LastIndexOf('@') + 1)..];
+            if (host.Contains(':') && !host.StartsWith('['))
+            {
+                var parts = host.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[1], out var pastedPort) && pastedPort is > 0 and <= 65535)
+                {
+                    host = parts[0];
+                    if (s.Port is <= 0 or > 65535) s.Port = pastedPort;
+                }
+            }
+            s.Host = Cap(host.Trim().TrimEnd('.'), 253);
+            s.Port = s.Port is > 0 and <= 65535 ? s.Port : BmcMonitor.DefaultPort;
+            s.Username = Cap((s.Username ?? "").Trim(), 128);
+            s.Password = string.IsNullOrEmpty(s.Password) ? null : Cap(s.Password, 256);
+            var id = Slug(string.IsNullOrWhiteSpace(s.Id) ? (s.Name.Length > 0 ? s.Name : s.Host) : s.Id);
+            if (id == "") id = "bmc";
+            var unique = id;
+            for (var i = 2; !bmcIds.Add(unique); i++) unique = $"{id}-{i}";
+            s.Id = unique;
+        }
         c.Console ??= new();
         c.Console.Profiles = (c.Console.Profiles ?? []).Where(p => p is not null).Take(200).ToList(); // more than 30 is refused on save
         var consoleIds = new HashSet<string>();

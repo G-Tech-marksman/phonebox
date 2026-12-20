@@ -1421,6 +1421,66 @@ W.ha = {
 };
 
 // Docker / Podman containers on the PC. Tap one for start / stop / restart (when the widget allows it).
+// BMC / Redfish (iLO, iDRAC): CPU temp + disk health from Settings › Servers monitors.
+W.bmc = {
+  needs: ['tick'],
+  create(box, { o }) {
+    const filter = String(o.servers || '').toLowerCase().split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+    const showDisks = o.disks !== false;
+    const showTemp = o.temp !== false;
+    let data = null, lastKey = '';
+    const list = h('div', 'bmc-list'), head = h('div', 'w-title', o.title || en('Servers'), h('span', 'bmc-count'));
+    box.append(head, list);
+    const load = async () => { try { data = await api('/bmc'); } catch (_) {} };
+    const match = (s) => !filter.length
+      || filter.includes(String(s.id || '').toLowerCase())
+      || filter.includes(String(s.name || '').toLowerCase())
+      || filter.includes(String(s.host || '').toLowerCase());
+    const healthClass = (h) => {
+      const v = String(h || '').toLowerCase();
+      if (v === 'ok' || v === 'good') return 'ok';
+      if (v === 'warning' || v === 'warn') return 'warn';
+      if (v === 'critical' || v === 'bad') return 'bad';
+      return 'off';
+    };
+    const render = (force = false) => {
+      const servers = (data?.servers || []).filter(match);
+      const key = JSON.stringify([!!data, data?.updated, servers, showDisks, showTemp, box.clientHeight]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      head.querySelector('.bmc-count').textContent = servers.length ? ` ${servers.filter((s) => s.ok).length}/${servers.length}` : '';
+      if (!data || (!data.updated && !servers.length)) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!servers.length) {
+        list.replaceChildren(h('div', 'empty', filter.length
+          ? tp('No servers match the filter')
+          : tp('Add a BMC in Settings › Servers monitors')));
+        return;
+      }
+      list.replaceChildren(...servers.map((s) => {
+        const st = !s.ok ? 'bad' : (s.drives || []).some((d) => healthClass(d.health) === 'bad') ? 'bad'
+          : (s.drives || []).some((d) => healthClass(d.health) === 'warn') ? 'warn' : 'ok';
+        const bits = [];
+        if (showTemp && s.cpuTempC != null && Number.isFinite(s.cpuTempC))
+          bits.push(`${Math.round(s.cpuTempC)}°C`);
+        if (s.powerState) bits.push(s.powerState);
+        if (!s.ok && s.error) bits.push(s.error);
+        const row = h('div', 'bmc-row ' + st,
+          h('span', 'bmc-dot'),
+          h('span', 'bmc-name', s.name || s.host, h('small', null, ' ' + (s.vendor || 'redfish') + (s.model ? ' · ' + s.model : ''))),
+          h('span', 'bmc-stat', bits.join(' · ') || (s.ok ? 'OK' : '—')));
+        if (!showDisks || !s.ok || !(s.drives || []).length) return row;
+        const disks = h('div', 'bmc-disks', ...(s.drives || []).slice(0, 8).map((d) =>
+          h('div', 'bmc-disk ' + healthClass(d.health),
+            h('span', 'bmc-disk-name', d.name || d.id || 'Disk'),
+            h('span', 'bmc-disk-h', d.health || d.state || '—'))));
+        return h('div', 'bmc-wrap', row, disks);
+      }));
+    };
+    const tick = every(8000, async () => { await load(); render(); });
+    return { update: () => { tick(); render(); } };
+  },
+};
+
 W.docker = {
   needs: ['tick'],
   create(box, { o }) {

@@ -8,6 +8,55 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.65 — 2026-12-20
+
+**PhoneBox Panel — fix hang when adding a session**
+- Claim runs off the UI thread with short HTTP-first timeouts (no 60s HTTPS stall).
+- WebView panes start only after the Sessions dialog closes (creating them under the modal froze Add).
+## 0.9.29-gtech.64 — 2026-12-20
+
+**PhoneBox Panel — clear sessions on update + Backup / Restore**
+- Applying a Panel self-update deletes all local sessions (pairings).
+- **File → Backup / Restore…** (also on Sessions): save/load `panel-client.json` locally.
+## 0.9.29-gtech.63 — 2026-12-20
+
+**PhoneBox Panel — fix open hang**
+- Startup no longer sync-probes agents on the UI thread (that froze the window in gtech.62).
+- Per-session WebView2 profiles; session panes start after Load completes.
+## 0.9.29-gtech.62 — 2026-12-20
+
+**PhoneBox Panel — stacked multi-session + show/hide**
+- All **shown** sessions appear on one screen, stacked (adding never replaces another).
+- File → **Sessions…**: **Show / Hide** (pairing kept), **Focus**, **Remove**, paste pair link to **Add**.
+- View / reconnect act on the focused session or all visible panes.
+## 0.9.29-gtech.61 — 2026-12-20
+
+**PhoneBox Panel — Sessions**
+- File → **Sessions…**: list paired agents, **Switch**, **Remove**, and **Add** via paste `phonebox://pair` link (or Add with fields…).
+- First launch / no pairing opens Sessions. Forgetting the active PC from the panel UI reconnects to another session when one remains.
+## 0.9.29-gtech.60 — 2026-12-20
+
+**Full rebuild / republish + Panel updater**
+- Agent, Panel, Widgets APK, lean (fork channel only), Server Manager 1.0.6, and stable `downloads/` assets refreshed for Servers monitors.
+- **PhoneBox Panel**: Help → Check for updates… downloads the latest EXE with a % progress bar, then restarts to apply.
+- Stable `downloads/PhoneBoxPanel.version` for the Panel updater channel.
+- Canonical lean g19 (`apk-manual-pair-3124/PhoneBox.apk`) unchanged.
+
+## Server Manager 1.0.6 — 2026-12-20
+
+- Rebuild against current Settings (Servers monitors nav hidden in Manager shell).
+## 0.9.29-gtech.59 — 2026-12-20
+
+**Servers monitors UI**
+- Username and password fields sit side by side on one row in Settings › Servers monitors.
+## 0.9.29-gtech.58 — 2026-12-20
+
+**Servers monitors (HP iLO / Dell iDRAC via Redfish)**
+- Settings nav: **Manager** replaced by **Servers monitors** (Remote Manager remains under Updates → Open Manager).
+- Configure BMC host, port, username, password; passwords stay in the owner-only agent config (never in URLs or on the phone).
+- Panel widget **Servers monitors** and home-widget kind **Servers**: CPU temperature + disk health.
+- Agent APIs: `GET /api/bmc`, `POST /api/bmc/test`. See `docs/BMC.md` for try steps and vendor limits.
+
 ## 0.9.29-gtech.57 — 2026-12-20
 
 **Home widgets APK channel + LibreHardwareMonitor bundled**

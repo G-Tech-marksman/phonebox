@@ -67,7 +67,20 @@ Optional PowerShell (agent):
 
 1. Install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have Edge/WebView2.
 2. Download **PhoneBoxPanel-…-win-x64.exe** (or the zip) and run it.
-3. On first launch, use **File → Connect / Pair…** (or the dialog that opens automatically).
+3. On first launch, use **File → Sessions…** (or the dialog that opens automatically).
+
+## Sessions (stacked multi-session + show/hide)
+
+**File → Sessions…** lists every agent this Panel is paired with. **Shown** sessions appear **stacked on the same window** (adding never replaces another):
+
+- **Paste pairing link** + **Add** — paste a `phonebox://pair` link from the agent Settings page.
+- **Add with fields…** — host / port / fingerprint / one-time code (same as **File → Connect / Pair…**).
+- **Show / Hide** — hide keeps the pairing but removes that pane from the stack; show brings it back.
+- **Focus** (or double-click) — scroll to that session (others stay visible).
+- **Remove** — forget that pairing on this Panel only (the agent is unchanged).
+- **Backup / Restore…** — save or load all sessions to a local JSON file (includes tokens; keep private).
+
+Applying **Help → Check for updates…** clears all Panel sessions after download (backup first if you need them).
 
 ## Pair / connect the panel (host + port from anywhere)
 
@@ -77,10 +90,10 @@ Same claim protocol as Android — not limited to local discovery or QR:
 2. Optionally add a VPN/DDNS/public name under **Remote hosts to advertise**.
 3. Open **Pair a phone over Wi-Fi** and note the **fingerprint**, **one-time code**, and/or copy the **phonebox://pair** link.
 4. On the **panel** PC (can be another machine on LAN, VPN, or reachable public host):
-   - **Paste** the pair link, **and/or**
-   - Type **Host** (LAN IP, Tailscale/`100.x`, or public hostname) + **Port** (`1766`) + **Fingerprint** + **one-time code**.
+   - **File → Sessions…** → **Paste** the pair link → **Add**, **and/or**
+   - **Add with fields…** / **Connect / Pair…**: type **Host** (LAN IP, Tailscale/`100.x`, or public hostname) + **Port** (`1766`) + **Fingerprint** + **one-time code**.
    - If you paste a link *and* type a host/port, the typed host/port **override** the addresses in the link (so you can retarget a LAN QR to a VPN/public host).
-5. Confirm the short check code matches Settings, then **Connect**.
+5. Confirm the short check code matches Settings, then **Connect** / **Add**.
 6. Later, if the agent’s address changes: **Update host/port** with the same fingerprint (no new code) — same idea as Android.
 
 Pairing is stored under `%APPDATA%\PhoneBox\panel-client.json`.

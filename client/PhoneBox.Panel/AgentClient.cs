@@ -38,27 +38,46 @@ public sealed class AgentClient : IDisposable
     public string? Token => _token;
     public bool IsConnected => !string.IsNullOrEmpty(_baseUrl) && !string.IsNullOrEmpty(_token);
 
+    /// <summary>
+    /// Instant bind — no network. Prefer this on the UI thread (startup must not freeze).
+    /// Fork agents speak HTTP+token on the panel port; HTTPS is refined by <see cref="UsePairedAsync"/>.
+    /// </summary>
     public void UsePaired(PairingStore.Pc pc)
     {
         _token = pc.Token;
+        var host = pc.Hosts.FirstOrDefault() ?? "127.0.0.1";
+        _baseUrl = $"http://{host}:{pc.Port}";
+        _expectedFp = null;
+    }
+
+    /// <summary>
+    /// Probe hosts with a short overall budget (does not block the UI for a full HttpClient timeout).
+    /// </summary>
+    public async Task UsePairedAsync(PairingStore.Pc pc, CancellationToken ct = default)
+    {
+        _token = pc.Token;
         _baseUrl = null;
-        // Pin to stored id (fingerprint) when reconnecting over HTTPS
         _expectedFp = pc.Id.Length == 64 ? pc.Id.ToLowerInvariant() : null;
+        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overall.CancelAfter(TimeSpan.FromSeconds(3));
         foreach (var host in pc.Hosts)
         {
             foreach (var scheme in new[] { "https", "http" })
             {
+                if (overall.IsCancellationRequested) break;
                 var url = $"{scheme}://{host}:{pc.Port}";
                 try
                 {
+                    using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(overall.Token);
+                    probeCts.CancelAfter(TimeSpan.FromMilliseconds(1200));
                     using var probe = new HttpRequestMessage(HttpMethod.Get, url + "/api/status");
                     ApplyPanelHeaders(probe);
                     probe.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pc.Token);
-                    using var resp = Http.Send(probe);
+                    using var resp = await Http.SendAsync(probe, probeCts.Token).ConfigureAwait(false);
                     if ((int)resp.StatusCode is >= 200 and < 500)
                     {
                         _baseUrl = url;
-                        if (scheme == "http") _expectedFp = null; // cleartext: no leaf pin
+                        if (scheme == "http") _expectedFp = null;
                         return;
                     }
                 }
@@ -73,22 +92,28 @@ public sealed class AgentClient : IDisposable
     public async Task<PairingStore.Pc> ClaimAsync(PairLink.Link link, CancellationToken ct = default)
     {
         Exception? last = null;
+        // HTTP first (fork agents on :1766). Short budgets — never sit on the 60s HttpClient timeout.
+        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overall.CancelAfter(TimeSpan.FromSeconds(8));
         foreach (var host in link.Hosts)
         {
-            foreach (var scheme in new[] { "https", "http" })
+            foreach (var scheme in new[] { "http", "https" })
             {
+                if (overall.IsCancellationRequested) break;
                 _expectedFp = scheme == "https" ? link.Fingerprint : null;
                 var baseUrl = $"{scheme}://{host}:{link.Port}";
                 try
                 {
+                    using var attempt = CancellationTokenSource.CreateLinkedTokenSource(overall.Token);
+                    attempt.CancelAfter(TimeSpan.FromSeconds(3));
                     using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/api/pair/claim");
                     req.Headers.TryAddWithoutValidation("X-PhoneBox-Model", _deviceModel);
                     req.Content = new StringContent(
                         JsonSerializer.Serialize(new { code = link.Code }),
                         Encoding.UTF8,
                         "application/json");
-                    using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
-                    var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var resp = await Http.SendAsync(req, attempt.Token).ConfigureAwait(false);
+                    var body = await resp.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false);
                     if ((int)resp.StatusCode == 403)
                         throw new InvalidOperationException("Pairing code rejected (expired or already used).");
                     if (!resp.IsSuccessStatusCode)
@@ -124,6 +149,10 @@ public sealed class AgentClient : IDisposable
                         Port = port,
                         Token = token,
                     };
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    last = new TimeoutException($"Timed out reaching {baseUrl} for pairing.");
                 }
                 catch (Exception ex)
                 {
