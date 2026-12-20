@@ -1,0 +1,35 @@
+{
+  "id": "desk-card",
+  "name": "Desk Card",
+  "version": "1.0.0",
+  "author": "G-Tech",
+  "description": "Configurable status card for the desk panel (sample installable widget).",
+  "os": ["windows", "linux", "macos"],
+  "permissions": [],
+  "settings": [
+    { "key": "owner", "label": "Owner", "type": "text", "default": "Desk" }
+  ],
+  "backend": { "kind": "none", "runtime": "none" },
+  "widgets": [
+    {
+      "type": "plugin:desk-card.status",
+      "category": "Plugins",
+      "name": "Desk Status",
+      "icon": "🧩",
+      "desc": "Shows a title and status from the widget options.",
+      "w": 4, "h": 2, "minW": 2, "minH": 2,
+      "ui": {
+        "kind": "stat",
+        "data": {
+          "title": "{options.title}",
+          "value": "{options.status}",
+          "sub": "Owner: {settings.owner}"
+        }
+      },
+      "options": [
+        { "key": "title", "label": "Title", "type": "text", "default": "Focus" },
+        { "key": "status", "label": "Status", "type": "text", "default": "Ready" }
+      ]
+    }
+  ]
+}

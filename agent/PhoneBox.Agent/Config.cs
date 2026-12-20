@@ -48,6 +48,8 @@ public sealed class AgentConfig
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
     /// <summary>BMC / out-of-band servers (HP iLO, Dell iDRAC) over Redfish; passwords never go to the phone.</summary>
     public BmcConfig Bmc { get; set; } = new();
+    /// <summary>Hyper-V host access for the Hyper-V widget (optional account with Hyper-V Administrators; password never goes to the phone).</summary>
+    public HyperVConfig HyperV { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -631,6 +633,21 @@ public sealed class BmcServerConfig
     public bool Enabled { get; set; } = true;
 }
 
+/// <summary>
+/// Optional Hyper-V access for Get-VM / Start-VM when the agent user is not in Hyper-V Administrators.
+/// Leave username empty to use the account that runs PhoneBoxAgent. Password stays on this PC.
+/// </summary>
+public sealed class HyperVConfig
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>Remote Hyper-V host; empty = this PC (local).</summary>
+    public string ComputerName { get; set; } = "";
+    /// <summary>Windows account in Hyper-V Administrators (DOMAIN\user, user@domain, or .\user).</summary>
+    public string Username { get; set; } = "";
+    /// <summary>Stored in the owner-only config file; never sent to the phone.</summary>
+    public string? Password { get; set; }
+}
+
 public sealed class PhoneConfig
 {
     /// <summary>The id the phone sends (X-PhoneBox-Device).</summary>
@@ -745,6 +762,14 @@ public sealed partial class ConfigStore(string path)
             changed = true;
         }
         return changed;
+    }
+
+    /// <summary>Keep Hyper-V password when a redacted client omits it (null); blank string still clears.</summary>
+    internal static bool PreserveHyperVPassword(AgentConfig? proposed, string? storedPassword)
+    {
+        if (proposed?.HyperV is not { Password: null } hv || storedPassword is null) return false;
+        hv.Password = storedPassword;
+        return true;
     }
 
     private readonly Lock _lock = new();
@@ -1057,6 +1082,10 @@ public sealed partial class ConfigStore(string path)
         c.Bmc ??= new();
         c.Bmc.Servers = (c.Bmc.Servers ?? []).Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Host)).Take(BmcMonitor.MaxServers).ToList();
         var bmcIds = new HashSet<string>(StringComparer.Ordinal);
+        c.HyperV ??= new();
+        c.HyperV.ComputerName = Cap((c.HyperV.ComputerName ?? "").Trim().TrimEnd('.'), 253);
+        c.HyperV.Username = Cap((c.HyperV.Username ?? "").Trim(), 128);
+        c.HyperV.Password = string.IsNullOrEmpty(c.HyperV.Password) ? null : Cap(c.HyperV.Password, 256);
         foreach (var s in c.Bmc.Servers)
         {
             s.Name = Cap((s.Name ?? "").Trim(), 80);

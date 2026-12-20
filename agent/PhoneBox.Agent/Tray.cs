@@ -62,6 +62,7 @@ public sealed class Tray : IHostedService
         var host = new Control();
         _ = host.Handle;
         _invoker = host;
+        UiDispatch.Register(host);
         _ctx = new ApplicationContext();
 
         using var iconStream = AppPaths.Resource("phonebox.ico");

@@ -7,10 +7,11 @@
 ;
 ; Needs Inno Setup 6.3 or later (ArchitecturesAllowed=x64compatible). Defines passed with /D:
 ;   AppVersion     the release version, e.g. 0.9.28
-;   SourceExe      the published PhoneBoxAgent.exe (signed, when the release signs it)
-;   SourceNotices  THIRD-PARTY-NOTICES.txt
-;   SourceLhmDir   optional folder with LibreHardwareMonitor.exe (portable sensors)
-;   OutDir         where PhoneBox-<version>-win-x64-setup.exe is written
+;   SourceExe         the published PhoneBoxAgent.exe (signed, when the release signs it)
+;   SourceHelperExe   optional PhoneBoxHyperVHelper.exe (phone-box-helper service)
+;   SourceNotices     THIRD-PARTY-NOTICES.txt
+;   SourceLhmDir      optional folder with LibreHardwareMonitor.exe (portable sensors)
+;   OutDir            where PhoneBox-<version>-win-x64-setup.exe is written
 
 #ifndef AppVersion
   #error Pass /DAppVersion=x.y.z
@@ -28,6 +29,11 @@
   #define HasLhm 1
 #else
   #define HasLhm 0
+#endif
+#ifdef SourceHelperExe
+  #define HasHelper 1
+#else
+  #define HasHelper 0
 #endif
 
 [Setup]
@@ -65,6 +71,9 @@ Name: "autostart"; Description: "Start PhoneBox with Windows"; Flags: unchecked
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
+#if HasHelper
+Source: "{#SourceHelperExe}"; DestDir: "{app}"; DestName: "PhoneBoxHyperVHelper.exe"; Flags: ignoreversion
+#endif
 Source: "{#SourceNotices}"; DestDir: "{app}"; Flags: ignoreversion
 #if HasLhm
 Source: "{#SourceLhmDir}\*"; DestDir: "{app}\LibreHardwareMonitor"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -89,8 +98,9 @@ procedure StopAgent;
 var
   Code: Integer;
 begin
-  { a running agent holds PhoneBoxAgent.exe; 128 means it was not running, which is fine }
+  { a running agent / helper holds EXEs; 128 means it was not running, which is fine }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM PhoneBoxAgent.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM PhoneBoxHyperVHelper.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

@@ -38,6 +38,10 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 $out = (Resolve-Path -LiteralPath $OutDir).Path
 
 $isccArgs = @("/DAppVersion=$Version", "/DSourceExe=$exePath", "/DSourceNotices=$notices", "/DOutDir=$out")
+$helperBeside = Join-Path (Split-Path $exePath) 'PhoneBoxHyperVHelper.exe'
+if (Test-Path -LiteralPath $helperBeside) {
+    $isccArgs += "/DSourceHelperExe=$((Resolve-Path -LiteralPath $helperBeside).Path)"
+}
 if (-not $LhmDir) {
     $beside = Join-Path (Split-Path $exePath) 'LibreHardwareMonitor'
     if (Test-Path -LiteralPath (Join-Path $beside 'LibreHardwareMonitor.exe')) { $LhmDir = $beside }

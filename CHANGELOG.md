@@ -2,6 +2,108 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.97 — 2026-12-20
+
+**Hyper-V helper: loopback TCP instead of named pipe**
+- Dedicated helper listens on **127.0.0.1:27865** (not Settings **:1766**) with a token in `%ProgramData%\PhoneBox\hyperv-helper.endpoint`.
+- Avoids Session-0 named-pipe ACL blocks that left the service “Running” while the agent got no answer.
+
+## 0.9.29-gtech.96 — 2026-12-20
+
+**Hyper-V: never Kill() the live service helper**
+- Start no longer kills `PhoneBoxHyperVHelper` while `phone-box-helper` is RUNNING — that was wiping a healthy pipe and causing “not answering”.
+- Soft restart via `sc stop`/`sc start` only; orphan kill skips the service PID.
+- Hardens dedicated helper pipe ACL (Authenticated Users + Admins) for Session-0 → tray agent.
+
+## 0.9.29-gtech.95 — 2026-12-20
+
+**Hyper-V: dedicated PhoneBoxHyperVHelper.exe**
+- Windows service **phone-box-helper** now runs a separate helper EXE (not the tray agent).
+- Fixes install/start killing the live helper: stray cleanup only matches `--hyperv-helper`, never `-install`/`-start`/`-uninstall`.
+- Start no longer kills a healthy pipe before restarting the service.
+
+## 0.9.29-gtech.94 — 2026-12-20
+
+**Hyper-V helper: classic Windows ServiceBase**
+- Replaces the generic Host service host (could show Running without opening the pipe).
+- Fixes `sc` binPath quoting; reinstall recreates **phone-box-helper** correctly.
+
+## 0.9.29-gtech.93 — 2026-12-20
+
+**Hyper-V helper pipe reachable**
+- Service starts before settings init; claims `Global\PhoneBox.HyperV.Helper`, kills strays, opens pipe with Everyone ACL.
+- Widget no longer shows misleading “access denied / Install helper” when `phone-box-helper` is installed but the pipe is dead.
+
+## 0.9.29-gtech.92 — 2026-12-20
+
+**Hyper-V helper = Windows service `phone-box-helper`**
+- Install creates LocalSystem service **phone-box-helper** (replaces the scheduled task).
+- Fixes “All pipe instances are busy” by reusing one pipe and disconnecting per client; kills stray helper processes on install/start.
+
+## 0.9.29-gtech.91 — 2026-12-20
+
+**AI Agents inside PhoneBox**
+- **Open AI Agents** opens Cursor Agents in a PhoneBox-owned WebView2 window (not only external Edge).
+- If Agents is already open, focuses that window and keeps the signed-in PhoneBox profile.
+
+## 0.9.29-gtech.90 — 2026-12-20
+
+**Hyper-V helper install/start fix**
+- Named pipe ACL: Authenticated Users can connect (SYSTEM-only ACL blocked the Settings agent).
+- Task created via XML (reliable exe path); **Start** also elevates (SYSTEM `/Run` needs admin).
+- Writes `%LOCALAPPDATA%\PhoneBox\app\hyperv-helper.log` for diagnostics.
+
+## 0.9.29-gtech.89 — 2026-12-20
+
+**Servers monitors › AI Agents (Cursor)**
+- Settings › **Servers monitors › AI Agents**: Open Cursor Agents (`cursor.com/agents`) in a dedicated Edge/Chrome app window.
+- Uses a private PhoneBox browser profile so you stay signed in between opens.
+
+## 0.9.29-gtech.88 — 2026-12-20
+
+**Hyper-V: SYSTEM helper for the widget (Settings › Servers monitors)**
+- **Install helper** (UAC once) registers a SYSTEM scheduled task that runs Get-VM and feeds `/api/hyperv` / the Hyper-V widget — no password run-as.
+- Settings shows helper status, Start, Uninstall; Test reports when data comes via the helper.
+
+## 0.9.29-gtech.87 — 2026-12-20
+
+**Hyper-V: run-as without stdout redirect (Access denied on System32)**
+- CreateProcessWithLogonW + redirected stdout often fails with Access denied; local alternate accounts now run `-File` with output written under `Windows\Temp\PhoneBoxHyperV`.
+- Same Windows user as the agent skips run-as (password cannot bypass UAC) — prefer Hyper-V Administrators membership with username empty.
+
+## 0.9.29-gtech.86 — 2026-12-20
+
+**Hyper-V: fix run-as Access denied on per-user Temp**
+- Local account run-as no longer uses the agent user's `%TEMP%` (e.g. `...\Temp\2\`) as the PowerShell working directory — that blocked the other account. Uses `System32` instead.
+
+## 0.9.29-gtech.85 — 2026-12-20
+
+**Hyper-V: local credentials via run-as (no localhost -Credential)**
+- Windows rejects `Get-VM -Credential` on local connections; local Settings accounts now run PowerShell as that user again.
+- Bare local usernames map to `.\user`; clearer errors for “user name is not valid” and “credentials cannot be used for local connections”.
+
+## 0.9.29-gtech.84 — 2026-12-20
+
+**Hyper-V: fix access denied when interactive Get-VM works**
+- Local username/password now uses `Get-VM -ComputerName localhost -Credential` (UAC-safe) instead of process run-as.
+- Clearer Settings hint: elevated PowerShell can work while the tray agent is filtered — use Hyper-V Administrators + credentials.
+- Test shows the raw Hyper-V error next to the friendly message.
+
+## 0.9.29-gtech.83 — 2026-12-20
+
+**Hyper-V: fix permission errors via Servers monitors**
+- Settings › **Servers monitors › Hyper-V**: optional Windows username/password (Hyper-V Administrators) and computer name.
+- Agent runs `Get-VM` / start-stop as that account (or with `-ComputerName`/`-Credential` for a remote host).
+- Clearer widget error pointing at this settings card when access is denied.
+- Desk **Panel** EXE refreshed (counter **#74**) with the Hyper-V widget UI embedded; Go panel www sync/rail from gtech.79–.80 unchanged.
+
+## 0.9.29-gtech.82 — 2026-12-20
+
+**Plugins: install widgets from zip or GitHub `widget/`**
+- Settings › **Plugins**: install a local `.zip` / folder, or **Download from GitHub** (`G-Tech-marksman/phonebox/widget`).
+- Installed plugins start disabled until you enable them; widgets appear under the Plugins category without a full agent rebuild for declarative/HTML packs.
+- Sample catalog entry: `widget/desk-card.zip` (Desk Status card). See `docs/PLUGINS.md`.
+
 ## 0.9.29-gtech.81 — 2026-12-20
 
 **Hyper-V widget: list VMs with on/off**

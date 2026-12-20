@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -14,6 +15,7 @@ public sealed record HyperVSnapshot(bool Available, string? Error, IReadOnlyList
 
 /// <summary>
 /// Hyper-V virtual machines for the Hyper-V widget (Windows only): <c>Get-VM</c> while a phone is watching.
+/// Optional account under Settings › Servers monitors › Hyper-V when the agent user lacks Hyper-V rights.
 /// Start / stop / restart only when a Hyper-V widget has "Allow start / stop" turned on.
 /// </summary>
 public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log) : BackgroundService
@@ -81,20 +83,51 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             return;
         }
 
-        // Name + State cover the widget; Id for actions; Status/Uptime for the subtitle.
-        var script = "Get-VM | Select-Object Name,Id,State,Status," +
-                     "@{N='Uptime';E={ if ($_.Uptime) { $_.Uptime.ToString() } else { $null } }} | ConvertTo-Json -Compress";
-        var (code, output, error) = await Exec(ct, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+        var hv = config.Get().HyperV ?? new HyperVConfig();
+        if (!hv.Enabled)
+        {
+            _snap = new(false, "Hyper-V is turned off in Settings › Servers monitors › Hyper-V", [], Now());
+            return;
+        }
+
+        // Prefer SYSTEM helper (service phone-box-helper). If the service exists, do not fall back to
+        // Get-VM as the tray user — that only produces a misleading "access denied / Install helper" message.
+        if (RunnerOverride is null && OperatingSystem.IsWindows())
+        {
+            var helperUp = await HyperVHelper.PingAsync(ct);
+            if (!helperUp && HyperVHelper.ServiceInstalled())
+            {
+                for (var i = 0; i < 4 && !helperUp; i++)
+                {
+                    await Task.Delay(400, ct);
+                    helperUp = await HyperVHelper.PingAsync(ct);
+                }
+            }
+            if (helperUp)
+            {
+                var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+                if (!ok)
+                {
+                    _snap = new(false, FriendlyError(err ?? "Hyper-V helper list failed"), [], Now());
+                    return;
+                }
+                _snap = new(true, null, ParseVms(raw ?? ""), Now());
+                return;
+            }
+            if (HyperVHelper.ServiceInstalled())
+            {
+                _snap = new(false,
+                    "Service phone-box-helper is installed but not answering. In services.msc restart PhoneBox Hyper-V Helper, or Settings › Hyper-V › Start. Check " + HyperVHelper.HelperLogPath(),
+                    [], Now());
+                return;
+            }
+        }
+
+        var script = BuildListScript(hv);
+        var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
         if (code != 0)
         {
-            var msg = FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed";
-            if (msg.Contains("is not recognized", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("Get-VM", StringComparison.OrdinalIgnoreCase)
-                   && msg.Contains("not found", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
-                   && msg.Contains("not installed", StringComparison.OrdinalIgnoreCase))
-                msg = "Hyper-V is not installed or the Hyper-V PowerShell module is unavailable";
-            _snap = new(false, msg, [], Now());
+            _snap = new(false, FriendlyError(FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed"), [], Now());
             return;
         }
 
@@ -125,12 +158,71 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
     public bool ControlAllowed() =>
         config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "hyperv" && w.Bool("control") == true);
 
+    public async Task<object> TestAsync(HyperVConfig? body, CancellationToken ct = default)
+    {
+        if (!OperatingSystem.IsWindows() && RunnerOverride is null)
+            return new { ok = false, error = "Hyper-V is only available on Windows" };
+        var hv = NormalizeProbe(body) ?? config.Get().HyperV ?? new HyperVConfig();
+        if (string.IsNullOrEmpty(hv.Password) && !string.IsNullOrWhiteSpace((config.Get().HyperV?.Password)))
+            hv.Password = config.Get().HyperV!.Password;
+        try
+        {
+            if (RunnerOverride is null && OperatingSystem.IsWindows())
+            {
+                var helperUp = await HyperVHelper.PingAsync(ct);
+                if (!helperUp && HyperVHelper.ServiceInstalled())
+                {
+                    for (var i = 0; i < 4 && !helperUp; i++)
+                    {
+                        await Task.Delay(400, ct);
+                        helperUp = await HyperVHelper.PingAsync(ct);
+                    }
+                }
+                if (helperUp)
+                {
+                    var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+                    if (!ok)
+                        return new { ok = false, error = FriendlyError(err ?? "helper failed"), detail = err, helper = true };
+                    var hvms = ParseVms(raw ?? "");
+                    return new { ok = true, count = hvms.Count, running = hvms.Count(v => v.State == "running"), names = hvms.Take(8).Select(v => v.Name).ToArray(), helper = true };
+                }
+                if (HyperVHelper.ServiceInstalled())
+                {
+                    return new
+                    {
+                        ok = false,
+                        error = "phone-box-helper is running in services.msc but the named pipe is not answering. Restart the service (or Settings › Start). Log: " + HyperVHelper.HelperLogPath(),
+                        detail = "pipe ping failed",
+                        helper = true,
+                        service = HyperVHelper.ServiceName,
+                    };
+                }
+            }
+
+            var script = BuildListScript(hv);
+            var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+            if (code != 0)
+            {
+                var raw = FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed";
+                return new { ok = false, error = FriendlyError(raw), detail = raw, helper = false };
+            }
+            var vms = ParseVms(output);
+            return new { ok = true, count = vms.Count, running = vms.Count(v => v.State == "running"), names = vms.Take(8).Select(v => v.Name).ToArray(), helper = false };
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = FriendlyError(ex.Message), detail = ex.Message };
+        }
+    }
+
     public async Task<string?> ActAsync(string id, string action)
     {
         if (!OperatingSystem.IsWindows() && RunnerOverride is null)
             return "Hyper-V is only available on Windows";
         if (!ControlAllowed()) return "starting and stopping VMs is turned off in the widget's settings";
         if (action is not ("start" or "stop" or "restart")) return "unknown action";
+        var hv = config.Get().HyperV ?? new HyperVConfig();
+        if (!hv.Enabled) return "Hyper-V is turned off in Settings › Servers monitors › Hyper-V";
         if (_snap.Updated == 0) await RefreshColdCacheAsync();
         var vm = _snap.Vms.FirstOrDefault(v =>
             v.Id.Equals(id, StringComparison.OrdinalIgnoreCase)
@@ -138,18 +230,21 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         if (vm is null) return "unknown VM";
         if (!ControlAllowed()) return "starting and stopping VMs is turned off in the widget's settings";
 
-        // Escape single quotes for PowerShell single-quoted strings.
-        var safe = vm.Name.Replace("'", "''", StringComparison.Ordinal);
-        var script = action switch
+        string? fail = null;
+        if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(CancellationToken.None))
         {
-            "start" => $"Start-VM -Name '{safe}'",
-            "stop" => $"Stop-VM -Name '{safe}' -Force",
-            "restart" => $"Restart-VM -Name '{safe}' -Force",
-            _ => "",
-        };
-        var (code, _, error) = await Exec(CancellationToken.None,
-            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
-        log.LogInformation("hyperv {Action} {Name}: {Result}", action, vm.Name, code == 0 ? "ok" : error);
+            var (ok, err) = await HyperVHelper.ActAsync(vm.Name, action, CancellationToken.None);
+            log.LogInformation("hyperv helper {Action} {Name}: {Result}", action, vm.Name, ok ? "ok" : err);
+            if (!ok) fail = FriendlyError(err ?? $"Hyper-V {action} failed");
+        }
+        else
+        {
+            var script = BuildActScript(hv, action, vm.Name);
+            var (code, _, error) = await Exec(CancellationToken.None, hv,
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+            log.LogInformation("hyperv {Action} {Name}: {Result}", action, vm.Name, code == 0 ? "ok" : error);
+            if (code != 0) fail = FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
+        }
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
         if (await _gate.WaitAsync(TimeSpan.FromSeconds(25)))
         {
@@ -157,15 +252,26 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             catch { }
             finally { _gate.Release(); }
         }
-        return code == 0 ? null : FirstLine(error) ?? $"Hyper-V {action} failed";
+        return fail;
     }
 
-    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, params string[] args) =>
-        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, args);
+    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig hv, params string[] args) =>
+        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, hv, args);
 
-    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, params string[] args)
+    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, HyperVConfig hv, params string[] args)
     {
-        var psi = new ProcessStartInfo("powershell.exe")
+        // Local alternate account: CreateProcessWithLogonW + redirected stdout often returns
+        // Access denied (even with System32 cwd). Run without redirects; capture via files under
+        // Windows\Temp\PhoneBoxHyperV. Same Windows user → skip run-as (it cannot bypass UAC).
+        if (UsesLocalRunAs(hv) && OperatingSystem.IsWindows() && !IsSameWindowsUser(hv.Username))
+            return await RunAsLocalUserAsync(ct, hv, args);
+
+        return await RunRedirectedAsync(ct, args);
+    }
+
+    private static async Task<(int Code, string Out, string Err)> RunRedirectedAsync(CancellationToken ct, params string[] args)
+    {
+        var psi = new ProcessStartInfo(PowerShellExePath())
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -174,21 +280,287 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             WorkingDirectory = AppPaths.NeutralCwd,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi)!;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
-        var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
+
+        Process p;
+        try { p = Process.Start(psi)!; }
+        catch (Exception ex) { return (1, "", ex.Message); }
+
+        using (p)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                await p.WaitForExitAsync(timeout.Token);
+                return (p.ExitCode, await stdout, await stderr);
+            }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Start PowerShell as another local account without stdout redirects (those break logon
+    /// process create). Script writes stdout/stderr to files in a shared Temp folder.
+    /// </summary>
+    private static async Task<(int Code, string Out, string Err)> RunAsLocalUserAsync(
+        CancellationToken ct, HyperVConfig hv, string[] args)
+    {
+        var dir = EnsureRunAsWorkDir();
+        var id = Guid.NewGuid().ToString("N");
+        var outPath = Path.Combine(dir, "out-" + id + ".txt");
+        var errPath = Path.Combine(dir, "err-" + id + ".txt");
+        var scriptPath = Path.Combine(dir, "run-" + id + ".ps1");
+        var command = ExtractCommand(args);
+        await File.WriteAllTextAsync(scriptPath, WrapCommandToFiles(command, outPath, errPath), ct);
+
+        var psi = new ProcessStartInfo(PowerShellExePath())
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = dir,
+            // Intentionally no RedirectStandard* — required for reliable CreateProcessWithLogonW.
+        };
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-NonInteractive");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-File");
+        psi.ArgumentList.Add(scriptPath);
+        ApplyRunAs(psi, hv.Username, hv.Password!);
+
         try
         {
-            await p.WaitForExitAsync(timeout.Token);
-            return (p.ExitCode, await stdout, await stderr);
+            using var p = Process.Start(psi)!;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            try { await p.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
+            var output = File.Exists(outPath) ? await File.ReadAllTextAsync(outPath, ct) : "";
+            var error = File.Exists(errPath) ? await File.ReadAllTextAsync(errPath, ct) : "";
+            return (p.ExitCode, output, error);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex)
         {
-            try { p.Kill(true); } catch { }
-            throw;
+            return (1, "", ex.Message);
         }
+        finally
+        {
+            TryDelete(scriptPath);
+            TryDelete(outPath);
+            TryDelete(errPath);
+        }
+    }
+
+    /// <summary>Local host + username/password → run PowerShell as that account (not -Credential).</summary>
+    internal static bool UsesLocalRunAs(HyperVConfig hv) =>
+        string.IsNullOrWhiteSpace(hv.ComputerName)
+        && !string.IsNullOrWhiteSpace(hv.Username)
+        && !string.IsNullOrEmpty(hv.Password);
+
+    /// <summary>True when Settings username is the same Windows account that runs the agent.</summary>
+    internal static bool IsSameWindowsUser(string? username)
+    {
+        var (user, domain) = SplitUser(username ?? "");
+        if (!user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.IsNullOrEmpty(domain) || domain == ".") return true;
+        return domain.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || domain.Equals(Environment.UserDomainName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void ApplyRunAs(ProcessStartInfo psi, string username, string password)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (user, domain) = SplitUser(username);
+        psi.UserName = user;
+        if (!string.IsNullOrEmpty(domain)) psi.Domain = domain;
+        psi.Password = ToSecure(password);
+        psi.LoadUserProfile = true;
+    }
+
+    /// <summary>Shared folder both accounts can read/write (not per-user Temp, not System32).</summary>
+    internal static string RunAsWorkingDirectory() => EnsureRunAsWorkDir();
+
+    internal static string EnsureRunAsWorkDir()
+    {
+        var root = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "PhoneBoxHyperV")
+            : Path.Combine(AppPaths.NeutralCwd, "PhoneBoxHyperV");
+        Directory.CreateDirectory(root);
+        return root;
+    }
+
+    internal static string PowerShellExePath()
+    {
+        if (!OperatingSystem.IsWindows()) return "powershell";
+        var ps = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        return File.Exists(ps) ? ps : "powershell.exe";
+    }
+
+    internal static string ExtractCommand(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+            if (args[i] is "-Command" or "/Command") return args[i + 1];
+        return string.Join(" ", args);
+    }
+
+    internal static string WrapCommandToFiles(string command, string outPath, string errPath) =>
+        "$ErrorActionPreference = 'Stop'\n" +
+        "try {\n" +
+        "  $__j = $( " + command + " )\n" +
+        "  [System.IO.File]::WriteAllText(" + PsQuote(outPath) + ", [string]$__j)\n" +
+        "  exit 0\n" +
+        "} catch {\n" +
+        "  [System.IO.File]::WriteAllText(" + PsQuote(errPath) + ", $_.Exception.Message)\n" +
+        "  exit 1\n" +
+        "}\n";
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+
+    /// <summary>
+    /// DOMAIN\user, .\user, user@domain, or bare local user (treated as .\user).
+    /// </summary>
+    internal static (string User, string Domain) SplitUser(string raw)
+    {
+        var s = (raw ?? "").Trim();
+        if (s.StartsWith(".\\", StringComparison.Ordinal))
+            return (s[2..], ".");
+        if (s.Contains('\\'))
+        {
+            var i = s.IndexOf('\\');
+            var domain = s[..i];
+            var user = s[(i + 1)..];
+            if (domain == ".") return (user, ".");
+            return (user, domain);
+        }
+        if (s.Contains('@')) return (s, "");
+        // Bare local account — Domain "." is required for ProcessStartInfo on Windows.
+        return (s, ".");
+    }
+
+    private static System.Security.SecureString ToSecure(string password)
+    {
+        var ss = new System.Security.SecureString();
+        foreach (var c in password) ss.AppendChar(c);
+        ss.MakeReadOnly();
+        return ss;
+    }
+
+    internal static string BuildListScript(HyperVConfig hv) =>
+        BuildModulePrefix() + BuildVmPipe(hv) + " | Select-Object Name,Id,State,Status," +
+        "@{N='Uptime';E={ if ($_.Uptime) { $_.Uptime.ToString() } else { $null } }} | ConvertTo-Json -Compress";
+
+    private static string BuildActScript(HyperVConfig hv, string action, string vmName)
+    {
+        var safe = PsQuote(vmName);
+        var verb = action switch
+        {
+            "start" => "Start-VM",
+            "stop" => "Stop-VM",
+            "restart" => "Restart-VM",
+            _ => "Start-VM",
+        };
+        var force = action is "stop" or "restart" ? " -Force" : "";
+        return BuildModulePrefix() + BuildPrefix(hv) + $"{verb} -Name {safe}{force}" + BuildSplatSuffix(hv);
+    }
+
+    private static string BuildVmPipe(HyperVConfig hv) => BuildPrefix(hv) + "Get-VM" + BuildSplatSuffix(hv);
+
+    private static string BuildModulePrefix() =>
+        "Import-Module Hyper-V -ErrorAction Stop; ";
+
+    /// <summary>
+    /// Remote host only: inject PSCredential. Local alternate accounts use process run-as instead
+    /// (CIM rejects -Credential on localhost).
+    /// </summary>
+    private static string BuildPrefix(HyperVConfig hv)
+    {
+        var host = EffectiveHost(hv);
+        if (string.IsNullOrEmpty(host)) return "";
+        var user = CredentialUserName(hv.Username);
+        var pass = hv.Password;
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) return "";
+        return "$__hvSec = ConvertTo-SecureString " + PsQuote(pass) + " -AsPlainText -Force; "
+            + "$__hvCred = New-Object System.Management.Automation.PSCredential (" + PsQuote(user) + ", $__hvSec); ";
+    }
+
+    private static string BuildSplatSuffix(HyperVConfig hv)
+    {
+        var host = EffectiveHost(hv);
+        if (string.IsNullOrEmpty(host)) return "";
+        var sb = new StringBuilder();
+        sb.Append(" -ComputerName ").Append(PsQuote(host));
+        if (!string.IsNullOrWhiteSpace(hv.Username) && !string.IsNullOrEmpty(hv.Password))
+            sb.Append(" -Credential $__hvCred");
+        return sb.ToString();
+    }
+
+    /// <summary>Remote computer name only. Empty = this PC (local Get-VM / optional run-as).</summary>
+    internal static string EffectiveHost(HyperVConfig hv) => (hv.ComputerName ?? "").Trim();
+
+    /// <summary>PSCredential user for remoting: bare names become .\name.</summary>
+    internal static string CredentialUserName(string? username)
+    {
+        var s = (username ?? "").Trim();
+        if (s.Length == 0) return "";
+        if (s.Contains('\\') || s.Contains('@')) return s;
+        return ".\\" + s;
+    }
+
+    private static string PsQuote(string value) =>
+        "'" + (value ?? "").Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static HyperVConfig? NormalizeProbe(HyperVConfig? body)
+    {
+        if (body is null) return null;
+        return new HyperVConfig
+        {
+            Enabled = body.Enabled,
+            ComputerName = (body.ComputerName ?? "").Trim(),
+            Username = (body.Username ?? "").Trim(),
+            Password = body.Password,
+        };
+    }
+
+    internal static string FriendlyError(string? msg)
+    {
+        var m = (msg ?? "").Trim();
+        if (m.Length == 0) return "Hyper-V request failed";
+        if (m.Contains("is not recognized", StringComparison.OrdinalIgnoreCase)
+            || (m.Contains("Get-VM", StringComparison.OrdinalIgnoreCase) && m.Contains("not found", StringComparison.OrdinalIgnoreCase))
+            || (m.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) && m.Contains("not installed", StringComparison.OrdinalIgnoreCase)))
+            return "Hyper-V is not installed or the Hyper-V PowerShell module is unavailable";
+        if (m.Contains("cannot be used for local connections", StringComparison.OrdinalIgnoreCase))
+            return "Hyper-V cannot take credentials for a local connection. Leave Computer name empty and enter .\\username + password (agent runs PowerShell as that account), or put the agent account in Hyper-V Administrators.";
+        if (m.Contains("user name", StringComparison.OrdinalIgnoreCase) && m.Contains("not valid", StringComparison.OrdinalIgnoreCase))
+            return "That Windows username is not valid here. For a local account use .\\AccountName (or AccountName). For domain use DOMAIN\\user or user@domain.";
+        if (m.Contains("trying to start process", StringComparison.OrdinalIgnoreCase)
+            || (m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase) && m.Contains("powershell", StringComparison.OrdinalIgnoreCase)))
+            return "Could not start PowerShell as that account (Windows Secondary Logon / Access denied). Prefer: add your signed-in user to Hyper-V Administrators (no password needed), or leave Computer name empty and use a different local .\\AccountName + password. Ensure the Secondary Logon service (seclogon) is running.";
+        if (m.Contains("Logon failure", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("unknown user name", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("bad password", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("The user name or password is incorrect", StringComparison.OrdinalIgnoreCase))
+            return "Windows rejected that username/password. Check .\\AccountName and password, and that Secondary Logon (seclogon) is running.";
+        if (m.Contains("permission", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
+            return "Hyper-V access denied. Open Settings › Servers monitors › Hyper-V and click Install helper (UAC once). The SYSTEM helper feeds the widget without password run-as.";
+        return m;
     }
 
     private static string NormalizeState(string? state)
@@ -214,7 +586,6 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
     {
         if (string.IsNullOrWhiteSpace(raw)) yield break;
         var trimmed = raw.Trim();
-        // Single object when only one VM exists.
         if (trimmed.StartsWith('{'))
         {
             JsonDocument? one = null;

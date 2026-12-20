@@ -7,6 +7,19 @@ namespace PhoneBox.Agent.Tests;
 
 public class HyperVTests
 {
+    [Theory]
+    [InlineData("You do not have permission to complete this task.", true)]
+    [InlineData("Access is denied.", true)]
+    [InlineData("Get-VM : The term 'Get-VM' is not recognized", false)]
+    public void FriendlyErrorMapsPermission(string raw, bool permission)
+    {
+        var msg = HyperVMonitor.FriendlyError(raw);
+        if (permission)
+            Assert.Contains("Install helper", msg, StringComparison.OrdinalIgnoreCase);
+        else
+            Assert.Contains("not installed", msg, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void ParseSingleVmObject()
     {
@@ -90,6 +103,107 @@ public class HyperVTests
             Assert.Null(await mon.ActAsync(vm.Id, "start"));
             Assert.True(started);
             Assert.Equal("unknown VM", await mon.ActAsync("missing", "stop"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void LocalCredentialsUseRunAsNotLocalhostCredential()
+    {
+        var hv = new HyperVConfig { Username = @".\hyper", Password = "secret" };
+        Assert.Equal("", HyperVMonitor.EffectiveHost(hv));
+        Assert.True(HyperVMonitor.UsesLocalRunAs(hv));
+        var script = HyperVMonitor.BuildListScript(hv);
+        Assert.Contains("Import-Module Hyper-V", script, StringComparison.Ordinal);
+        Assert.Contains("Get-VM", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-ComputerName", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-Credential", script, StringComparison.Ordinal);
+        Assert.Equal(("hyper", "."), HyperVMonitor.SplitUser(@".\hyper"));
+        Assert.Equal(("k64102338_t2", "."), HyperVMonitor.SplitUser("k64102338_t2"));
+    }
+
+    [Fact]
+    public void RemoteCredentialsStayInScript()
+    {
+        var hv = new HyperVConfig { ComputerName = "hv-host", Username = "k64102338_t2", Password = "secret" };
+        Assert.Equal("hv-host", HyperVMonitor.EffectiveHost(hv));
+        Assert.False(HyperVMonitor.UsesLocalRunAs(hv));
+        Assert.Equal(@".\k64102338_t2", HyperVMonitor.CredentialUserName("k64102338_t2"));
+        var script = HyperVMonitor.BuildListScript(hv);
+        Assert.Contains("-ComputerName 'hv-host'", script, StringComparison.Ordinal);
+        Assert.Contains("-Credential $__hvCred", script, StringComparison.Ordinal);
+        Assert.Contains(@"ConvertTo-SecureString 'secret'", script, StringComparison.Ordinal);
+        Assert.Contains(@".\k64102338_t2", script, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("User credentials cannot be used for local connections.", "local connection")]
+    [InlineData("Get-VM : The user name 'k64102338_t2' is not valid.", "not valid")]
+    [InlineData("An error occurred trying to start process 'powershell.exe' with working directory 'C:\\WINDOWS\\system32'. Access is denied.", "Secondary Logon")]
+    public void FriendlyErrorMapsCredentialMistakes(string raw, string expect)
+    {
+        Assert.Contains(expect, HyperVMonitor.FriendlyError(raw), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RunAsWorkDirIsSharedPhoneBoxTempNotUserProfile()
+    {
+        var cwd = HyperVMonitor.RunAsWorkingDirectory();
+        Assert.Contains("PhoneBoxHyperV", cwd, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("AppData", cwd, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WrapCommandToFilesCapturesOutput()
+    {
+        var wrap = HyperVMonitor.WrapCommandToFiles("Get-VM | ConvertTo-Json", @"C:\Windows\Temp\PhoneBoxHyperV\out.txt", @"C:\Windows\Temp\PhoneBoxHyperV\err.txt");
+        Assert.Contains("WriteAllText", wrap, StringComparison.Ordinal);
+        Assert.Contains("Get-VM | ConvertTo-Json", wrap, StringComparison.Ordinal);
+        Assert.Contains("PhoneBoxHyperV", wrap, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SameWindowsUserDetection()
+    {
+        Assert.True(HyperVMonitor.IsSameWindowsUser(Environment.UserName));
+        Assert.True(HyperVMonitor.IsSameWindowsUser(".\\" + Environment.UserName));
+        Assert.False(HyperVMonitor.IsSameWindowsUser("OtherLocalHyperVAdmin"));
+    }
+
+    [Fact]
+    public async Task SnapshotLocalAccountScriptHasNoCredential()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-hyperv-cred-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var cfgPath = Path.Combine(dir, "config.json");
+            File.WriteAllText(cfgPath, """
+                {
+                  "hyperV": { "enabled": true, "username": ".\\hyper", "password": "p@ss" },
+                  "pages": [
+                    { "id": "p1", "title": "Main", "enabled": true, "widgets": [ { "id": "h1", "type": "hyperv", "x": 0, "y": 0, "w": 6, "h": 4 } ] }
+                  ]
+                }
+                """);
+            string? seen = null;
+            var mon = new HyperVMonitor(new ConfigStore(cfgPath), NullLogger<HyperVMonitor>.Instance)
+            {
+                RunnerOverride = (_, args) =>
+                {
+                    seen = string.Join(' ', args);
+                    return Task.FromResult((0, """
+                        {"Name":"lab-vm","Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","State":"Running","Status":"ok","Uptime":"01:00:00"}
+                        """, ""));
+                },
+            };
+            var snap = await mon.SnapshotAsync();
+            Assert.True(snap.Available);
+            Assert.DoesNotContain("-ComputerName", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("-Credential", seen, StringComparison.Ordinal);
         }
         finally
         {

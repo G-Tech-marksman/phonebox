@@ -80,7 +80,7 @@ h2 { font-size: 20px; margin: 0 0 4px; }
 .opt-section { margin: 18px 0 10px; padding-top: 12px; border-top: 1px solid var(--line, #e5e7eb); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .field .hint { font-size: 12px; color: var(--muted); }
 #adbFound { overflow-wrap: anywhere; }
-input[type=text], input[type=number], input[type=time], select, textarea {
+input[type=text], input[type=number], input[type=time], input[type=password], select, textarea {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
@@ -363,8 +363,8 @@ input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); bo
 .results small { color: var(--muted); }
 
 /* Technical editors and sliders keep physical left-to-right navigation in RTL settings. */
-[dir="rtl"] :is(#general, #shortcuts, #rules, #updates) input[type="range"],
-[dir="rtl"] :is(#general, #shortcuts, #rules, #updates) .technical-input,
+[dir="rtl"] :is(#general, #shortcuts, #rules, #updates, #plugins) input[type="range"],
+[dir="rtl"] :is(#general, #shortcuts, #rules, #updates, #plugins) .technical-input,
 [dir="rtl"] #general :is(input[type="password"], input[data-bind$="url" i], input[data-bind$="path" i],
                          input[data-bind$="host" i], input[data-bind$="key" i], input[data-bind$="id" i]),
 [dir="rtl"] #updates :is(input[type="password"], input[type="text"]),
@@ -477,6 +477,7 @@ nav a[href="#webhooks"]::before { -webkit-mask-image: url("data:image/svg+xml,%3
 nav a[href="#general"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); }
 nav a[href="#wifi"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2020h.01'/%3E%3Cpath%20d='M2%208.82a15%2015%200%200%201%2020%200'/%3E%3Cpath%20d='M5%2012.859a10%2010%200%200%201%2014%200'/%3E%3Cpath%20d='M8.5%2016.429a5%205%200%200%201%207%200'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2020h.01'/%3E%3Cpath%20d='M2%208.82a15%2015%200%200%201%2020%200'/%3E%3Cpath%20d='M5%2012.859a10%2010%200%200%201%2014%200'/%3E%3Cpath%20d='M8.5%2016.429a5%205%200%200%201%207%200'/%3E%3C/svg%3E"); }
 nav a[href="#updates"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpolyline%20points='7%2010%2012%2015%2017%2010'/%3E%3Cline%20x1='12'%20x2='12'%20y1='15'%20y2='3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'/%3E%3Cpolyline%20points='7%2010%2012%2015%2017%2010'/%3E%3Cline%20x1='12'%20x2='12'%20y1='15'%20y2='3'/%3E%3C/svg%3E"); }
+nav a[href="#plugins"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2022v-5'/%3E%3Cpath%20d='M9%208V2'/%3E%3Cpath%20d='M15%208V2'/%3E%3Cpath%20d='M18%208v5a4%204%200%200%201-4%204h-4a4%204%200%200%201-4-4V8Z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2022v-5'/%3E%3Cpath%20d='M9%208V2'/%3E%3Cpath%20d='M15%208V2'/%3E%3Cpath%20d='M18%208v5a4%204%200%200%201-4%204h-4a4%204%200%200%201-4-4V8Z'/%3E%3C/svg%3E"); }
 nav a[href="#advanced"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); }
 
 /* ---------------------------------------------------------------- feel, round 2: clearer selection, calmer chrome */
@@ -535,6 +536,23 @@ nav a.on::before { color: var(--accent); }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
 }
+
+/* plugins */
+.pl-item { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.pl-item:first-child { border-top: 0; padding-top: 0; }
+.pl-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pl-meta { display: flex; gap: 10px; align-items: flex-start; min-width: 0; flex: 1; }
+.pl-title { font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pl-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.pl-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.pl-tag { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.pl-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.pl-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.pl-tag.err { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.pl-banner { padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); background: color-mix(in srgb, var(--warn) 10%, var(--panel-2)); font-size: 13px; margin-top: 6px; }
+.pl-perm { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); margin-bottom: 8px; }
+.pl-gh-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.pl-gh-item:first-child { border-top: 0; padding-top: 0; }
 </style>
 </head>
 <body class="auth-locked">
@@ -575,7 +593,8 @@ nav a.on::before { color: var(--accent); }
     <a href="#general" class="admin-only" data-i18n="s.nav.general">General</a>
     <a href="#wifi" class="admin-only" data-i18n="s.nav.wifi">Wi-Fi &amp; Tailscale</a>
     <a href="#updates" class="admin-only" data-i18n="s.updates.title">Updates</a>
-    <a href="#servers" class="admin-only" id="serversNav" title="BMC / iLO / iDRAC monitors">Servers monitors</a>
+    <a href="#plugins" class="admin-only" data-i18n="s.nav.plugins">Plugins</a>
+    <a href="#servers" class="admin-only" id="serversNav" title="BMC / iLO / Hyper-V / AI Agents">Servers monitors</a>
     <a href="#users" class="admin-only" data-i18n="s.nav.users">Users</a>
     <a href="#advanced" class="admin-only" data-i18n="s.nav.advanced">Advanced</a>
   </nav>
@@ -1136,6 +1155,32 @@ nav a.on::before { color: var(--accent); }
       </div>
     </section>
 
+    <section id="plugins">
+      <h2 data-i18n="s.nav.plugins">Plugins</h2>
+      <p class="lead" data-i18n="s.plugins.lead">Extend PhoneBox with local declarative cards and sandboxed static HTML widgets installed on this computer.</p>
+      <div class="card">
+        <h3 data-i18n="s.plugins.installTitle">Install local plugin</h3>
+        <div class="row" style="gap:8px;margin-bottom:10px">
+          <input type="file" id="plZipFile" accept=".zip" hidden>
+          <button class="btn primary" id="plPickZip" type="button" data-i18n="s.plugins.installZip">Install .zip…</button>
+          <input type="text" id="plLocalPath" data-i18n-placeholder="s.plugins.pathPlaceholder" placeholder="/path/to/plugin-folder or plugin.zip" spellcheck="false" style="flex:1;min-width:220px">
+          <button class="btn" id="plInstallPath" type="button" data-i18n="s.plugins.installPath">Install from path</button>
+          <button class="btn" id="plRescan" type="button" data-i18n="s.plugins.rescan">Rescan folder</button>
+        </div>
+        <h3 style="margin-top:16px">Download from GitHub</h3>
+        <div class="row" style="gap:8px;margin-bottom:10px">
+          <button class="btn" id="plGhRefresh" type="button">Refresh catalog</button>
+        </div>
+        <div id="plGhList"><p class="hint" style="margin:0">Click Refresh catalog to load available widgets.</p></div>
+        <p class="hint" style="margin:10px 0 0">Catalog source: <code>G-Tech-marksman/phonebox/widget</code>.</p>
+        <p class="hint" style="margin:10px 0 0"><span data-i18n="s.plugins.dirLabel">Plugins directory: </span><code id="plDir">—</code>. <span data-i18n="s.plugins.dirHint">Newly installed or updated plugins stay disabled until you review and enable them. Local-only mode blocks http, exec, and bridge permissions.</span></p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="s.plugins.installedTitle">Installed plugins</h3>
+        <div id="plInstalled"><p class="hint" style="margin:0" data-i18n="s.plugins.none">No local plugins installed yet.</p></div>
+      </div>
+    </section>
+
     <section id="webhooks">
       <h2 data-i18n="s.nav.webhooks">Webhooks</h2>
       <p class="lead" data-i18n="s.webhooks.lead">Push data into the panel from scripts, CI jobs, Home Assistant, cron &hellip; Values show up in <b>Pushed value</b> widgets
@@ -1166,7 +1211,7 @@ nav a.on::before { color: var(--accent); }
 
     <section id="servers" class="admin-only">
       <h2>Servers monitors</h2>
-      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Passwords are stored only in this agent's settings file (owner-only) and are never put in URLs or sent to the phone.</p>
+      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Configure <b>Hyper-V</b> for the VM widget, and open <b>AI Agents</b> (Cursor) in a signed-in Windows window. Passwords stay only in this agent's settings file (owner-only).</p>
       <div class="card">
         <h3 style="margin:0 0 8px">BMC connections</h3>
         <p class="hint" style="margin:0 0 12px">Use the BMC's HTTPS address (usually port 443). Create a read-only BMC user when you can. Self-signed certificates are accepted for the host you enter. Remote Manager stays under Updates → Open Manager.</p>
@@ -1174,6 +1219,40 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-top:10px">
           <button class="btn" type="button" id="bmcAdd">Add server</button>
           <span class="hint" id="bmcHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Hyper-V</h3>
+        <p class="hint" style="margin:0 0 12px">The desk widget lists VMs from this PC. <b>Install helper</b> once (UAC) — installs Windows service <code>phone-box-helper</code> (LocalSystem) for Get-VM without password run-as. Then enable polling and Test.</p>
+        <div class="row" style="gap:8px;margin-bottom:10px;align-items:center">
+          <label class="switch"><input type="checkbox" data-bind="hyperV.enabled"><span></span></label>
+          <span>Enable Hyper-V polling for the widget</span>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" type="button" id="hvHelperInstall">Install helper</button>
+          <button class="btn" type="button" id="hvHelperStart">Start</button>
+          <button class="btn" type="button" id="hvHelperUninstall">Uninstall</button>
+          <span class="hint" id="hvHelperStatus">Helper: …</span>
+        </div>
+        <details style="margin:8px 0 4px">
+          <summary class="hint" style="cursor:pointer">Advanced: remote host or alternate account</summary>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label for="hvComputer">Computer name (optional)</label><input id="hvComputer" type="text" data-bind="hyperV.computerName" maxlength="253" placeholder="This PC" spellcheck="false" autocomplete="off"></div>
+            <div class="field"><label for="hvUser">Username</label><input id="hvUser" type="text" data-bind="hyperV.username" maxlength="128" placeholder="DOMAIN\admin or .\Administrator" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="field"><label for="hvPass">Password</label><input id="hvPass" type="password" data-bind="hyperV.password" maxlength="256" placeholder="Password" autocomplete="new-password"></div>
+        </details>
+        <div class="row" style="gap:8px;margin-top:10px">
+          <button class="btn" type="button" id="hvTest">Test</button>
+          <span class="hint" id="hvHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">AI Agents</h3>
+        <p class="hint" style="margin:0 0 12px">Open pulls <a href="https://cursor.com/agents" target="_blank" rel="noopener">cursor.com/agents</a> into a <b>PhoneBox</b> Windows window (WebView2). If Agents is already open, it brings that window to the front. Sign in once — the session stays in PhoneBox.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" type="button" id="aiAgentsOpen">Open AI Agents</button>
+          <span class="hint" id="aiAgentsHint">…</span>
         </div>
       </div>
     </section>
@@ -2344,6 +2423,8 @@ function optionField(w, o, onValChange) {
         set(o.key, cfg.shortcuts.map((x) => x.id).filter((id) => (id === s.id ? e.target.checked : cur().includes(id))));
       } }), rich(`${s.icon} ${s.label || s.id}`)))));
     }
+    case 'password':
+      return field(h('input', { type: 'password', autocomplete: 'new-password', value: v ?? '', oninput: (e) => set(o.key, e.target.value) }));
     default:
       return field(h('input', { type: 'text', value: v ?? '', oninput: (e) => set(o.key, e.target.value) }),
         w.type === 'push' && o.key === 'key' ? h('span', { class: 'hint' }, t('s.js.pushHint')) : null);
@@ -3204,6 +3285,92 @@ $('bmcAdd').onclick = () => {
   cfg.bmc.servers.push({ id: bmcId(), name: '', vendor: '', host: '', port: 443, username: '', password: '', enabled: true });
   renderBmc(); changed();
 };
+async function refreshHvHelperStatus() {
+  const el = $('hvHelperStatus');
+  if (!el) return;
+  try {
+    const r = await (await fetch('/api/hyperv/helper')).json();
+    if (r.running) el.textContent = 'Helper: phone-box-helper running';
+    else if (r.installed) el.textContent = 'Helper: phone-box-helper installed — click Start (UAC)';
+    else el.textContent = 'Helper: not installed';
+  } catch (_) { el.textContent = 'Helper: status unavailable'; }
+}
+$('hvHelperInstall').onclick = async () => {
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: approve UAC…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/install', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Helper: phone-box-helper running' : ('Helper: ' + (r.error || 'install failed'));
+    if (r.ok) toast('phone-box-helper installed');
+    else if (r.lastLog) el.title = r.lastLog;
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'install failed'); }
+};
+$('hvHelperStart').onclick = async () => {
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: approve UAC to start…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/start', { method: 'POST' })).json();
+    el.textContent = r.ok || r.running ? 'Helper: phone-box-helper running' : ('Helper: ' + (r.error || 'could not start'));
+    if (r.lastLog) el.title = r.lastLog;
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'start failed'); }
+};
+$('hvHelperUninstall').onclick = async () => {
+  if (!confirm('Remove Windows service phone-box-helper?')) return;
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: uninstalling…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/uninstall', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Helper: not installed' : ('Helper: ' + (r.error || 'uninstall failed'));
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'uninstall failed'); }
+};
+$('hvTest').onclick = async () => {
+  const hint = $('hvHint');
+  hint.textContent = 'Testing…';
+  try {
+    cfg.hyperV ??= {};
+    const body = {
+      enabled: cfg.hyperV.enabled !== false,
+      computerName: cfg.hyperV.computerName || '',
+      username: cfg.hyperV.username || '',
+      password: cfg.hyperV.password || null,
+    };
+    const r = await (await fetch('/api/hyperv/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (r.ok) {
+      const via = r.helper ? ' via helper' : '';
+      const names = Array.isArray(r.names) && r.names.length ? ' · ' + r.names.join(', ') : '';
+      hint.textContent = `OK${via} · ${r.running ?? 0}/${r.count ?? 0} running` + names;
+    } else {
+      const detail = r.detail && r.detail !== r.error ? ` (${r.detail})` : '';
+      hint.textContent = (r.error || 'Failed') + detail;
+    }
+  } catch (e) { hint.textContent = e.message || 'Failed'; }
+};
+refreshHvHelperStatus();
+async function refreshAiAgentsStatus() {
+  const el = $('aiAgentsHint');
+  if (!el) return;
+  try {
+    const r = await (await fetch('/api/ai-agents')).json();
+    if (r.phoneboxWindow) el.textContent = 'PhoneBox Agents window open — Open focuses it';
+    else if (r.hasProfile) el.textContent = 'Profile ready — open to continue signed in inside PhoneBox';
+    else el.textContent = r.windows ? 'Click Open — Agents opens inside a PhoneBox window' : 'Opens in your default browser';
+  } catch (_) { el.textContent = 'Status unavailable'; }
+}
+$('aiAgentsOpen').onclick = async () => {
+  const el = $('aiAgentsHint');
+  el.textContent = 'Opening…';
+  try {
+    const r = await (await fetch('/api/ai-agents/open', { method: 'POST' })).json();
+    if (r.ok) {
+      el.textContent = r.mode === 'phonebox-webview'
+        ? (r.focused ? 'Focused PhoneBox AI Agents window' : 'Opened inside PhoneBox')
+        : (r.hint || 'Opened');
+      toast('AI Agents');
+      refreshAiAgentsStatus();
+    } else el.textContent = r.error || 'Could not open';
+  } catch (e) { el.textContent = e.message || 'Could not open'; }
+};
+refreshAiAgentsStatus();
 // Which settings.json files Install / Remove hook write, shown before they do; only with other accounts set up
 function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');
@@ -3284,7 +3451,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.bmc ??= { servers: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.bmc ??= { servers: [] }; cfg.hyperV ??= { enabled: true, computerName: '', username: '', password: null }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -4192,6 +4359,7 @@ function bindLanguage() {
   if (!I18n) return;
   const pref = cfg.display?.language || 'auto';
   applyLanguageUi(pref);
+  renderPlugins();
   const onPick = (val) => {
     cfg.display ??= {};
     cfg.display.language = val || 'auto';
@@ -4208,6 +4376,7 @@ function bindLanguage() {
     renderBmc();
     renderConsole();
     renderCharge();
+    renderPlugins();
     if (typeof queuePreview === 'function') queuePreview();
     changed();
   };
@@ -4505,6 +4674,253 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
 }
 
+async function reloadCatalog() {
+  try {
+    catalogRaw = await (await fetch('/api/catalog')).json();
+    localizeCatalog();
+    const ps = $('palSearch');
+    if (ps) ps.placeholder = t('s.js.searchWidgets', { n: catalog.widgets.length });
+    renderPalette();
+    renderCanvas();
+    renderInspector();
+  } catch (_) {}
+}
+
+// ---------------------------------------------------------------- local plugins
+let pluginsOverview = null;
+
+async function loadPlugins() {
+  try {
+    const r = await fetch('/api/plugins');
+    if (!r.ok) return;
+    pluginsOverview = await r.json();
+    renderPlugins();
+  } catch (_) {}
+}
+
+async function installPlugin(init, failMsg) {
+  const r = await fetch('/api/plugins/install', init);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || failMsg, true); return false; }
+  pluginsOverview = j.overview;
+  renderPlugins();
+  await reloadCatalog();
+  const hasReapprove = (pluginsOverview?.installed || []).some((x) => x.needsReapproval);
+  toast(hasReapprove ? t('s.plugins.updatedToast') : t('s.plugins.installedToast'));
+  return true;
+}
+
+async function togglePlugin(id, enabled, approvedPermissions = null, approveChanges = false) {
+  const r = await fetch(`/api/plugins/${encodeURIComponent(id)}/toggle`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled, approvedPermissions, approveChanges }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || t('s.plugins.updateErr'), true); return false; }
+  pluginsOverview = j.overview;
+  renderPlugins();
+  await reloadCatalog();
+  return true;
+}
+
+async function uninstallPlugin(id, name) {
+  if (!confirm(t('s.plugins.uninstallConfirm', { name }))) return;
+  const r = await fetch(`/api/plugins/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || t('s.plugins.uninstallErr'), true); return; }
+  pluginsOverview = j.overview;
+  renderPlugins();
+  await reloadCatalog();
+  toast(t('s.plugins.uninstalledToast'));
+}
+
+function openPluginReviewModal(p) {
+  const perms = p.permissions || [];
+  let busy = false;
+  const approveBtn = h('button', { class: 'btn primary', onclick: async () => {
+    if (busy) return;
+    busy = true; approveBtn.disabled = true; approveBtn.textContent = t('s.plugins.working');
+    const ok = await togglePlugin(p.id, true, perms, true);
+    busy = false; approveBtn.disabled = false; approveBtn.textContent = t('s.plugins.approveEnable');
+    if (ok) closeModal();
+  } }, t('s.plugins.approveEnable'));
+
+  $('modalBody').replaceChildren(
+    h('h3', {}, t('s.plugins.reviewTitle', { name: p.name })),
+    h('p', { class: 'hint' }, `${p.name} v${p.version}${p.author ? ' ' + t('s.plugins.byAuthor', { author: p.author }) : ''}${p.sha256 ? ' · SHA-256 ' + p.sha256.slice(0, 12) : ''}`),
+    p.changeSummary ? h('div', { class: 'pl-banner' }, h('b', {}, t('s.plugins.whatChanged')), p.changeSummary) : null,
+    h('h4', { style: { margin: '12px 0 8px' } }, t('s.plugins.manifestPerms')),
+    perms.length
+      ? h('div', { class: 'pl-perm' }, perms.join(', '))
+      : h('p', { class: 'hint' }, t('s.plugins.localOnlyPerms')),
+    h('div', { class: 'row', style: { justifyContent: 'flex-end', gap: '8px', marginTop: '12px' } },
+      h('button', { class: 'btn', onclick: closeModal }, t('s.cancel')), approveBtn));
+  $('modal').hidden = false;
+}
+
+function openPluginSettingsModal(p) {
+  const draft = { ...(p.settings || {}) };
+  const secretEdits = new Set(), secretSet = new Set(p.secretKeysSet || []);
+  const fakeW = { type: 'plugin', options: draft };
+  const fields = (p.settingsSchema || []).map((opt) => {
+    if (opt.secret || opt.type === 'password') {
+      const hasSaved = secretSet.has(opt.key);
+      const input = h('input', { type: 'password', autocomplete: 'new-password',
+        placeholder: hasSaved ? t('s.plugins.secretSavedPlaceholder') : t('s.plugins.secretNotSet'),
+        oninput: (e) => { draft[opt.key] = e.target.value; secretEdits.add(opt.key); } });
+      const clearBtn = hasSaved ? h('button', { type: 'button', class: 'btn sm', onclick: () => {
+        draft[opt.key] = ''; secretEdits.add(opt.key); input.value = ''; input.placeholder = t('s.plugins.clearedOnSave');
+      } }, t('s.plugins.clear')) : null;
+      return h('div', { class: 'field' }, h('label', {}, opt.label || opt.key),
+        h('div', { class: 'row', style: { gap: '8px' } }, h('div', { style: { flex: '1', display: 'grid' } }, input), clearBtn));
+    }
+    const def = opt.type === 'bool' && opt.default == null ? false : opt.default;
+    return optionField(fakeW, { ...opt, label: opt.label || opt.key, default: def }, (k, val) => { draft[k] = val; });
+  });
+
+  const saveBtn = h('button', { class: 'btn primary', onclick: async () => {
+    const payload = {};
+    for (const opt of p.settingsSchema || [])
+      payload[opt.key] = (opt.secret || opt.type === 'password') ? (secretEdits.has(opt.key) ? (draft[opt.key] ?? '') : '__UNCHANGED__') : draft[opt.key];
+    saveBtn.disabled = true;
+    const r = await fetch(`/api/plugins/${encodeURIComponent(p.id)}/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: payload }),
+    });
+    const j = await r.json().catch(() => ({}));
+    saveBtn.disabled = false;
+    if (!r.ok) { toast(j.error || t('s.plugins.saveSettingsErr'), true); return; }
+    pluginsOverview = j.overview; renderPlugins(); await reloadCatalog(); closeModal(); toast(t('s.plugins.saveSettingsToast'));
+  } }, t('s.plugins.saveSettings'));
+
+  $('modalBody').replaceChildren(
+    h('h3', {}, t('s.plugins.settingsTitle', { name: p.name })),
+    h('p', { class: 'hint' }, t('s.plugins.settingsHint')),
+    ...(fields.length ? fields : [h('p', { class: 'hint' }, t('s.plugins.noSettings'))]),
+    h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, saveBtn));
+  $('modal').hidden = false;
+}
+
+function renderPlugins() {
+  if (!pluginsOverview) return;
+  $('plDir').textContent = pluginsOverview.pluginsDir || '—';
+  const installed = pluginsOverview.installed || [];
+  $('plInstalled').replaceChildren(...(installed.length
+    ? installed.map((p) => {
+        const statusTag = p.active ? h('span', { class: 'pl-tag ok' }, t('s.plugins.statusActive'))
+          : p.needsReapproval ? h('span', { class: 'pl-tag warn' }, t('s.plugins.statusNeedsReapproval'))
+          : !p.enabled ? h('span', { class: 'pl-tag' }, t('s.plugins.statusDisabled'))
+          : h('span', { class: 'pl-tag err' }, t('s.plugins.statusInactive'));
+        const toggleSwitch = h('label', { class: 'switch', title: p.enabled ? t('s.plugins.disablePlugin') : t('s.plugins.enablePlugin') },
+          h('input', { type: 'checkbox', checked: !!p.enabled, onchange: (e) => {
+            const want = e.target.checked;
+            if (want && p.needsReapproval) { e.target.checked = false; openPluginReviewModal(p); return; }
+            togglePlugin(p.id, want).then((ok) => { if (!ok) e.target.checked = !!p.enabled; });
+          } }), h('span'));
+        return h('div', { class: 'pl-item' },
+          h('div', { class: 'pl-top' },
+            h('div', { class: 'pl-meta' },
+              h('div', { style: { minWidth: '0', flex: '1' } },
+                h('div', { class: 'pl-title' }, `${p.name} `, h('span', { class: 'hint' }, `v${p.version}`), statusTag,
+                  p.sha256 ? h('span', { class: 'pl-tag' }, p.sha256.slice(0, 8)) : null),
+                p.description ? h('div', { class: 'pl-desc' }, p.description) : null,
+                h('div', { class: 'pl-tags' },
+                  ...(p.widgets || []).map((w) => h('span', { class: 'pl-tag' }, `${w.icon || '🧩'} ${w.name}`)),
+                  !p.osOk ? h('span', { class: 'pl-tag err' }, t('s.plugins.unsupportedOs')) : null,
+                  !p.agentVersionOk ? h('span', { class: 'pl-tag err' }, t('s.plugins.agentUpdateRequired')) : null,
+                  p.error ? h('span', { class: 'pl-tag err' }, p.error) : null))),
+            h('div', { class: 'row', style: { gap: '8px' } },
+              toggleSwitch,
+              p.needsReapproval ? h('button', { class: 'btn primary sm', onclick: () => openPluginReviewModal(p) }, t('s.plugins.reviewEnable')) : null,
+              p.settingsSchema?.length ? h('button', { class: 'btn sm', onclick: () => openPluginSettingsModal(p) }, t('s.plugins.settingsBtn')) : null,
+              h('button', { class: 'btn sm danger', onclick: () => uninstallPlugin(p.id, p.name) }, t('s.plugins.uninstallBtn')))),
+          p.needsReapproval ? h('div', { class: 'pl-banner' }, h('b', {}, t('s.plugins.reapprovalBanner')), p.changeSummary || t('s.plugins.filesChanged')) : null);
+      })
+    : [h('p', { class: 'hint', style: { margin: 0 }, 'data-i18n': 's.plugins.none' }, t('s.plugins.none'))]));
+}
+
+async function loadGhCatalog() {
+  const list = $('plGhList');
+  if (!list) return;
+  list.replaceChildren(h('p', { class: 'hint', style: { margin: 0 } }, 'Loading catalog…'));
+  try {
+    const r = await fetch('/api/plugins/catalog');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      list.replaceChildren(h('p', { class: 'hint', style: { margin: 0, color: 'var(--danger)' } }, j.error || 'Could not load GitHub catalog'));
+      return;
+    }
+    const entries = Array.isArray(j) ? j
+      : Array.isArray(j.items) ? j.items
+      : Array.isArray(j.plugins) ? j.plugins
+      : Array.isArray(j.catalog) ? j.catalog
+      : [];
+    if (!entries.length) {
+      list.replaceChildren(h('p', { class: 'hint', style: { margin: 0 } }, 'No widgets in the GitHub catalog yet.'));
+      return;
+    }
+    list.replaceChildren(...entries.map((entry) => {
+      const id = entry.id || entry.name || '';
+      const name = entry.name || entry.id || 'Plugin';
+      const desc = entry.description || entry.desc || '';
+      const btn = h('button', { class: 'btn primary sm', type: 'button', onclick: async () => {
+        if (!id) { toast('Missing catalog id', true); return; }
+        btn.disabled = true;
+        try {
+          const ir = await fetch('/api/plugins/install-github', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+          });
+          const ij = await ir.json().catch(() => ({}));
+          if (!ir.ok) { toast(ij.error || 'Could not install from GitHub', true); return; }
+          if (ij.overview) pluginsOverview = ij.overview;
+          else await loadPlugins();
+          renderPlugins();
+          await reloadCatalog();
+          const hasReapprove = (pluginsOverview?.installed || []).some((x) => x.needsReapproval);
+          toast(hasReapprove ? t('s.plugins.updatedToast') : t('s.plugins.installedToast'));
+        } catch (_) {
+          toast('Could not install from GitHub', true);
+        } finally {
+          btn.disabled = false;
+        }
+      } }, 'Install');
+      return h('div', { class: 'pl-gh-item' },
+        h('div', { style: { minWidth: '0', flex: '1' } },
+          h('div', { class: 'pl-title' }, name),
+          desc ? h('div', { class: 'pl-desc' }, desc) : null),
+        btn);
+    }));
+  } catch (_) {
+    list.replaceChildren(h('p', { class: 'hint', style: { margin: 0, color: 'var(--danger)' } }, 'Could not load GitHub catalog'));
+  }
+}
+
+$('plPickZip').onclick = () => $('plZipFile').click();
+$('plZipFile').onchange = async () => {
+  const file = $('plZipFile').files?.[0];
+  $('plZipFile').value = '';
+  if (!file) return;
+  if (file.size > 8 * 1024 * 1024) { toast(t('s.plugins.archiveTooLarge'), true); return; }
+  await installPlugin({ method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file }, t('s.plugins.installZipErr'));
+};
+$('plInstallPath').onclick = async () => {
+  const path = $('plLocalPath').value.trim();
+  if (!path) { toast(t('s.plugins.enterPath'), true); return; }
+  if (await installPlugin({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }, t('s.plugins.installPathErr')))
+    $('plLocalPath').value = '';
+};
+$('plRescan').onclick = async () => {
+  $('plRescan').disabled = true;
+  try {
+    const r = await fetch('/api/plugins/rescan', { method: 'POST' });
+    if (r.ok) { pluginsOverview = await r.json(); renderPlugins(); await reloadCatalog(); }
+  } catch (_) {}
+  $('plRescan').disabled = false;
+};
+$('plGhRefresh').onclick = () => loadGhCatalog();
+
 async function load() {
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
@@ -4520,7 +4936,7 @@ async function load() {
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
-  changed(); loadInfo(); loadPhones();
+  changed(); loadInfo(); loadPhones(); loadPlugins();
 }
 
 // one save at a time: pressing Save or Ctrl/Cmd+S again while it runs joins the save in flight, and the busy
@@ -5045,7 +5461,7 @@ $('applyJson').onclick = () => {
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';
-    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderBmc(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
+    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderBmc(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); loadPlugins(); toast(t('s.jsonLoaded'));
   }
   catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }
 };
@@ -5250,6 +5666,7 @@ function route() {
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
   if (id === 'webhooks') loadPushed();
   if (id === 'users') renderUsers();
+  if (id === 'plugins') { loadPlugins(); loadGhCatalog(); }
   fitLeads();
 }
 window.addEventListener('hashchange', route);

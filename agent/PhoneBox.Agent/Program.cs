@@ -4,6 +4,28 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
+// SYSTEM Hyper-V helper (Windows service phone-box-helper) — before any settings/endpoint init.
+if (args.Contains("--hyperv-helper"))
+{
+    HyperVHelper.RunAsService();
+    return;
+}
+if (args.Contains("--hyperv-helper-install"))
+{
+    Environment.ExitCode = HyperVHelper.InstallElevated();
+    return;
+}
+if (args.Contains("--hyperv-helper-start"))
+{
+    Environment.ExitCode = HyperVHelper.StartElevated();
+    return;
+}
+if (args.Contains("--hyperv-helper-uninstall"))
+{
+    Environment.ExitCode = HyperVHelper.UninstallElevated();
+    return;
+}
+
 var endpoint = AgentEndpoint.FromArgs(args);
 var Port = endpoint.Port;
 string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
@@ -128,6 +150,9 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<HyperVMonitor>(builder.Services);
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<PluginService>();
+builder.Services.AddSingleton<PluginGitHubCatalog>();
 AddMonitor<BmcMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
@@ -145,6 +170,8 @@ var app = builder.Build();
 {
     // the phone acts on it through a shortcut command and reads it in /api/state (see PhoneDevices)
     PhoneDevices.Mic = app.Services.GetRequiredService<PhoneMic>();
+    // warm plugin catalog so widget types are registered before the first /api/catalog
+    _ = app.Services.GetRequiredService<PluginService>();
 }
 
 var adbReverse = app.Services.GetRequiredService<AdbReverse>();
@@ -739,6 +766,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
                 row.Remove("password");
             }
         }
+        if (publicConfig?["hyperV"] is JsonObject hyperV) hyperV.Remove("password");
         json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
     }
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -763,6 +791,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey)) preserved = true;
     if (ConfigStore.PreserveUpdatesToken(proposed, cfg.Get().Updates.Token)) preserved = true;
     if (ConfigStore.PreserveBmcPasswords(proposed, cfg.Get().Bmc.Servers)) preserved = true;
+    if (ConfigStore.PreserveHyperVPassword(proposed, cfg.Get().HyperV.Password)) preserved = true;
     if (preserved) body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -955,9 +984,10 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
 });
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
-// Widget types and page templates for the settings page's layout editor.
-app.MapGet("/api/catalog", () => Results.Text($"{{\"cols\":{Catalog.Cols},\"rows\":{Catalog.Rows},\"maxRows\":{Catalog.MaxRows},\"widgets\":{Catalog.WidgetsJson},\"templates\":{Catalog.TemplatesJson}}}",
+// Widget types and page templates for the settings page's layout editor (including active local plugins).
+app.MapGet("/api/catalog", (PluginService plugins) => Results.Text(Catalog.CombinedJson(plugins),
     "application/json; charset=utf-8"));
+PluginEndpoints.Map(app);
 
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.
@@ -1074,6 +1104,23 @@ app.MapGet("/api/hyperv", async (HyperVMonitor hyperv, CancellationToken ct) =>
     Results.Json(new { snapshot = await hyperv.SnapshotAsync(ct), control = hyperv.ControlAllowed() }));
 app.MapPost("/api/hyperv/{id}/{action}", async (string id, string action, HyperVMonitor hyperv) =>
     await hyperv.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/hyperv/test", async (HyperVConfig body, ConfigStore cfg, HyperVMonitor hyperv, CancellationToken ct) =>
+{
+    if (string.IsNullOrEmpty(body.Password))
+        body.Password = cfg.Get().HyperV?.Password;
+    return Results.Json(await hyperv.TestAsync(body, ct));
+});
+app.MapGet("/api/hyperv/helper", () => Results.Json(HyperVHelper.Status()));
+app.MapPost("/api/hyperv/helper/install", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedInstallAsync(ct)));
+app.MapPost("/api/hyperv/helper/uninstall", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedUninstallAsync(ct)));
+app.MapPost("/api/hyperv/helper/start", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedStartAsync(ct)));
+
+// Cursor AI Agents (cursor.com/agents): dedicated Edge/Chrome window with a persistent PhoneBox profile.
+app.MapGet("/api/ai-agents", () => Results.Json(AiAgentsBrowser.Status()));
+app.MapPost("/api/ai-agents/open", () => Results.Json(AiAgentsBrowser.Open()));
 
 // BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
 app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>

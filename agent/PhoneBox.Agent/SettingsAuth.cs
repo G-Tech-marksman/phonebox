@@ -274,11 +274,13 @@ public sealed class SettingsAuth
             if (path == "/" || path.StartsWithSegments("/panel") || path.StartsWithSegments("/manager") || path == "/favicon.ico") return true;
             if (path.StartsWithSegments("/api/auth")) return true;
             if (path == "/api/settings" || path == "/api/info" || path == "/api/catalog") return true;
+            if (path.StartsWithSegments("/api/plugins") || path.StartsWithSegments("/api/plugin")) return true;
             if (path == "/api/state" || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/art")
                 || path.StartsWithSegments("/api/media") || path == "/api/wallpaper" || path == "/api/lyrics"
                 || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/photos")
                 || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/calendar")
                 || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/docker") || path.StartsWithSegments("/api/hyperv")
+                || path.StartsWithSegments("/api/ai-agents")
                 || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord")
                 || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/steam/library" || path == "/api/steam/cover"
                 || path.StartsWithSegments("/api/ha/states") || path == "/api/spectrum"
