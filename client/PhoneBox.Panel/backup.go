@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"os"
 	"time"
 )
 
@@ -96,15 +95,4 @@ func stringsTrimMode(raw string) string {
 	default:
 		return ""
 	}
-}
-
-func (a *App) clearSessionFiles() {
-	_ = os.Remove(a.dataPath)
-	_ = os.Remove(a.phoneboxPath())
-	a.mu.Lock()
-	a.sessions = defaultSessions()
-	a.phonebox = nil
-	a.live = map[int]LiveSlot{}
-	a.phoneLive = map[int]PhoneboxLiveSlot{}
-	a.mu.Unlock()
 }

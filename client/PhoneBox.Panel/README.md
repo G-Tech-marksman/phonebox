@@ -14,7 +14,7 @@ Portable Windows desk panel (same role as PhoneBox.apk). Ported from
 - Stacked multi-session show / hide (rail + menus)
 - File → **Backup / Restore** of gauges + phonebox sessions (tokens included — keep private)
 - Self-update with **progress %** against `downloads/PhoneBoxPanel.exe`
-- **Clear sessions on update** (pairing files next to the EXE are deleted after install)
+- **Sessions kept on update** (`sessions.json` / `phonebox-sessions.json` next to the EXE are preserved)
 
 ## Build
 
