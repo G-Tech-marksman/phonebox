@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.98 — 2026-12-20
+
+**Hyper-V widget: scroll the VM list**
+- Panel Hyper-V widget keeps the title fixed and scrolls the VM list inside the card so all machines are reachable.
+- Vertical drags on the list no longer steal the page swipe; thin scrollbar shows when there are more rows than fit.
+
 ## 0.9.29-gtech.97 — 2026-12-20
 
 **Hyper-V helper: loopback TCP instead of named pipe**
