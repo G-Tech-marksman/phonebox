@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -27,8 +28,8 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
 /**
- * Full Settings for one agent with a native in-app side menu.
- * Can auto sign-in with saved username/password.
+ * Full Settings for one agent with a native side menu built from the live server `#nav`.
+ * Reloads from the agent (no stale cache) so menu/UI stay in sync after server updates.
  */
 class SettingsShellActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -36,19 +37,24 @@ class SettingsShellActivity : Activity() {
 
     private lateinit var baseUrl: String
     private lateinit var hostExpected: String
+    private lateinit var displayName: String
     private lateinit var web: WebView
     private lateinit var drawer: ScrollView
     private lateinit var scrim: View
     private lateinit var drawerList: LinearLayout
+    private lateinit var drawerHeader: TextView
     private lateinit var titleView: TextView
     private var drawerOpen = false
     private var savedUser: String = ""
     private var savedPass: String = ""
     private var triedAutoLogin = false
+    private var resumeReloadPending = false
+    private var lastNavKey: String = ""
 
     data class NavItem(val id: String, val label: String)
 
-    private val navItems = listOf(
+    /** Fallback until the live `#nav` is scraped from Settings HTML. */
+    private val fallbackNav = listOf(
         NavItem("pages", "Pages"),
         NavItem("shortcuts", "Shortcuts"),
         NavItem("rules", "Rules"),
@@ -59,6 +65,8 @@ class SettingsShellActivity : Activity() {
         NavItem("users", "Users"),
         NavItem("advanced", "Advanced"),
     )
+
+    private var navItems: List<NavItem> = fallbackNav
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,27 +82,31 @@ class SettingsShellActivity : Activity() {
             finish()
             return
         }
+        displayName = name.ifBlank { host }
         hostExpected = host.trimStart('[').trimEnd(']')
         val hostForUrl = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
         baseUrl = "http://$hostForUrl:$port"
 
         titleView = findViewById(R.id.title)
-        titleView.text = name.ifBlank { host }
+        titleView.text = displayName
         findViewById<TextView>(R.id.subtitle).text = "$host:$port"
         findViewById<Button>(R.id.btnMenu).setOnClickListener { toggleDrawer() }
         findViewById<Button>(R.id.btnServers).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btnRefresh).setOnClickListener { refreshFromServer(userInitiated = true) }
 
         web = findViewById(R.id.web)
         drawer = findViewById(R.id.drawer)
         scrim = findViewById(R.id.scrim)
         drawerList = findViewById(R.id.drawerList)
+        drawerHeader = findViewById(R.id.drawerHeader)
         scrim.setOnClickListener { closeDrawer() }
 
-        buildDrawer()
+        rebuildDrawer(navItems)
         setupWebView()
 
         if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState)
+            // Still hit the network so menu/UI match the current agent build.
+            refreshFromServer(userInitiated = false)
             return
         }
         if (savedUser.isNotEmpty() && savedPass.isNotEmpty()) {
@@ -102,13 +114,40 @@ class SettingsShellActivity : Activity() {
             io.execute {
                 val ok = runCatching { loginApi(savedUser, savedPass) }.getOrDefault(false)
                 ui.post {
-                    titleView.text = name.ifBlank { host }
+                    titleView.text = displayName
                     if (!ok) Toast.makeText(this, R.string.err_auto_login, Toast.LENGTH_SHORT).show()
-                    web.loadUrl("$baseUrl/#pages")
+                    loadSettingsHash("pages")
                 }
             }
         } else {
-            web.loadUrl("$baseUrl/#pages")
+            loadSettingsHash("pages")
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (resumeReloadPending && ::web.isInitialized) {
+            refreshFromServer(userInitiated = false)
+        }
+        resumeReloadPending = true
+    }
+
+    private fun loadSettingsHash(section: String) {
+        val hash = section.trim().trimStart('#')
+        web.loadUrl("$baseUrl/#$hash")
+    }
+
+    /** Bypass WebView cache and reload Settings so server/menu changes appear. */
+    private fun refreshFromServer(userInitiated: Boolean) {
+        if (userInitiated) {
+            Toast.makeText(this, R.string.refreshing, Toast.LENGTH_SHORT).show()
+        }
+        web.clearCache(true)
+        val url = web.url
+        if (url.isNullOrBlank() || url == "about:blank" || !url.startsWith(baseUrl)) {
+            loadSettingsHash("pages")
+        } else {
+            web.loadUrl(url)
         }
     }
 
@@ -123,6 +162,7 @@ class SettingsShellActivity : Activity() {
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "PhoneBox-ServerManager/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Cache-Control", "no-cache")
         }
         return try {
             val body = JSONObject().put("username", username).put("password", password).toString()
@@ -146,8 +186,14 @@ class SettingsShellActivity : Activity() {
         }
     }
 
-    private fun buildDrawer() {
-        for (item in navItems) {
+    private fun rebuildDrawer(items: List<NavItem>) {
+        navItems = items
+        lastNavKey = items.joinToString("|") { "${it.id}:${it.label}" }
+        // Keep header; remove dynamic rows after it
+        while (drawerList.childCount > 1) {
+            drawerList.removeViewAt(1)
+        }
+        for (item in items) {
             drawerList.addView(menuButton(item.label) { openSection(item) })
         }
         drawerList.addView(divider())
@@ -162,6 +208,10 @@ class SettingsShellActivity : Activity() {
                 null,
             )
             Toast.makeText(this, R.string.signed_out, Toast.LENGTH_SHORT).show()
+        })
+        drawerList.addView(menuButton(getString(R.string.refresh)) {
+            closeDrawer()
+            refreshFromServer(userInitiated = true)
         })
     }
 
@@ -192,12 +242,14 @@ class SettingsShellActivity : Activity() {
     private fun openSection(item: NavItem) {
         titleView.text = item.label
         closeDrawer()
+        val id = JSONObject.quote(item.id)
         web.evaluateJavascript(
             """
             (function(){
-              var a = document.querySelector('nav a[href="#${item.id}"]');
+              var id = $id;
+              var a = document.querySelector('nav#nav a[href="#' + id + '"], nav a[href="#' + id + '"]');
               if (a) { a.click(); return 'ok'; }
-              location.hash = '#${item.id}';
+              location.hash = '#' + id;
               return 'hash';
             })();
             """.trimIndent(),
@@ -210,6 +262,8 @@ class SettingsShellActivity : Activity() {
     }
 
     private fun openDrawer() {
+        // Refresh menu labels/sections from whatever the server currently rendered.
+        syncNavFromPage()
         drawerOpen = true
         drawer.visibility = View.VISIBLE
         scrim.visibility = View.VISIBLE
@@ -231,10 +285,12 @@ class SettingsShellActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            cacheMode = WebSettings.LOAD_DEFAULT
+            // Always fetch Settings HTML/assets from the agent so updates appear immediately.
+            cacheMode = WebSettings.LOAD_NO_CACHE
             useWideViewPort = true
             loadWithOverviewMode = true
         }
+        web.clearCache(true)
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -248,14 +304,79 @@ class SettingsShellActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 hideWebsiteSidebar()
                 maybeFillLoginForm()
+                syncNavFromPage()
+                // Login / admin-only nav can appear a moment after first paint.
+                ui.postDelayed({ syncNavFromPage() }, 400)
+                ui.postDelayed({ syncNavFromPage() }, 1200)
             }
         }
     }
 
+    /** Read `#nav a` from the live Settings page and rebuild the native drawer when it changes. */
+    private fun syncNavFromPage() {
+        if (!::web.isInitialized) return
+        web.evaluateJavascript(
+            """
+            (function(){
+              var nav = document.getElementById('nav') || document.querySelector('nav');
+              if (!nav) return '[]';
+              var out = [];
+              var links = nav.querySelectorAll('a[href^="#"]');
+              for (var i = 0; i < links.length; i++) {
+                var a = links[i];
+                if (a.hidden) continue;
+                var style = window.getComputedStyle(a);
+                // Skip links the server hides for this user (e.g. .admin-only).
+                // Do not use offsetParent — #nav is parked off-screen by us.
+                if (style && (style.display === 'none' || style.visibility === 'hidden')) continue;
+                var href = (a.getAttribute('href') || '').replace(/^#/, '').trim();
+                if (!href) continue;
+                var label = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!label) label = href;
+                out.push({ id: href, label: label });
+              }
+              return JSON.stringify(out);
+            })();
+            """.trimIndent(),
+        ) { raw ->
+            val items = parseNavJson(raw)
+            if (items.isEmpty()) return@evaluateJavascript
+            val key = items.joinToString("|") { "${it.id}:${it.label}" }
+            if (key == lastNavKey) return@evaluateJavascript
+            rebuildDrawer(items)
+        }
+    }
+
+    private fun parseNavJson(raw: String?): List<NavItem> {
+        if (raw.isNullOrBlank() || raw == "null") return emptyList()
+        return try {
+            var s = raw.trim()
+            // evaluateJavascript wraps string results in JSON quotes
+            if (s.startsWith("\"")) s = JSONObject("{\"v\":$s}").getString("v")
+            val arr = JSONArray(s)
+            val out = ArrayList<NavItem>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id").trim()
+                val label = o.optString("label").trim()
+                if (id.isEmpty()) continue
+                out.add(NavItem(id, label.ifEmpty { id }))
+            }
+            out
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun hideWebsiteSidebar() {
+        // Keep #nav in the layout tree (off-screen) so we can scrape links; display:none
+        // would make getComputedStyle report every child as hidden.
         val css = """
-            #nav { display: none !important; }
-            #mgrNav { display: none !important; }
+            #nav, #mgrNav {
+              position: absolute !important; left: -10000px !important; top: 0 !important;
+              width: 1px !important; height: 1px !important; overflow: hidden !important;
+              pointer-events: none !important; opacity: 0 !important;
+            }
             .layout { display: block !important; grid-template-columns: 1fr !important; padding: 12px !important; max-width: none !important; }
             header { position: static !important; flex-wrap: wrap !important; }
         """.trimIndent().replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
@@ -294,7 +415,10 @@ class SettingsShellActivity : Activity() {
             })();
             """.trimIndent(),
         ) { result ->
-            if (result != null && result.contains("filled")) triedAutoLogin = true
+            if (result != null && result.contains("filled")) {
+                triedAutoLogin = true
+                ui.postDelayed({ syncNavFromPage() }, 500)
+            }
         }
     }
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## Server Manager 1.0.6 — 2026-12-20
+
+**Stay in sync with the agent Settings UI**
+- Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
+- Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
+
 ## Server Manager 1.0.5 — 2026-12-19
 
 **Windows Panel EXE in Downloads**
