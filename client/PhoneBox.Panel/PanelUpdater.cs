@@ -113,8 +113,12 @@ internal static class PanelUpdater
 
         await DownloadToFileAsync(offer.DownloadUrl, staged, progress, ct);
 
-        // cmd waits for our PID to exit, swaps files, relaunches.
+        // Fresh install after update: drop all Panel sessions (pairings). Backup first via Sessions if needed.
+        PairingStore.DeleteStoreFile();
+
+        // cmd waits for our PID to exit, swaps files, clears sessions again, relaunches.
         var pid = Environment.ProcessId;
+        var sessions = PairingStore.StoreFilePath;
         var lines = new[]
         {
             "@echo off",
@@ -128,6 +132,7 @@ internal static class PanelUpdater
             $"if exist \"{bak}\" del /f /q \"{bak}\"",
             $"move /y \"{exe}\" \"{bak}\" >NUL",
             $"move /y \"{staged}\" \"{exe}\" >NUL",
+            $"if exist \"{sessions}\" del /f /q \"{sessions}\"",
             $"start \"\" \"{exe}\"",
             $"del /f /q \"%~f0\"",
         };

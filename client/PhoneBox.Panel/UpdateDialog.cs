@@ -42,7 +42,9 @@ internal sealed class UpdateDialog : Form
         Controls.Add(_status);
         Controls.Add(buttons);
 
-        _status.Text = $"Current version: {PanelUpdater.CurrentVersion}\nChecks the fork downloads channel (and recent releases).";
+        _status.Text =
+            $"Current version: {PanelUpdater.CurrentVersion}\n" +
+            "Checks the fork downloads channel. Applying an update clears all Panel sessions — Backup first if needed.";
         _check.Click += async (_, _) => await CheckAsync();
         _download.Click += async (_, _) => await DownloadAsync();
         _close.Click += (_, _) =>
@@ -107,9 +109,11 @@ internal sealed class UpdateDialog : Form
                 _status.Text = $"Downloading {_offer.FileName}… {p}%";
             });
             await PanelUpdater.DownloadAndScheduleSwapAsync(_offer, progress, _cts.Token);
+            // Sessions are cleared on update (pairing file deleted); use Backup / Restore first if needed.
+            PairingStore.DeleteStoreFile();
             _bar.Value = 100;
             _pct.Text = "100%";
-            _status.Text = "Download complete. Restarting to apply the update…";
+            _status.Text = "Download complete. Sessions cleared. Restarting to apply the update…";
             await Task.Delay(600);
             Application.Exit();
         }

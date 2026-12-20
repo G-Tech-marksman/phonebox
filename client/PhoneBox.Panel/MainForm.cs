@@ -34,6 +34,7 @@ public sealed class MainForm : Form
         var menu = new MenuStrip();
         var file = new ToolStripMenuItem("File");
         file.DropDownItems.Add("Sessions…", null, (_, _) => BeginInvoke(ShowSessionsDialog));
+        file.DropDownItems.Add("Backup / Restore…", null, (_, _) => BeginInvoke(() => _ = BackupRestoreAsync()));
         file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(() => _ = ShowPairDialogAsync()));
         file.DropDownItems.Add("Reconnect all", null, (_, _) => BeginInvoke(ReconnectAll));
         file.DropDownItems.Add("Reload layouts", null, (_, _) => BeginInvoke(() => _ = ReloadAllAsync()));
@@ -300,9 +301,18 @@ public sealed class MainForm : Form
             async id =>
             {
                 await ForgetSessionAsync(id, openIfEmpty: false).ConfigureAwait(true);
-            });
+            },
+            SyncPanesAsync);
         dlg.ShowDialog(this);
         _ = SyncPanesAsync();
+    }
+
+    private async Task BackupRestoreAsync()
+    {
+        using var dlg = new BackupRestoreDialog(_store);
+        dlg.ShowDialog(this);
+        if (dlg.Restored)
+            await SyncPanesAsync().ConfigureAwait(true);
     }
 
     private async Task ShowPairDialogAsync(bool reopenOnFailure = true)

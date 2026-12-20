@@ -19,13 +19,24 @@ public sealed class PairingStore
     private readonly object _gate = new();
     private StoreFile _file;
 
+    /// <summary>AppData path for the sessions file (also cleared on Panel self-update).</summary>
+    public static string StoreFilePath
+    {
+        get
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "PhoneBox");
+            Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "panel-client.json");
+        }
+    }
+
+    public string PathOnDisk => _path;
+
     public PairingStore()
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "PhoneBox");
-        Directory.CreateDirectory(dir);
-        _path = Path.Combine(dir, "panel-client.json");
+        _path = StoreFilePath;
         _file = Load();
     }
 
@@ -89,6 +100,65 @@ public sealed class PairingStore
                 _file.ActiveId = _file.Pcs.FirstOrDefault()?.Id;
             Persist();
         }
+    }
+
+    /// <summary>Forget every pairing (used after Panel self-update and before a restore overwrite).</summary>
+    public void ClearAll()
+    {
+        lock (_gate)
+        {
+            _file = new StoreFile();
+            try
+            {
+                if (File.Exists(_path)) File.Delete(_path);
+            }
+            catch
+            {
+                Persist();
+            }
+        }
+    }
+
+    /// <summary>Delete the on-disk sessions file even if no PairingStore instance is alive (update script / exit path).</summary>
+    public static void DeleteStoreFile()
+    {
+        try
+        {
+            var path = StoreFilePath;
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch { /* best-effort */ }
+    }
+
+    /// <summary>Write a local backup of all sessions (includes tokens — keep the file private).</summary>
+    public void BackupTo(string destPath)
+    {
+        lock (_gate)
+        {
+            Persist();
+            File.Copy(_path, destPath, overwrite: true);
+        }
+    }
+
+    /// <summary>Replace sessions from a local backup file. Returns how many PCs were loaded.</summary>
+    public int RestoreFrom(string srcPath)
+    {
+        if (!File.Exists(srcPath)) throw new FileNotFoundException("Backup file not found.", srcPath);
+        var json = File.ReadAllText(srcPath);
+        var parsed = JsonSerializer.Deserialize<StoreFile>(json, JsonOpts)
+            ?? throw new InvalidOperationException("Backup file is empty or invalid.");
+        lock (_gate)
+        {
+            _file = parsed;
+            _file.Pcs ??= [];
+            Persist();
+            return _file.Pcs.Count;
+        }
+    }
+
+    public void ReloadFromDisk()
+    {
+        lock (_gate) _file = Load();
     }
 
     public string PcsJson()

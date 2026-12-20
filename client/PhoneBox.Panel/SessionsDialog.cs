@@ -15,6 +15,7 @@ public sealed class SessionsDialog : Form
     private readonly Func<Task> _openFullPair;
     private readonly Func<string, Task> _onShownChanged;
     private readonly Func<string, Task> _onRemoved;
+    private readonly Func<Task> _onStoreMutated;
 
     public SessionsDialog(
         PairingStore store,
@@ -22,7 +23,8 @@ public sealed class SessionsDialog : Form
         Func<string, Task> focusAsync,
         Func<Task> openFullPair,
         Func<string, Task> onShownChanged,
-        Func<string, Task> onRemoved)
+        Func<string, Task> onRemoved,
+        Func<Task> onStoreMutated)
     {
         _store = store;
         _pairAsync = pairAsync;
@@ -30,13 +32,14 @@ public sealed class SessionsDialog : Form
         _openFullPair = openFullPair;
         _onShownChanged = onShownChanged;
         _onRemoved = onRemoved;
+        _onStoreMutated = onStoreMutated;
 
         Text = "Sessions";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(580, 440);
+        ClientSize = new Size(580, 480);
         Font = new Font("Segoe UI", 9.75f);
 
         var intro = new Label
@@ -95,7 +98,7 @@ public sealed class SessionsDialog : Form
         _list = new ListView
         {
             Location = new Point(16, 144),
-            Size = new Size(548, 210),
+            Size = new Size(548, 200),
             View = View.Details,
             FullRowSelect = true,
             MultiSelect = false,
@@ -111,8 +114,8 @@ public sealed class SessionsDialog : Form
 
         _status = new Label
         {
-            Location = new Point(16, 362),
-            Size = new Size(300, 24),
+            Location = new Point(16, 352),
+            Size = new Size(548, 24),
             ForeColor = Color.Firebrick,
             Text = "",
         };
@@ -121,7 +124,7 @@ public sealed class SessionsDialog : Form
         var addFields = new Button
         {
             Text = "Add with fields…",
-            Location = new Point(16, 396),
+            Location = new Point(16, 388),
             Size = new Size(120, 28),
         };
         addFields.Click += async (_, _) =>
@@ -139,7 +142,7 @@ public sealed class SessionsDialog : Form
         var showHide = new Button
         {
             Text = "Show / Hide",
-            Location = new Point(150, 396),
+            Location = new Point(150, 388),
             Size = new Size(100, 28),
         };
         showHide.Click += async (_, _) => await ToggleShownAsync();
@@ -148,7 +151,7 @@ public sealed class SessionsDialog : Form
         var focusBtn = new Button
         {
             Text = "Focus",
-            Location = new Point(260, 396),
+            Location = new Point(260, 388),
             Size = new Size(70, 28),
         };
         focusBtn.Click += async (_, _) => await FocusSelectedAsync();
@@ -157,17 +160,26 @@ public sealed class SessionsDialog : Form
         var remove = new Button
         {
             Text = "Remove",
-            Location = new Point(340, 396),
+            Location = new Point(340, 388),
             Size = new Size(80, 28),
         };
         remove.Click += async (_, _) => await RemoveSelectedAsync();
         Controls.Add(remove);
 
+        var backup = new Button
+        {
+            Text = "Backup / Restore…",
+            Location = new Point(16, 428),
+            Size = new Size(150, 28),
+        };
+        backup.Click += async (_, _) => await BackupRestoreAsync();
+        Controls.Add(backup);
+
         var close = new Button
         {
             Text = "Close",
             DialogResult = DialogResult.Cancel,
-            Location = new Point(484, 396),
+            Location = new Point(484, 428),
             Size = new Size(80, 28),
         };
         CancelButton = close;
@@ -334,5 +346,18 @@ public sealed class SessionsDialog : Form
         _status.ForeColor = Color.DarkGreen;
         _status.Text = "Removed.";
         RefreshList();
+    }
+
+    private async Task BackupRestoreAsync()
+    {
+        using var dlg = new BackupRestoreDialog(_store);
+        dlg.ShowDialog(this);
+        RefreshList();
+        if (dlg.Restored)
+        {
+            await _onStoreMutated().ConfigureAwait(true);
+            _status.ForeColor = Color.DarkGreen;
+            _status.Text = "Restored — stacked view refreshed.";
+        }
     }
 }

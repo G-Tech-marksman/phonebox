@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.64 — 2026-12-20
+
+**PhoneBox Panel — clear sessions on update + Backup / Restore**
+- Applying a Panel self-update deletes all local sessions (pairings).
+- **File → Backup / Restore…** (also on Sessions): save/load `panel-client.json` locally.
+
 ## 0.9.29-gtech.63 — 2026-12-20
 
 **PhoneBox Panel — fix open hang**
