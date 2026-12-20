@@ -46,6 +46,8 @@ public sealed class AgentConfig
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
+    /// <summary>HPE iLO / Redfish BMC (address and password never go to the phone).</summary>
+    public IloConfig Ilo { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -607,6 +609,18 @@ public sealed class HomeAssistantConfig
     public string? Token { get; set; }
 }
 
+/// <summary>HPE iLO (or compatible Redfish BMC) for the iLO widget. Password stays on this computer.</summary>
+public sealed class IloConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>iLO address: IP, hostname, or https://… URL.</summary>
+    public string? Url { get; set; }
+    public string? Username { get; set; }
+    public string? Password { get; set; }
+    /// <summary>Accept the appliance's self-signed TLS certificate (usual for iLO). On by default.</summary>
+    public bool TrustCertificate { get; set; } = true;
+}
+
 public sealed class PhoneConfig
 {
     /// <summary>The id the phone sends (X-PhoneBox-Device).</summary>
@@ -699,6 +713,14 @@ public sealed partial class ConfigStore(string path)
     {
         if (proposed?.Updates is not { Token: null } updates || storedToken is null) return false;
         updates.Token = storedToken;
+        return true;
+    }
+
+    /// <summary>Same for the iLO password when a non-desktop client redacts it.</summary>
+    internal static bool PreserveIloPassword(AgentConfig? proposed, string? storedPassword)
+    {
+        if (proposed?.Ilo is not { Password: null } ilo || storedPassword is null) return false;
+        ilo.Password = storedPassword;
         return true;
     }
 
@@ -1009,6 +1031,10 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
+        c.Ilo ??= new();
+        c.Ilo.Url = string.IsNullOrWhiteSpace(c.Ilo.Url) ? null : c.Ilo.Url.Trim().TrimEnd('/');
+        c.Ilo.Username = string.IsNullOrWhiteSpace(c.Ilo.Username) ? null : c.Ilo.Username.Trim();
+        c.Ilo.Password = string.IsNullOrWhiteSpace(c.Ilo.Password) ? null : c.Ilo.Password;
         c.Console ??= new();
         c.Console.Profiles = (c.Console.Profiles ?? []).Where(p => p is not null).Take(200).ToList(); // more than 30 is refused on save
         var consoleIds = new HashSet<string>();

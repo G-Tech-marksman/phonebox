@@ -1421,6 +1421,69 @@ W.ha = {
 };
 
 // Docker / Podman containers on the PC. Tap one for start / stop / restart (when the widget allows it).
+// HPE iLO / Redfish BMC: CPU sockets, cores, temps and drive health (Settings › General › HPE iLO).
+W.ilo = {
+  needs: ['tick'],
+  create(box, { o }) {
+    let data = null, lastKey = '';
+    const head = h('div', 'w-title', o.title || en('iLO'), h('span', 'ilo-host'));
+    const body = h('div', 'ilo-body');
+    box.append(head, body);
+    const load = async () => { try { data = await api('/ilo'); } catch (_) {} };
+    const healthClass = (h) => {
+      const x = String(h || '').toLowerCase();
+      if (x === 'ok') return 'ok';
+      if (x === 'warning') return 'warn';
+      if (x === 'critical') return 'bad';
+      return 'off';
+    };
+    const render = (force = false) => {
+      const key = JSON.stringify([!!data, data?.configured, data?.available, data?.error, data?.updated, data?.cpu, data?.storage, o.temps !== false, o.drives !== false]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      head.querySelector('.ilo-host').textContent = data?.host ? ` · ${data.host}` : '';
+      if (!data || (!data.updated && !data.error)) { body.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!data.configured || (!data.available && !data.cpu && !data.storage)) {
+        body.replaceChildren(h('div', 'empty', data.error || tp('Set up iLO in Settings › General')));
+        return;
+      }
+      const kids = [];
+      if (data.error && data.cpu) kids.push(h('div', 'ilo-warn', data.error));
+      else if (data.error) { body.replaceChildren(h('div', 'empty', data.error)); return; }
+      const cpu = data.cpu || {};
+      const temps = cpu.temperaturesC || cpu.temperatures_c || {};
+      kids.push(h('div', 'ilo-stats',
+        h('div', 'ilo-stat', h('b', null, String(cpu.sockets ?? '–')), h('span', null, tp('Sockets'))),
+        h('div', 'ilo-stat', h('b', null, String(cpu.totalCores ?? cpu.total_cores ?? '–')), h('span', null, tp('Cores')))));
+      if (o.temps !== false && Object.keys(temps).length) {
+        kids.push(h('div', 'ilo-temps', ...Object.entries(temps).map(([name, c]) =>
+          h('div', 'ilo-temp', h('span', 'ilo-tname', name.replace(/^\d+-/, '')), h('b', null, Math.round(Number(c)) + '°')))));
+      }
+      const st = data.storage || {};
+      const counts = st.healthCounts || st.health_counts || {};
+      const total = st.totalDrives ?? st.total_drives ?? (st.drives || []).length;
+      const ok = counts.OK ?? counts.ok ?? 0;
+      const warn = counts.Warning ?? counts.warning ?? 0;
+      const crit = counts.Critical ?? counts.critical ?? 0;
+      const overall = crit > 0 ? 'bad' : warn > 0 ? 'warn' : 'ok';
+      kids.push(h('div', 'ilo-health ' + overall,
+        h('span', 'ilo-dot'),
+        h('span', null, tpv('{n} drives', { n: total })),
+        h('span', 'ilo-hc', `${ok} OK` + (warn ? ` · ${warn} warn` : '') + (crit ? ` · ${crit} crit` : ''))));
+      if (o.drives !== false && Array.isArray(st.drives) && st.drives.length) {
+        kids.push(h('div', 'ilo-drives', ...st.drives.map((d) =>
+          h('div', 'ilo-drive ' + healthClass(d.health),
+            h('span', 'ilo-dot'),
+            h('span', 'ilo-dname', d.name || d.id || 'Drive'),
+            h('span', 'ilo-dh', d.health || 'Unknown')))));
+      }
+      body.replaceChildren(...kids);
+    };
+    const tick = every(8000, async () => { await load(); render(); });
+    return { update: () => { tick(); render(); } };
+  },
+};
+
 W.docker = {
   needs: ['tick'],
   create(box, { o }) {

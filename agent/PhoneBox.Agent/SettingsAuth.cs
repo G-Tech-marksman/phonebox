@@ -279,6 +279,7 @@ public sealed class SettingsAuth
                 || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/photos")
                 || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/calendar")
                 || path.StartsWithSegments("/api/batteries") || path.StartsWithSegments("/api/docker")
+                || path == "/api/ilo"
                 || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord")
                 || path == "/api/steam" || path == "/api/steam/avatar" || path == "/api/steam/library" || path == "/api/steam/cover"
                 || path.StartsWithSegments("/api/ha/states") || path == "/api/spectrum"

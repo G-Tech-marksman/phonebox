@@ -15,6 +15,9 @@ Last updated: 2026-11-20 (PhoneBox 0.9.6).
   refresh token Discord gave PhoneBox (on macOS and Linux readable only by your user).
 - **Steam key**: the SteamID64 and Web API key are stored in `config.json` on this computer. A custom profile name is
   sent to Steam once when you save it, then only the SteamID64 is stored. The key is never sent to the phone or logged.
+- **HPE iLO**: the BMC address, username and password are stored in `config.json` on this computer. The agent talks
+  Redfish to that BMC and sends only the metrics snapshot (CPU / temps / drive health) to the phone. The password is
+  never sent to the phone or logged.
   The activity widget derives its short history from successive polls in memory; it is not written to disk or logged and
   starts empty after an agent restart.
 - **Steam library**: the Steam library widget reads Steam's own files on this computer (the installed games' manifests,
