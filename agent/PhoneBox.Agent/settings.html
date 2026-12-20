@@ -594,7 +594,7 @@ nav a.on::before { color: var(--accent); }
     <a href="#wifi" class="admin-only" data-i18n="s.nav.wifi">Wi-Fi &amp; Tailscale</a>
     <a href="#updates" class="admin-only" data-i18n="s.updates.title">Updates</a>
     <a href="#plugins" class="admin-only" data-i18n="s.nav.plugins">Plugins</a>
-    <a href="#servers" class="admin-only" id="serversNav" title="BMC / iLO / iDRAC monitors">Servers monitors</a>
+    <a href="#servers" class="admin-only" id="serversNav" title="BMC / iLO / Hyper-V / AI Agents">Servers monitors</a>
     <a href="#users" class="admin-only" data-i18n="s.nav.users">Users</a>
     <a href="#advanced" class="admin-only" data-i18n="s.nav.advanced">Advanced</a>
   </nav>
@@ -1211,7 +1211,7 @@ nav a.on::before { color: var(--accent); }
 
     <section id="servers" class="admin-only">
       <h2>Servers monitors</h2>
-      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Configure <b>Hyper-V</b> access below when the Hyper-V widget says access is denied. Passwords are stored only in this agent's settings file (owner-only) and are never put in URLs or sent to the phone.</p>
+      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Configure <b>Hyper-V</b> for the VM widget, and open <b>AI Agents</b> (Cursor) in a signed-in Windows window. Passwords stay only in this agent's settings file (owner-only).</p>
       <div class="card">
         <h3 style="margin:0 0 8px">BMC connections</h3>
         <p class="hint" style="margin:0 0 12px">Use the BMC's HTTPS address (usually port 443). Create a read-only BMC user when you can. Self-signed certificates are accepted for the host you enter. Remote Manager stays under Updates → Open Manager.</p>
@@ -1245,6 +1245,14 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="gap:8px;margin-top:10px">
           <button class="btn" type="button" id="hvTest">Test</button>
           <span class="hint" id="hvHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">AI Agents</h3>
+        <p class="hint" style="margin:0 0 12px">Open <a href="https://cursor.com/agents" target="_blank" rel="noopener">cursor.com/agents</a> in a dedicated Windows Edge/Chrome window. Sign in once — PhoneBox keeps a private browser profile so you stay logged in. Work in that window as on the website.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" type="button" id="aiAgentsOpen">Open AI Agents</button>
+          <span class="hint" id="aiAgentsHint">…</span>
         </div>
       </div>
     </section>
@@ -3334,6 +3342,30 @@ $('hvTest').onclick = async () => {
   } catch (e) { hint.textContent = e.message || 'Failed'; }
 };
 refreshHvHelperStatus();
+async function refreshAiAgentsStatus() {
+  const el = $('aiAgentsHint');
+  if (!el) return;
+  try {
+    const r = await (await fetch('/api/ai-agents')).json();
+    el.textContent = r.hasProfile
+      ? 'Profile ready — open to continue signed in'
+      : (r.windows ? 'Click Open, then sign in once in the Agents window' : 'Opens in your default browser');
+  } catch (_) { el.textContent = 'Status unavailable'; }
+}
+$('aiAgentsOpen').onclick = async () => {
+  const el = $('aiAgentsHint');
+  el.textContent = 'Opening…';
+  try {
+    const r = await (await fetch('/api/ai-agents/open', { method: 'POST' })).json();
+    if (r.ok) {
+      el.textContent = r.mode === 'edge-app' || r.mode === 'chrome-app'
+        ? 'Opened in a dedicated window (stays signed in)'
+        : (r.hint || 'Opened');
+      toast('AI Agents opened');
+    } else el.textContent = r.error || 'Could not open';
+  } catch (e) { el.textContent = e.message || 'Could not open'; }
+};
+refreshAiAgentsStatus();
 // Which settings.json files Install / Remove hook write, shown before they do; only with other accounts set up
 function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');

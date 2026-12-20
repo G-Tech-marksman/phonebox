@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.89 — 2026-12-20
+
+**Servers monitors › AI Agents (Cursor)**
+- Settings › **Servers monitors › AI Agents**: Open Cursor Agents (`cursor.com/agents`) in a dedicated Edge/Chrome app window.
+- Uses a private PhoneBox browser profile so you stay signed in between opens.
+
 ## 0.9.29-gtech.88 — 2026-12-20
 
 **Hyper-V: SYSTEM helper for the widget (Settings › Servers monitors)**

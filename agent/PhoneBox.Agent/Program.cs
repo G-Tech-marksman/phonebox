@@ -1113,6 +1113,10 @@ app.MapPost("/api/hyperv/helper/uninstall", async (CancellationToken ct) =>
 app.MapPost("/api/hyperv/helper/start", () =>
     Results.Json(new { ok = HyperVHelper.StartTask(), running = HyperVHelper.IsRunning() }));
 
+// Cursor AI Agents (cursor.com/agents): dedicated Edge/Chrome window with a persistent PhoneBox profile.
+app.MapGet("/api/ai-agents", () => Results.Json(AiAgentsBrowser.Status()));
+app.MapPost("/api/ai-agents/open", () => Results.Json(AiAgentsBrowser.Open()));
+
 // BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
 app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>
     Results.Json(await bmc.SnapshotAsync(ct)));
