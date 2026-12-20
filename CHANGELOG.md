@@ -9,6 +9,7 @@
 - Stable `downloads/PhoneBox.apk` + `PhoneBox.version` (same pattern as Server Manager).
 - Server Manager Downloads › Phone client reads that channel.
 - Settings › Updates prefers downloads 1.0.x. Uninstall older TRY1/g19 once if Android blocks install (different signing key).
+- Tagged **v1.0.1** so existing Server Manager Checks see it (semver). Server Manager **1.0.7** reads `PhoneBox.version`.
 
 ## 0.9.29-gtech.99 — 2026-12-20
 
