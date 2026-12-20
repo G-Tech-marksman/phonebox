@@ -8,6 +8,11 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.64 — 2026-12-20
+
+**PhoneBox Panel — clear sessions on update + Backup / Restore**
+- Applying a Panel self-update deletes all local sessions (pairings).
+- **File → Backup / Restore…** (also on Sessions): save/load `panel-client.json` locally.
 ## 0.9.29-gtech.63 — 2026-12-20
 
 **PhoneBox Panel — fix open hang**

@@ -78,6 +78,9 @@ Optional PowerShell (agent):
 - **Show / Hide** — hide keeps the pairing but removes that pane from the stack; show brings it back.
 - **Focus** (or double-click) — scroll to that session (others stay visible).
 - **Remove** — forget that pairing on this Panel only (the agent is unchanged).
+- **Backup / Restore…** — save or load all sessions to a local JSON file (includes tokens; keep private).
+
+Applying **Help → Check for updates…** clears all Panel sessions after download (backup first if you need them).
 
 ## Pair / connect the panel (host + port from anywhere)
 
