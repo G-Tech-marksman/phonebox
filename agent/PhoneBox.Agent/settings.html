@@ -3157,9 +3157,19 @@ function renderBmc() {
         };
         const r = await (await fetch('/api/bmc/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
         if (r.ok) {
-          const temp = r.cpuTempC != null ? `${Math.round(r.cpuTempC)}°C` : 'no CPU temp';
-          const disks = Array.isArray(r.drives) ? `${r.drives.length} drive(s)` : '';
-          status.textContent = `OK · ${temp}${disks ? ' · ' + disks : ''}${r.model ? ' · ' + r.model : ''}`;
+          const parts = [];
+          if (r.cpuSockets != null) parts.push(`${r.cpuSockets} CPU`);
+          if (r.cpuCores != null) parts.push(`${r.cpuCores} cores`);
+          if (Array.isArray(r.cpuTemps) && r.cpuTemps.length)
+            parts.push(r.cpuTemps.map((t) => `${Math.round(t.tempC)}°`).join('/'));
+          else if (r.cpuTempC != null) parts.push(`${Math.round(r.cpuTempC)}°C`);
+          const n = r.driveCount ?? (Array.isArray(r.drives) ? r.drives.length : 0);
+          if (n) {
+            const hc = r.healthCounts || {};
+            parts.push(`${n} drives` + (hc.OK != null ? ` (${hc.OK} OK)` : ''));
+          }
+          if (r.model) parts.push(r.model);
+          status.textContent = 'OK · ' + (parts.join(' · ') || 'reachable');
         } else status.textContent = r.error || 'Failed';
       } catch (e) { status.textContent = e.message || 'Failed'; }
     };

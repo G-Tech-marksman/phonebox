@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.73 — 2026-12-20
+
+**Servers monitors widget: CPU inventory + drive summary**
+- Widget shows CPU **sockets**, **cores**, per-CPU **temperatures**, **drive count** with OK/Warning/Critical, and the drive list.
+- Settings › Servers monitors › **Test** reports the same summary.
+- Configure BMCs on the website (Servers monitors); the panel only displays what the agent reads over Redfish.
+
 ## Server Manager 1.0.6 — 2026-12-20
 
 **Stay in sync with the agent Settings UI**
