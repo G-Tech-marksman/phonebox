@@ -1,0 +1,3053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PhoneBox Panel</title>
+  <style>
+    :root {
+      --bg0: #0f1419;
+      --bg1: #171d25;
+      --panel: #1c2430;
+      --border: rgba(243, 238, 228, 0.12);
+      --fg: #f3eee4;
+      --muted: #9aa3ad;
+      --accent: #4da3ff;
+      --accent2: #7c6cff;
+      --accent3: #2ec4b6;
+      --warn: #e6a23c;
+      --ok: #3ddc97;
+      --danger: #f07178;
+      --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: radial-gradient(1200px 600px at 10% -10%, #1a2740 0%, transparent 55%),
+                  radial-gradient(900px 500px at 100% 0%, #241a38 0%, transparent 50%),
+                  var(--bg0);
+      color: var(--fg);
+      font-family: var(--font);
+    }
+    .app {
+      display: grid;
+      grid-template-rows: auto auto auto auto 1fr;
+      height: 100%;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.55rem 1.1rem 0.35rem;
+      border-bottom: 1px solid transparent;
+      background: rgba(15, 20, 25, 0.72);
+      backdrop-filter: blur(8px);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+    }
+    header h1 span { color: var(--accent); }
+    header .sub { color: var(--muted); font-size: 0.82rem; }
+    .menubar {
+      display: flex;
+      align-items: stretch;
+      gap: 0.15rem;
+      padding: 0 0.55rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 20, 25, 0.88);
+      backdrop-filter: blur(8px);
+      user-select: none;
+      z-index: 40;
+    }
+    .menu {
+      position: relative;
+    }
+    .menu > button.menu-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--fg);
+      font: inherit;
+      font-size: 0.88rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .menu > button.menu-btn:hover,
+    .menu.open > button.menu-btn {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      min-width: 13.5rem;
+      margin-top: 0.1rem;
+      padding: 0.35rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      z-index: 50;
+    }
+    .menu.open .menu-panel { display: grid; gap: 0.15rem; }
+    .menu-panel button.item {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--fg);
+      text-align: start;
+      font: inherit;
+      font-size: 0.86rem;
+      padding: 0.45rem 0.6rem;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .menu-panel button.item:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+    .menu-panel button.item:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .menu-panel button.item.danger { color: var(--danger); }
+    .menu-panel .sep {
+      height: 1px;
+      margin: 0.25rem 0.35rem;
+      background: var(--border);
+    }
+    .menu-panel .check {
+      color: var(--muted);
+      font-size: 0.78rem;
+      min-width: 1rem;
+    }
+    .sessionbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.45rem 1.1rem 0.55rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 20, 25, 0.72);
+      backdrop-filter: blur(8px);
+    }
+    .sessionbar .group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .sessionbar .spacer { flex: 1; min-width: 0.5rem; }
+    .sessionbar label.field {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 0;
+    }
+    select, .btn, .toggle {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg1);
+      color: var(--fg);
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.88rem;
+      font-family: var(--font);
+      cursor: pointer;
+    }
+    select {
+      min-width: 11rem;
+      font-family: var(--font);
+      padding-inline-end: 1.6rem;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .btn {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .btn.primary {
+      background: linear-gradient(180deg, #5aafff, #3b8fef);
+      border-color: transparent;
+      color: #071018;
+    }
+    .btn.danger {
+      background: color-mix(in srgb, var(--danger) 18%, var(--bg1));
+      border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      user-select: none;
+    }
+    .toggle input {
+      width: 1rem;
+      height: 1rem;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .toggle.on {
+      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+      background: color-mix(in srgb, var(--ok) 12%, var(--bg1));
+    }
+    .toggle.off {
+      border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+      background: color-mix(in srgb, var(--warn) 12%, var(--bg1));
+    }
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      vertical-align: 1px;
+      margin-inline-end: 2px;
+    }
+    .dot.live { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 70%, transparent); }
+    .dot.err { background: var(--danger); }
+    main {
+      padding: 1rem 1.1rem 1.25rem;
+      overflow: auto;
+    }
+    .panel {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, #fff 4%), var(--panel));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+      display: grid;
+      gap: 1rem;
+      min-height: 12rem;
+    }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .status-row strong { color: var(--fg); font-weight: 600; }
+    .sessions-stack {
+      display: grid;
+      gap: 0.9rem;
+    }
+    .session-block {
+      display: grid;
+      gap: 0.75rem;
+      padding: 0.85rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .session-block:hover {
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    }
+    .session-block.active {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+      background: color-mix(in srgb, var(--accent) 8%, rgba(0, 0, 0, 0.14));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+    }
+    .session-block .session-hd {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 0.85rem;
+    }
+    .session-block .session-hd h3 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 650;
+      flex: 1 1 auto;
+      min-width: 6rem;
+    }
+    .session-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-inline-start: auto;
+    }
+    .session-actions .btn {
+      padding: 0.35rem 0.55rem;
+      font-size: 0.8rem;
+    }
+    .session-block.dragging {
+      opacity: 0.55;
+    }
+    .session-block.drag-over {
+      border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .add-session-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 1rem;
+      border-radius: 12px;
+      border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border));
+      background: color-mix(in srgb, var(--accent) 6%, transparent);
+    }
+    .add-session-panel .hint {
+      width: 100%;
+      text-align: center;
+    }
+    .session-block .session-hd .badge {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .session-block .session-hd .badge.live {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+      background: color-mix(in srgb, var(--ok) 12%, transparent);
+    }
+    .session-block .session-hd .badge.err {
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+    }
+    .session-block .session-hd .badge.idle {
+      color: var(--muted);
+    }
+    .gauges {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+    @media (max-width: 1100px) {
+      .gauges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    /* Slightly tighter rings when several sessions are on screen */
+    .sessions-stack.has-many .ring {
+      width: 5.4rem;
+      height: 5.4rem;
+    }
+    .sessions-stack.has-many .ring-inner {
+      width: 3.9rem;
+      height: 3.9rem;
+    }
+    .sessions-stack.has-many .val { font-size: 1.1rem; }
+    .update-status-wrap {
+      padding: 0.35rem 1.1rem 0.55rem;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 0.4rem;
+    }
+    .update-progress {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .update-progress-track {
+      height: 0.55rem;
+      border-radius: 999px;
+      background: rgba(243, 238, 228, 0.1);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .update-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #3b8fef, #2ec4b6);
+      transition: width 0.15s ease-out;
+    }
+    .update-progress-pct {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--fg);
+      min-width: 2.75rem;
+      text-align: end;
+    }
+    .gauge-card {
+      display: grid;
+      justify-items: center;
+      gap: 0.55rem;
+      text-align: center;
+      padding: 0.65rem 0.4rem;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border);
+    }
+    .ring {
+      --pct: 0;
+      --color: var(--accent);
+      width: 6.4rem;
+      height: 6.4rem;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--color) calc(var(--pct) * 1%), rgba(243, 238, 228, 0.1) 0);
+    }
+    .ring-inner {
+      width: 4.65rem;
+      height: 4.65rem;
+      border-radius: 50%;
+      background: var(--panel);
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.1rem;
+    }
+    .val { font-size: 1.25rem; font-weight: 700; font-family: var(--mono); }
+    .unit { font-size: 0.75rem; color: var(--muted); }
+    .meta strong {
+      display: block;
+      font-size: 0.82rem;
+      margin-bottom: 0.15rem;
+    }
+    .meta p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .nics {
+      display: grid;
+      gap: 0.35rem;
+      padding-top: 0.25rem;
+      border-top: 1px solid var(--border);
+    }
+    .nics h3 {
+      margin: 0;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .nic {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--fg);
+    }
+    .error {
+      color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 1.5rem 0.5rem;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin: 0;
+    }
+    /* Edit dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 10, 16, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(420px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem 1.1rem;
+      display: grid;
+      gap: 0.85rem;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    }
+    .modal h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+    }
+    .modal .fields {
+      display: grid;
+      gap: 0.7rem;
+    }
+    .modal label {
+      display: grid;
+      gap: 0.3rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .modal input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--bg0);
+      color: var(--fg);
+      border-radius: 8px;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.95rem;
+      font-family: var(--mono);
+    }
+    .modal input:focus {
+      outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+    .modal .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      justify-content: flex-end;
+      padding-top: 0.2rem;
+    }
+    .modal .msg {
+      min-height: 1.1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .modal .msg.err { color: var(--danger); }
+    .modal .msg.ok { color: var(--ok); }
+
+    :root { --phone: #f0a06a; --rail: 64px; }
+    .shell {
+      display: grid;
+      grid-template-columns: var(--rail) 1fr;
+      height: 100%;
+      min-height: 100vh;
+    }
+    .rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.7rem 0.4rem;
+      border-right: 1px solid var(--border);
+      background: rgba(10, 14, 20, 0.92);
+      z-index: 45;
+    }
+    .rail-brand {
+      width: 2.35rem; height: 2.35rem; border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 0.72rem; font-weight: 800; color: #071018;
+      background: linear-gradient(145deg, #5aafff, #3b8fef);
+      margin-bottom: 0.55rem;
+      box-shadow: 0 6px 16px rgba(61, 143, 239, 0.35);
+    }
+    .rail-btn {
+      appearance: none; border: 1px solid transparent; background: transparent;
+      color: var(--muted); width: 3.1rem; padding: 0.45rem 0.2rem 0.4rem;
+      border-radius: 10px; cursor: pointer; display: grid; gap: 0.28rem;
+      justify-items: center; font: inherit;
+    }
+    .rail-btn:hover { color: var(--fg); background: rgba(243, 238, 228, 0.05); }
+    .rail-btn.active {
+      color: var(--fg);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+    .rail-btn[data-mode="phonebox"].active {
+      border-color: color-mix(in srgb, var(--phone) 45%, var(--border));
+      background: color-mix(in srgb, var(--phone) 14%, transparent);
+    }
+    .rail-icon { width: 1.55rem; height: 1.55rem; display: grid; place-items: center; }
+    .rail-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    .rail-label { font-size: 0.58rem; font-weight: 650; letter-spacing: 0.02em; text-align: center; line-height: 1.15; text-transform: uppercase; }
+    .rail-spacer { flex: 1; }
+    .rail-hint {
+      writing-mode: vertical-rl; transform: rotate(180deg);
+      font-size: 0.62rem; color: var(--muted); letter-spacing: 0.08em;
+      text-transform: uppercase; opacity: 0.7; margin-bottom: 0.4rem;
+    }
+    header h1 .mode-tag {
+      display: inline-block; margin-inline-start: 0.45rem; padding: 0.12rem 0.45rem;
+      border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; vertical-align: middle; border: 1px solid var(--border); color: var(--muted);
+    }
+    header h1 .mode-tag.gauges {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    header h1 .mode-tag.phone {
+      color: var(--phone);
+      border-color: color-mix(in srgb, var(--phone) 40%, var(--border));
+      background: color-mix(in srgb, var(--phone) 12%, transparent);
+    }
+    .menubar[data-mode="phonebox"] .menu > button.menu-btn:hover,
+    .menubar[data-mode="phonebox"] .menu.open > button.menu-btn {
+      background: color-mix(in srgb, var(--phone) 20%, transparent);
+    }
+    .btn.phone {
+      background: linear-gradient(180deg, #f5b27a, #e08a45);
+      border-color: transparent; color: #1a1008;
+    }
+    .session-block.phone.active {
+      border-color: color-mix(in srgb, var(--phone) 55%, var(--border));
+      background: color-mix(in srgb, var(--phone) 8%, rgba(0, 0, 0, 0.14));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--phone) 25%, transparent);
+    }
+    .mode-phonebox .add-session-panel {
+      border-color: color-mix(in srgb, var(--phone) 45%, var(--border));
+      background: color-mix(in srgb, var(--phone) 7%, transparent);
+    }
+    .pb-frame {
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+      background: #0b0e12; min-height: 520px; height: min(70vh, 720px); display: grid; grid-template-rows: auto 1fr;
+    }
+    .pb-chrome {
+      display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.65rem;
+      background: rgba(0, 0, 0, 0.35); border-bottom: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--muted); font-family: var(--mono);
+    }
+    .pb-chrome .reload {
+      margin-inline-start: auto; border: 0; background: transparent; color: var(--fg);
+      cursor: pointer; font-size: 1rem;
+    }
+    .pb-frame iframe {
+      width: 100%; height: 100%; min-height: 480px; border: 0; background: #0b0e12;
+    }
+    .pb-empty {
+      padding: 1.2rem; color: var(--muted); font-size: 0.85rem; text-align: center;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail" aria-label="Mode switch">
+      <div class="rail-brand" title="PhoneBox Panel">P</div>
+      <button type="button" class="rail-btn active" data-mode="phonebox" id="rail-phonebox" title="Phonebox">
+        <span class="rail-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5.2h4M10 18.5h4"/></svg>
+        </span>
+        <span class="rail-label">Phonebox</span>
+      </button>
+      <button type="button" class="rail-btn" data-mode="gauges" id="rail-gauges" title="System gauges">
+        <span class="rail-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 12l4.2-3.1"/><path d="M8.2 15.3h7.6"/></svg>
+        </span>
+        <span class="rail-label">System<br/>gauges</span>
+      </button>
+      <div class="rail-spacer"></div>
+      <div class="rail-hint">Modes</div>
+    </aside>
+  <div class="app" id="app-root">
+    <header>
+      <div>
+        <h1><span>PhoneBox</span> <span id="title-product">Phonebox</span>
+          <span class="mode-tag gauges" id="mode-tag">Gauges</span>
+          <small id="app-version" style="font-size:0.75rem;font-weight:600;color:var(--muted);margin-inline-start:0.35rem"></small></h1>
+        <div class="sub">Windows panel · <span id="session-count-label">sessions</span> · portable · <span id="app-version-sub">…</span></div>
+      </div>
+    </header>
+
+    <nav class="menubar" id="menubar-gauges" data-mode="gauges" aria-label="System gauges menu" hidden>
+      <div class="menu" data-menu="file">
+        <button type="button" class="menu-btn" id="menu-file-btn">File</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="btn-add-session" role="menuitem">Add session</button>
+          <button type="button" class="item" id="btn-show-session" role="menuitem">Show registered…</button>
+          <button type="button" class="item" id="btn-hide-session" role="menuitem">Hide from screen</button>
+          <button type="button" class="item danger" id="btn-remove-session" role="menuitem">Delete permanently…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="btn-auto-refresh" role="menuitem">
+            <span>Auto-refresh</span><span class="check" id="auto-refresh-check">✓</span>
+          </button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="btn-quit" role="menuitem">Exit</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="edit">
+        <button type="button" class="menu-btn" id="menu-edit-btn">Edit</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="btn-edit-add-session" role="menuitem">Add session…</button>
+          <button type="button" class="item danger" id="btn-edit-delete-session" role="menuitem">Delete session…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="btn-paste-link" role="menuitem">Paste link…</button>
+          <button type="button" class="item" id="btn-edit" role="menuitem">Edit session…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="btn-connect" role="menuitem">Connect</button>
+          <button type="button" class="item" id="btn-disconnect" role="menuitem" hidden>Disconnect</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="update">
+        <button type="button" class="menu-btn" id="menu-update-btn">Update</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="btn-update-check" role="menuitem">Check for updates</button>
+          <button type="button" class="item" id="btn-update-download" role="menuitem" disabled>Download and install</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="btn-update-settings" role="menuitem">Settings…</button>
+        </div>
+      </div>
+    </nav>
+
+    <nav class="menubar" id="menubar-phonebox" data-mode="phonebox" aria-label="Phonebox menu">
+      <div class="menu" data-menu="file">
+        <button type="button" class="menu-btn" id="pb-menu-file-btn">File</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="pb-btn-add-session" role="menuitem">Add Phonebox session</button>
+          <button type="button" class="item" id="pb-btn-show-session" role="menuitem">Show registered…</button>
+          <button type="button" class="item" id="pb-btn-hide-session" role="menuitem">Hide from screen</button>
+          <button type="button" class="item danger" id="pb-btn-remove-session" role="menuitem">Delete permanently…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-quit" role="menuitem">Exit</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="session">
+        <button type="button" class="menu-btn" id="pb-menu-session-btn">Session</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="pb-btn-edit-add-session" role="menuitem">Add session…</button>
+          <button type="button" class="item danger" id="pb-btn-edit-delete-session" role="menuitem">Delete session…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-paste-link" role="menuitem">Paste pair / agent link…</button>
+          <button type="button" class="item" id="pb-btn-edit" role="menuitem">Edit session…</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-connect" role="menuitem">Connect</button>
+          <button type="button" class="item" id="pb-btn-disconnect" role="menuitem" hidden>Disconnect</button>
+          <button type="button" class="item" id="pb-btn-reload" role="menuitem">Reload panel</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="view">
+        <button type="button" class="menu-btn" id="pb-menu-view-btn">View</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="pb-btn-stack" role="menuitem">
+            <span>Stack sessions</span><span class="check">✓</span>
+          </button>
+          <button type="button" class="item" id="pb-btn-focus-active" role="menuitem">Focus active only</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-open-browser" role="menuitem">Open in browser…</button>
+        </div>
+      </div>
+      <div class="menu" data-menu="update">
+        <button type="button" class="menu-btn" id="pb-menu-update-btn">Update</button>
+        <div class="menu-panel" role="menu">
+          <button type="button" class="item" id="pb-btn-update-check" role="menuitem">Check for updates</button>
+          <button type="button" class="item" id="pb-btn-update-download" role="menuitem" disabled>Download and install</button>
+          <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-update-settings" role="menuitem">Settings…</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sessionbar" id="sessionbar">
+      <div class="group">
+        <label class="field">Session
+          <select id="session-select" title="Select session"></select>
+        </label>
+        <span id="session-dot" class="dot" title="Connection status"></span>
+      </div>
+      <div class="spacer"></div>
+      <button type="button" class="btn primary" id="btn-toolbar-add">+ Add session</button>
+      <span id="refresh-label" class="hint" style="margin:0">Auto-refresh on</span>
+    </div>
+    <div id="update-status-wrap" class="update-status-wrap" hidden>
+      <p id="update-status" class="hint" style="margin:0;min-height:1.1rem"></p>
+      <div id="update-progress" class="update-progress" hidden aria-hidden="true">
+        <div class="update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="update-progress-bar">
+          <div class="update-progress-fill" id="update-progress-fill"></div>
+        </div>
+        <span class="update-progress-pct" id="update-progress-pct">0%</span>
+      </div>
+    </div>
+
+    <main>
+      <section class="panel" id="panel-gauges">
+        <p class="hint">Left rail switches modes. System gauges keep <strong>File</strong> / <strong>Edit</strong> / <strong>Update</strong>. Optional <strong>access key</strong> when editing or pasting a link. Hide keeps registration; Show registered brings it back. Reorder with ↑↓ or drag.</p>
+        <div id="live-area"></div>
+      </section>
+      <section class="panel mode-phonebox" id="panel-phonebox" hidden>
+        <p class="hint">Phonebox mode uses <strong>File / Session / View / Update</strong>. Pair with a <code style="font-family:var(--mono);font-size:0.78rem">phonebox://pair?…</code> link — the same PhoneBox desk panel as the Android app / PhoneBox EXE loads here (widgets from agent Settings), proxied with your Wi‑Fi token (port <strong>1766</strong>).</p>
+        <div id="phonebox-live-area"></div>
+        <div class="add-session-panel">
+          <p class="hint">Add a Phonebox agent session (name, scheme, host, port).</p>
+          <button type="button" class="btn phone" id="pb-add-inline">+ Add Phonebox session</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  </div>
+
+  <div class="modal-backdrop" id="paste-modal" role="dialog" aria-modal="true" aria-labelledby="paste-title">
+    <div class="modal" style="width:min(520px,100%)">
+      <h2 id="paste-title">Paste host-metrics link</h2>
+      <p class="hint" style="margin:0">
+        Paste a host-metrics desk URL (or scrape URL), e.g.
+        <code style="font-family:var(--mono);font-size:0.78rem;color:var(--fg)">http://192.168.1.10:8080/api/host-metrics?accessKey=…</code>
+        Optional access key in the link (<code style="font-family:var(--mono);font-size:0.72rem">accessKey</code> / <code style="font-family:var(--mono);font-size:0.72rem">token</code>) is filled below.
+      </p>
+      <div class="fields">
+        <label>Desk link
+          <input id="paste-url" placeholder="http://HOST:PORT/api/host-metrics" autocomplete="off" spellcheck="false" />
+        </label>
+        <label>Access key (optional)
+          <input id="paste-access-key" type="password" placeholder="From link or MONITOR_TOKEN" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+      <div class="msg" id="paste-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="paste-cancel">Cancel</button>
+        <button type="button" class="btn" id="paste-apply">Apply</button>
+        <button type="button" class="btn primary" id="paste-connect">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="show-modal" role="dialog" aria-modal="true" aria-labelledby="show-title">
+    <div class="modal" style="width:min(480px,100%)">
+      <h2 id="show-title">Show registered session</h2>
+      <p class="hint" style="margin:0">These sessions are registered but hidden from the main screen. Show one to display its gauges again.</p>
+      <div id="show-list" class="fields" style="max-height:16rem;overflow:auto"></div>
+      <div class="msg" id="show-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="show-cancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
+    <div class="modal" style="width:min(480px,100%)">
+      <h2 id="update-title">Update settings</h2>
+      <p class="hint" style="margin:0">
+        Check / Download uses the highest GitHub release tagged <code style="font-family:var(--mono);font-size:0.78rem">windows-panel-v*</code>
+        (branch is recorded for the release target / tie-break). Private repos need a classic PAT with <strong>repo</strong> read access (saved next to this EXE).
+      </p>
+      <div class="fields">
+        <label>GitHub repository
+          <input id="update-repo" placeholder="G-Tech-marksman/gtech-it" autocomplete="off" spellcheck="false" />
+        </label>
+        <label>Preferred branch
+          <input id="update-branch" placeholder="ehelpdesk/update" autocomplete="off" spellcheck="false" />
+        </label>
+        <label>Access token (optional)
+          <input id="update-token" type="password" placeholder="ghp_… (leave blank to keep saved)" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+      <label class="toggle" style="justify-content:flex-start;width:fit-content">
+        <input type="checkbox" id="update-clear-token" />
+        <span>Clear saved token</span>
+      </label>
+      <div class="msg" id="update-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="update-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="update-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal" style="width:min(480px,100%)">
+      <h2 id="edit-title">Edit session</h2>
+      <div class="fields">
+        <label>Paste desk link (optional — fills host / port / access key)
+          <input id="edit-link" placeholder="http://HOST:PORT/api/host-metrics?accessKey=…" autocomplete="off" spellcheck="false" />
+        </label>
+        <label>Session name
+          <input id="edit-name" placeholder="Desk A" autocomplete="off" />
+        </label>
+        <label>Address / host
+          <input id="edit-host" placeholder="192.168.1.10 or desk.example.com" autocomplete="off" />
+        </label>
+        <label>Port
+          <input id="edit-port" type="number" min="1" max="65535" value="8080" />
+        </label>
+        <label>Access key (optional)
+          <input id="edit-access-key" type="password" placeholder="MONITOR_TOKEN / desk key — leave empty if none" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+      <div class="msg" id="edit-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="edit-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="edit-save">Save</button>
+        <button type="button" class="btn primary" id="edit-save-connect">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal-backdrop" id="pb-edit-modal" role="dialog" aria-modal="true" aria-labelledby="pb-edit-title">
+    <div class="modal" style="width:min(480px,100%)">
+      <h2 id="pb-edit-title">Edit Phonebox session</h2>
+      <div class="fields">
+        <label>Paste pair / agent link (optional — fills name / host / port)
+          <input id="pb-edit-link" placeholder="phonebox://pair?v=1&amp;… or http://HOST:1766/panel/" autocomplete="off" spellcheck="false" />
+        </label>
+        <label>Session name
+          <input id="pb-edit-name" placeholder="Office PC" autocomplete="off" />
+        </label>
+        <label>Scheme
+          <select id="pb-edit-scheme">
+            <option value="http">http</option>
+            <option value="https">https</option>
+          </select>
+        </label>
+        <label>Address / host
+          <input id="pb-edit-host" placeholder="192.168.1.20 or pc.tailnet.ts.net" autocomplete="off" />
+        </label>
+        <label>Port
+          <input id="pb-edit-port" type="number" min="1" max="65535" value="1766" />
+        </label>
+      </div>
+      <div class="msg" id="pb-edit-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="pb-edit-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="pb-edit-save">Save</button>
+        <button type="button" class="btn primary" id="pb-edit-save-connect">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pb-paste-modal" role="dialog" aria-modal="true" aria-labelledby="pb-paste-title">
+    <div class="modal" style="width:min(520px,100%)">
+      <h2 id="pb-paste-title">Paste Phonebox pair / agent link</h2>
+      <p class="hint" style="margin:0">
+        Pair link from PhoneBox (Copy pairing link) or panel URL, e.g.
+        <code style="font-family:var(--mono);font-size:0.78rem;color:var(--fg)">phonebox://pair?v=1&amp;h=192.168.1.20&amp;port=1766&amp;…</code>
+        or
+        <code style="font-family:var(--mono);font-size:0.78rem;color:var(--fg)">http://192.168.1.20:1766/panel/</code>
+      </p>
+      <div class="fields">
+        <label>Pair / agent link
+          <input id="pb-paste-url" placeholder="phonebox://pair?v=1&amp;… or http://HOST:1766/panel/" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+      <div class="msg" id="pb-paste-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="pb-paste-cancel">Cancel</button>
+        <button type="button" class="btn" id="pb-paste-apply">Apply</button>
+        <button type="button" class="btn primary" id="pb-paste-connect">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pb-show-modal" role="dialog" aria-modal="true" aria-labelledby="pb-show-title">
+    <div class="modal" style="width:min(480px,100%)">
+      <h2 id="pb-show-title">Show registered Phonebox session</h2>
+      <p class="hint" style="margin:0">These Phonebox sessions are registered but hidden. Show one to display its panel again.</p>
+      <div id="pb-show-list" class="fields" style="max-height:16rem;overflow:auto"></div>
+      <div class="msg" id="pb-show-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="pb-show-cancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = {
+      memory: 'var(--accent)',
+      disk: 'var(--accent3)',
+      cpu: 'var(--accent2)',
+      network: 'var(--warn)',
+      database: 'var(--ok)',
+    }
+
+    let state = {
+      mode: 'phonebox', // gauges | phonebox
+      sessions: [],
+      active: 0,
+      live: {},
+      phonebox: [],
+      phoneActive: 0,
+      phoneLive: {},
+      phoneFocusActive: false,
+      autoRefresh: true,
+      editing: false,
+      pasting: false,
+      updatingSettings: false,
+      showingPicker: false,
+      pbEditing: false,
+      pbPasting: false,
+      pbShowingPicker: false,
+      maxSessions: 50,
+      updateInfo: null,
+      updateBusy: false,
+    }
+
+    function isShown(s) {
+      return s && !s.hidden
+    }
+
+    function shownEntries() {
+      return state.sessions
+        .map((s, index) => ({ s, index }))
+        .filter((x) => isShown(x.s))
+    }
+
+    function hiddenSessions() {
+      return state.sessions.filter((s) => s && s.hidden)
+    }
+
+    /**
+     * Parse an eHelpDesk desk link into host/port/path and optional access key.
+     * Accepts full URLs or host:port[/path]. Defaults path to /api/host-metrics.
+     * Access key from query: accessKey, access_key, key, token, monitorToken, monitor_token.
+     */
+    function parseDeskLink(raw) {
+      let s = String(raw || '').trim()
+      if (!s) throw new Error('Paste a desk URL for host metrics.')
+      // Strip wrapping quotes / angle brackets from chat/mail.
+      s = s.replace(/^['"<]+/, '').replace(/['">]+$/, '').trim()
+      if (!/^https?:\/\//i.test(s)) {
+        if (/^[\w.-]+(:\d+)?(\/|\?|#|$)/.test(s) || /^\[[^\]]+\](:\d+)?(\/|\?|#|$)/.test(s)) {
+          s = 'http://' + s
+        } else {
+          throw new Error('Not a valid desk URL. Example: http://192.168.1.10:8080/api/host-metrics')
+        }
+      }
+      let u
+      try {
+        u = new URL(s)
+      } catch {
+        throw new Error('Could not parse that link. Example: http://HOST:PORT/api/host-metrics')
+      }
+      const host = u.hostname
+      if (!host) throw new Error('Link is missing a host.')
+      let port = u.port ? Number(u.port) : (u.protocol === 'https:' ? 443 : 80)
+      if (!Number.isFinite(port) || port < 1 || port > 65535) {
+        throw new Error('Port must be 1–65535.')
+      }
+      let path = u.pathname || '/api/host-metrics'
+      if (!path || path === '/') path = '/api/host-metrics'
+      // Prefer APK twin path when Features “public scrape” URL was pasted.
+      if (path === '/api/system-gauges/host-metrics') path = '/api/host-metrics'
+      if (!path.startsWith('/')) path = '/' + path
+      const accessKey =
+        u.searchParams.get('accessKey') ||
+        u.searchParams.get('access_key') ||
+        u.searchParams.get('monitorToken') ||
+        u.searchParams.get('monitor_token') ||
+        u.searchParams.get('token') ||
+        u.searchParams.get('key') ||
+        ''
+      return { host, port, path, accessKey: String(accessKey || '').trim() }
+    }
+
+    function fmtBytes(n) {
+      if (n == null || !Number.isFinite(n) || n <= 0) return '0 B'
+      const u = ['B', 'KB', 'MB', 'GB', 'TB']
+      let v = n, i = 0
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+      return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+    }
+
+    function clamp(n) {
+      if (n == null || !Number.isFinite(n)) return 0
+      return Math.max(0, Math.min(100, Math.round(n)))
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+    }
+
+    function activeSession() {
+      return state.sessions[state.active] || null
+    }
+
+    async function api(path, opts) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(opts && opts.headers) },
+        cache: 'no-store',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+      return data
+    }
+
+    async function refreshSessions() {
+      const data = await api('/api/sessions')
+      state.sessions = data.sessions || []
+      if (data.max) state.maxSessions = Number(data.max) || 50
+      if (state.active >= state.sessions.length) state.active = Math.max(0, state.sessions.length - 1)
+      renderToolbar()
+      updateLive()
+      updateSessionCountLabel()
+    }
+
+    function updateSessionCountLabel() {
+      const el = document.getElementById('session-count-label')
+      if (!el) return
+      if (state.mode === 'phonebox') {
+        const n = state.phonebox.length
+        el.textContent = `${n} Phonebox session${n === 1 ? '' : 's'}`
+        return
+      }
+      const total = state.sessions.length
+      const shown = shownEntries().length
+      const hidden = total - shown
+      el.textContent = hidden
+        ? `${shown} shown · ${hidden} hidden · ${total} registered`
+        : `${total} session${total === 1 ? '' : 's'}`
+    }
+
+    async function saveSession(id, patch) {
+      await api(`/api/sessions/${id}`, { method: 'PUT', body: JSON.stringify(patch) })
+      await refreshSessions()
+    }
+
+    async function addSession() {
+      if (state.sessions.length >= state.maxSessions) {
+        alert(`Maximum of ${state.maxSessions} sessions reached.`)
+        return
+      }
+      const data = await api('/api/sessions', { method: 'POST', body: '{}' })
+      state.sessions = data.sessions || state.sessions
+      const created = data.session
+      if (created) {
+        const idx = state.sessions.findIndex((s) => s.id === created.id)
+        state.active = idx >= 0 ? idx : state.sessions.length - 1
+      } else {
+        state.active = Math.max(0, state.sessions.length - 1)
+      }
+      renderToolbar()
+      updateLive()
+      updateSessionCountLabel()
+      openEditModal()
+    }
+
+    async function hideSession(id) {
+      const s = state.sessions.find((x) => x.id === id)
+      const label = s ? (s.name || `Session ${s.id}`) : `Session ${id}`
+      const data = await api(`/api/sessions/${id}/hide`, { method: 'POST', body: '{}' })
+      if (data.sessions) state.sessions = data.sessions
+      else await refreshSessions()
+      // Prefer another shown session as active.
+      const shown = shownEntries()
+      if (shown.length) {
+        const keep = shown.find((x) => x.s.id === (activeSession() && activeSession().id))
+        state.active = keep ? keep.index : shown[0].index
+      }
+      renderToolbar()
+      updateLive()
+      updateSessionCountLabel()
+      setUpdateStatus(`Hidden “${label}” from the main screen (still registered).`, 'ok')
+    }
+
+    async function showSession(id) {
+      const data = await api(`/api/sessions/${id}/show`, { method: 'POST', body: '{}' })
+      if (data.sessions) state.sessions = data.sessions
+      else await refreshSessions()
+      const idx = state.sessions.findIndex((s) => s.id === id)
+      if (idx >= 0) state.active = idx
+      renderToolbar()
+      updateLive()
+      updateSessionCountLabel()
+    }
+
+    async function deleteSession(id) {
+      if (state.sessions.length <= 1) {
+        alert('Keep at least one registered session.')
+        return
+      }
+      const s = state.sessions.find((x) => x.id === id)
+      const label = s ? (s.name || `Session ${s.id}`) : `Session ${id}`
+      if (!confirm(`Permanently delete “${label}”? This cannot be undone.`)) return
+      await api(`/api/sessions/${id}`, { method: 'DELETE' })
+      await refreshSessions()
+    }
+
+    async function reorderSessions(orderIds, keepActiveId) {
+      const activeId = keepActiveId != null
+        ? keepActiveId
+        : (activeSession() ? activeSession().id : null)
+      const data = await api('/api/sessions', {
+        method: 'PUT',
+        body: JSON.stringify({ order: orderIds }),
+      })
+      state.sessions = data.sessions || state.sessions
+      if (activeId != null) {
+        const idx = state.sessions.findIndex((s) => s.id === activeId)
+        state.active = idx >= 0 ? idx : 0
+      } else if (state.active >= state.sessions.length) {
+        state.active = Math.max(0, state.sessions.length - 1)
+      }
+      renderToolbar()
+      updateLive()
+      updateSessionCountLabel()
+    }
+
+    async function moveSession(index, delta) {
+      const shown = shownEntries()
+      const pos = shown.findIndex((x) => x.index === index)
+      if (pos < 0) return
+      const toPos = pos + delta
+      if (toPos < 0 || toPos >= shown.length) return
+      const fromIdx = shown[pos].index
+      const toIdx = shown[toPos].index
+      const order = state.sessions.map((s) => s.id)
+      const tmp = order[fromIdx]
+      order[fromIdx] = order[toIdx]
+      order[toIdx] = tmp
+      const keepId = state.sessions[fromIdx] ? state.sessions[fromIdx].id : null
+      await reorderSessions(order, keepId)
+    }
+
+    async function connectSession(id) {
+      await api(`/api/sessions/${id}/connect`, { method: 'POST', body: '{}' })
+      await refreshSessions()
+    }
+
+    async function disconnectSession(id) {
+      await api(`/api/sessions/${id}/disconnect`, { method: 'POST', body: '{}' })
+      await refreshSessions()
+    }
+
+    async function pollLive() {
+      if (state.mode !== 'gauges' || !state.autoRefresh) return
+      try {
+        const data = await api('/api/live')
+        state.live = data.live || {}
+        renderToolbarStatus()
+        updateLive()
+      } catch {
+        /* ignore transient */
+      }
+    }
+
+    function gaugeCard(label, pct, color, detail) {
+      const p = clamp(pct)
+      return `
+        <div class="gauge-card">
+          <div class="ring" style="--pct:${p};--color:${color}">
+            <div class="ring-inner">
+              <span class="val">${p}</span><span class="unit">%</span>
+            </div>
+          </div>
+          <div class="meta">
+            <strong>${label}</strong>
+            <p>${detail || '—'}</p>
+          </div>
+        </div>`
+    }
+
+    function renderToolbar() {
+      if (state.mode === 'phonebox') {
+        syncPhoneSelect()
+        return
+      }
+      const sel = document.getElementById('session-select')
+      const prev = sel.value
+      sel.innerHTML = state.sessions.map((s, i) => {
+        const label = (s.name || `Session ${s.id}`) + (s.hidden ? ' (hidden)' : '')
+        return `<option value="${i}">${escapeHtml(label)}</option>`
+      }).join('')
+      if (state.sessions.length) {
+        const idx = state.active
+        sel.value = String(idx)
+        if (sel.value !== String(idx) && prev !== '') {
+          // keep selection if possible
+        }
+      }
+      const showBtn = document.getElementById('btn-show-session')
+      if (showBtn) showBtn.disabled = hiddenSessions().length === 0
+      const hideBtn = document.getElementById('btn-hide-session')
+      const remBtn = document.getElementById('btn-remove-session')
+      const editDelBtn = document.getElementById('btn-edit-delete-session')
+      const s = activeSession()
+      if (hideBtn) hideBtn.disabled = !s || !!s.hidden
+      if (remBtn) remBtn.disabled = !s || state.sessions.length <= 1
+      if (editDelBtn) editDelBtn.disabled = !s || state.sessions.length <= 1
+      renderToolbarStatus()
+      renderConnectButtons()
+    }
+
+    function renderToolbarStatus() {
+      if (state.mode === 'phonebox') {
+        syncPhoneSelect()
+        return
+      }
+      const s = activeSession()
+      const dot = document.getElementById('session-dot')
+      if (!s) {
+        dot.className = 'dot'
+        return
+      }
+      const live = state.live[s.id]
+      dot.className = 'dot' + (live && live.ok ? ' live' : (live && live.error && s.enabled ? ' err' : ''))
+      dot.title = s.enabled
+        ? (live && live.ok ? 'Live' : (live && live.error ? live.error : 'Connecting…'))
+        : 'Idle'
+    }
+
+    function renderConnectButtons() {
+      const s = activeSession()
+      const conn = document.getElementById('btn-connect')
+      const disc = document.getElementById('btn-disconnect')
+      const addBtn = document.getElementById('btn-add-session')
+      const editAddBtn = document.getElementById('btn-edit-add-session')
+      if (addBtn) addBtn.disabled = state.sessions.length >= state.maxSessions
+      if (editAddBtn) editAddBtn.disabled = state.sessions.length >= state.maxSessions
+      if (!s) {
+        conn.hidden = false
+        conn.disabled = true
+        disc.hidden = true
+        return
+      }
+      conn.disabled = false
+      if (s.enabled) {
+        conn.hidden = true
+        disc.hidden = false
+      } else {
+        conn.hidden = false
+        disc.hidden = true
+      }
+    }
+
+    function setAutoRefresh(on) {
+      state.autoRefresh = !!on
+      const label = document.getElementById('refresh-label')
+      const check = document.getElementById('auto-refresh-check')
+      if (label) label.textContent = state.autoRefresh ? 'Auto-refresh on' : 'Auto-refresh off'
+      if (check) check.textContent = state.autoRefresh ? '✓' : ''
+      if (state.autoRefresh) void pollLive()
+    }
+
+    function closeAllMenus() {
+      document.querySelectorAll('.menu.open').forEach((el) => el.classList.remove('open'))
+    }
+
+    function toggleMenu(nameOrEl) {
+      const menu = typeof nameOrEl === 'string'
+        ? document.querySelector(`#menubar-${state.mode === 'phonebox' ? 'phonebox' : 'gauges'} .menu[data-menu="${nameOrEl}"]`)
+        : nameOrEl
+      if (!menu) return
+      const wasOpen = menu.classList.contains('open')
+      closeAllMenus()
+      if (!wasOpen) menu.classList.add('open')
+    }
+
+    function openPasteModal() {
+      const s = activeSession()
+      if (!s) return
+      state.pasting = true
+      document.getElementById('paste-url').value = ''
+      document.getElementById('paste-access-key').value = s.accessKey || ''
+      const msg = document.getElementById('paste-msg')
+      msg.textContent = `Applies to session ${s.id} (${s.name || 'Session ' + s.id}).`
+      msg.className = 'msg'
+      document.getElementById('paste-title').textContent = `Paste link → session ${s.id}`
+      document.getElementById('paste-modal').classList.add('open')
+      setTimeout(() => document.getElementById('paste-url').focus(), 30)
+    }
+
+    function applyPasteLinkField() {
+      const raw = document.getElementById('paste-url').value
+      if (!String(raw || '').trim()) return
+      const msg = document.getElementById('paste-msg')
+      try {
+        const parsed = parseDeskLink(raw)
+        if (parsed.accessKey) {
+          document.getElementById('paste-access-key').value = parsed.accessKey
+          msg.textContent = `Parsed ${parsed.host}:${parsed.port}${parsed.path} · access key from link`
+        } else {
+          msg.textContent = `Parsed ${parsed.host}:${parsed.port}${parsed.path}`
+        }
+        msg.className = 'msg ok'
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function closePasteModal() {
+      state.pasting = false
+      document.getElementById('paste-modal').classList.remove('open')
+    }
+
+    async function applyPasteLink(andConnect) {
+      const s = activeSession()
+      if (!s) return
+      const msg = document.getElementById('paste-msg')
+      let parsed
+      try {
+        parsed = parseDeskLink(document.getElementById('paste-url').value)
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+        return
+      }
+      try {
+        msg.textContent = andConnect ? 'Connecting…' : 'Saving…'
+        msg.className = 'msg'
+        const name = s.name && s.name !== `Session ${s.id}` ? s.name : parsed.host
+        const accessKey = String(document.getElementById('paste-access-key').value || '').trim() || parsed.accessKey || ''
+        await saveSession(s.id, {
+          name,
+          host: parsed.host,
+          port: parsed.port,
+          path: parsed.path,
+          accessKey,
+        })
+        if (andConnect) await connectSession(s.id)
+        msg.textContent = andConnect ? 'Connected.' : 'Saved.'
+        msg.className = 'msg ok'
+        closePasteModal()
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function openEditModal() {
+      const s = activeSession()
+      if (!s) return
+      state.editing = true
+      document.getElementById('edit-link').value = ''
+      document.getElementById('edit-name').value = s.name || `Session ${s.id}`
+      document.getElementById('edit-host').value = s.host || '127.0.0.1'
+      document.getElementById('edit-port').value = String(s.port || 8080)
+      document.getElementById('edit-access-key').value = s.accessKey || ''
+      const msg = document.getElementById('edit-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      document.getElementById('edit-title').textContent = `Edit session ${s.id}`
+      document.getElementById('edit-modal').classList.add('open')
+      setTimeout(() => document.getElementById('edit-link').focus(), 30)
+    }
+
+    function closeEditModal() {
+      state.editing = false
+      document.getElementById('edit-modal').classList.remove('open')
+    }
+
+    function applyEditLinkField() {
+      const raw = document.getElementById('edit-link').value
+      if (!String(raw || '').trim()) return
+      const msg = document.getElementById('edit-msg')
+      try {
+        const parsed = parseDeskLink(raw)
+        document.getElementById('edit-host').value = parsed.host
+        document.getElementById('edit-port').value = String(parsed.port)
+        if (parsed.accessKey) {
+          document.getElementById('edit-access-key').value = parsed.accessKey
+          msg.textContent = `Parsed ${parsed.host}:${parsed.port}${parsed.path} · access key from link`
+        } else {
+          msg.textContent = `Parsed ${parsed.host}:${parsed.port}${parsed.path}`
+        }
+        msg.className = 'msg ok'
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function readEditForm() {
+      const accessKey = String(document.getElementById('edit-access-key').value || '').trim()
+      // If a link is present, prefer it over manual host/port fields.
+      const linkRaw = String(document.getElementById('edit-link').value || '').trim()
+      if (linkRaw) {
+        const parsed = parseDeskLink(linkRaw)
+        return {
+          name: String(document.getElementById('edit-name').value || '').trim() || parsed.host,
+          host: parsed.host,
+          port: parsed.port,
+          path: parsed.path,
+          accessKey: accessKey || parsed.accessKey || '',
+        }
+      }
+      return {
+        name: String(document.getElementById('edit-name').value || '').trim(),
+        host: String(document.getElementById('edit-host').value || '').trim(),
+        port: Number(document.getElementById('edit-port').value) || 8080,
+        accessKey,
+      }
+    }
+
+    async function saveFromModal(andConnect) {
+      const s = activeSession()
+      if (!s) return
+      const msg = document.getElementById('edit-msg')
+      let patch
+      try {
+        patch = readEditForm()
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+        return
+      }
+      if (!patch.host) {
+        msg.textContent = 'Address / host is required (or paste a desk link).'
+        msg.className = 'msg err'
+        return
+      }
+      if (patch.port < 1 || patch.port > 65535) {
+        msg.textContent = 'Port must be 1–65535.'
+        msg.className = 'msg err'
+        return
+      }
+      try {
+        msg.textContent = 'Saving…'
+        msg.className = 'msg'
+        await saveSession(s.id, patch)
+        if (andConnect) {
+          msg.textContent = 'Connecting…'
+          await connectSession(s.id)
+        }
+        msg.textContent = andConnect ? 'Saved and connected.' : 'Saved.'
+        msg.className = 'msg ok'
+        closeEditModal()
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function sessionStatusLabel(s, live) {
+      if (!s.enabled) return { text: 'Idle', cls: 'idle' }
+      if (live.ok) return { text: 'Live', cls: 'live' }
+      if (live.error) return { text: 'Error', cls: 'err' }
+      return { text: 'Connecting…', cls: 'idle' }
+    }
+
+    function renderSessionBlock(s, index) {
+      const live = state.live[s.id] || {}
+      const m = live.metrics || null
+      const nics = (m && m.nics) || []
+      const ipv4 = nics.flatMap((n) => (n.ipv4 || []).map((ip) => `${n.name}: ${ip}`))
+      const netDetail = m
+        ? [
+            m.network_mbps != null ? `${Number(m.network_mbps).toFixed(2)} Mb/s` : null,
+            ipv4[0] || null,
+          ].filter(Boolean).join(' · ')
+        : '—'
+      const dbDetail = m
+        ? [
+            m.database_ok === false ? 'unavailable' : 'healthy',
+            m.database_latency_ms != null ? `${m.database_latency_ms} ms` : null,
+            m.database_size_bytes != null ? fmtBytes(m.database_size_bytes) : null,
+          ].filter(Boolean).join(' · ')
+        : '—'
+      const memDetail = m && m.memory_used_bytes != null
+        ? `${fmtBytes(m.memory_used_bytes)} / ${fmtBytes(m.memory_total_bytes)}`
+        : '—'
+      const diskDetail = m && m.storage_used_bytes != null
+        ? `${fmtBytes(m.storage_used_bytes)} / ${fmtBytes(m.storage_total_bytes)}`
+        : '—'
+      const cpuCoresRaw =
+        m && (m.cpu_cores != null ? m.cpu_cores
+          : (m.cores != null ? m.cores
+            : (m.details && m.details.cpu && m.details.cpu.cores != null ? m.details.cpu.cores : null)))
+      const cpuCores = cpuCoresRaw != null && Number.isFinite(Number(cpuCoresRaw)) ? Math.round(Number(cpuCoresRaw)) : null
+      const cpuLabel = cpuCores != null && cpuCores > 0
+        ? `CPU · ${cpuCores} core${cpuCores === 1 ? '' : 's'}`
+        : 'CPU'
+      const cpuDetail = cpuCores != null && cpuCores > 0
+        ? `${cpuCores} core${cpuCores === 1 ? '' : 's'}`
+        : 'cores unavailable — update the host metrics API'
+      const url = live.url || `http://${s.host || '—'}:${s.port || '—'}/api/host-metrics`
+      const status = sessionStatusLabel(s, live)
+      const active = index === state.active
+      const paused = !state.autoRefresh ? ' · refresh paused' : ''
+      const shown = shownEntries()
+      const shownPos = shown.findIndex((x) => x.index === index)
+      const canUp = shownPos > 0
+      const canDown = shownPos >= 0 && shownPos < shown.length - 1
+
+      return `
+        <article class="session-block${active ? ' active' : ''}" data-session-index="${index}" data-session-id="${s.id}" draggable="true" tabindex="0" role="button" aria-pressed="${active ? 'true' : 'false'}">
+          <div class="session-hd">
+            <h3>${escapeHtml(s.name || `Session ${s.id}`)}</h3>
+            <span class="badge ${status.cls}">${status.text}${paused}</span>
+            ${m && m.hostname ? `<span class="status-row" style="padding:0;gap:0.35rem"><span>Host: <strong>${escapeHtml(m.hostname)}</strong></span></span>` : ''}
+            ${cpuCores != null && cpuCores > 0 ? `<span class="status-row" style="padding:0;gap:0.35rem"><span>CPU cores: <strong>${cpuCores}</strong></span></span>` : ''}
+            ${m && m.sampled_at ? `<span class="status-row" style="padding:0;gap:0.35rem"><span>Updated: <strong>${escapeHtml(new Date(m.sampled_at).toLocaleTimeString())}</strong></span></span>` : ''}
+            <div class="session-actions" data-stop="1">
+              <button type="button" class="btn" data-action="move-up" title="Move up" ${canUp ? '' : 'disabled'}>↑</button>
+              <button type="button" class="btn" data-action="move-down" title="Move down" ${canDown ? '' : 'disabled'}>↓</button>
+              <button type="button" class="btn" data-action="hide" title="Hide from main screen (keeps registered)">Hide</button>
+            </div>
+          </div>
+          <div class="status-row">
+            <span>URL: <strong>${escapeHtml(url)}</strong></span>
+          </div>
+          ${live.error && s.enabled ? `<div class="error">${escapeHtml(live.error)}</div>` : ''}
+          ${m ? `
+            <div class="gauges">
+              ${gaugeCard('Memory', m.memory_percent, COLORS.memory, memDetail)}
+              ${gaugeCard('Disk', m.storage_percent, COLORS.disk, diskDetail)}
+              ${gaugeCard(cpuLabel, m.cpu_percent, COLORS.cpu, cpuDetail)}
+              ${gaugeCard('Network', m.network_gauge_percent, COLORS.network, netDetail)}
+              ${gaugeCard('Database', m.database_percent, COLORS.database, dbDetail)}
+            </div>
+            <div class="nics">
+              <h3>Ethernet / NICs</h3>
+              ${nics.length
+                ? nics.map((n) => {
+                    const ips = (n.ipv4 || []).join(', ') || '—'
+                    return `<div class="nic">${escapeHtml(n.name)} · ${n.up ? 'up' : 'down'} · ${escapeHtml(ips)}</div>`
+                  }).join('')
+                : `<div class="nic">No NIC data</div>`}
+            </div>
+          ` : `<div class="empty">${s.enabled ? 'Waiting for first sample…' : 'Paste a host-metrics link (toolbar) or Edit address/port, then Connect.'}</div>`}
+        </article>
+      `
+    }
+
+    function selectSession(index) {
+      if (!state.sessions.length) return
+      const next = Math.max(0, Math.min(state.sessions.length - 1, Number(index) || 0))
+      if (next === state.active) return
+      state.active = next
+      const sel = document.getElementById('session-select')
+      if (sel) sel.value = String(next)
+      renderToolbarStatus()
+      renderConnectButtons()
+      updateLive()
+    }
+
+    function setUpdateStatus(text, kind) {
+      const wrap = document.getElementById('update-status-wrap')
+      const el = document.getElementById('update-status')
+      const barWrap = document.getElementById('update-progress')
+      if (!el) return
+      el.textContent = text || ''
+      el.style.color = kind === 'err' ? 'var(--danger)' : (kind === 'ok' ? 'var(--ok)' : 'var(--muted)')
+      if (wrap) {
+        const barOn = barWrap && !barWrap.hidden
+        wrap.hidden = !text && !barOn
+      }
+    }
+
+    function setUpdateProgressUI(pct, visible, label) {
+      const wrap = document.getElementById('update-status-wrap')
+      const barWrap = document.getElementById('update-progress')
+      const fill = document.getElementById('update-progress-fill')
+      const pctEl = document.getElementById('update-progress-pct')
+      const bar = document.getElementById('update-progress-bar')
+      if (!barWrap || !fill || !pctEl) return
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)))
+      if (visible) {
+        if (wrap) wrap.hidden = false
+        barWrap.hidden = false
+        barWrap.setAttribute('aria-hidden', 'false')
+        fill.style.width = `${p}%`
+        pctEl.textContent = `${p}%`
+        if (bar) bar.setAttribute('aria-valuenow', String(p))
+        if (label) setUpdateStatus(label, '')
+      } else {
+        barWrap.hidden = true
+        barWrap.setAttribute('aria-hidden', 'true')
+        fill.style.width = '0%'
+        pctEl.textContent = '0%'
+        if (bar) bar.setAttribute('aria-valuenow', '0')
+      }
+    }
+
+    async function pollUpdateProgressOnce() {
+      try {
+        const p = await api('/api/update/progress')
+        if (!p) return null
+        if (p.active || p.stage === 'downloading' || p.stage === 'resolving' || p.stage === 'installing') {
+          const pct = p.percent != null ? p.percent : 0
+          setUpdateProgressUI(pct, true, p.message || `Downloading… ${Math.round(pct)}%`)
+        } else if (p.stage === 'done') {
+          setUpdateProgressUI(100, true, p.message || 'Download complete')
+        } else if (p.stage === 'error') {
+          setUpdateProgressUI(p.percent || 0, true, p.error || p.message || 'Download failed')
+        }
+        return p
+      } catch {
+        return null
+      }
+    }
+
+    function renderUpdateButtons() {
+      const newer = !!(state.updateInfo && state.updateInfo.newer)
+      ;['btn-update-download', 'pb-btn-update-download'].forEach((id) => {
+        const dl = document.getElementById(id)
+        if (dl) dl.disabled = state.updateBusy || !newer
+      })
+      ;['btn-update-check', 'pb-btn-update-check'].forEach((id) => {
+        const check = document.getElementById(id)
+        if (check) check.disabled = state.updateBusy
+      })
+    }
+
+    async function openUpdateSettings() {
+      closeAllMenus()
+      state.updatingSettings = true
+      const msg = document.getElementById('update-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      document.getElementById('update-token').value = ''
+      document.getElementById('update-clear-token').checked = false
+      try {
+        const s = await api('/api/update/settings')
+        document.getElementById('update-repo').value = s.githubRepo || ''
+        document.getElementById('update-branch').value = s.githubBranch || 'ehelpdesk/update'
+        document.getElementById('update-token').placeholder = s.tokenSet
+          ? 'Token saved — enter a new value to replace'
+          : 'ghp_… (optional for public repos)'
+      } catch (e) {
+        document.getElementById('update-repo').value = 'G-Tech-marksman/gtech-it'
+        document.getElementById('update-branch').value = 'ehelpdesk/update'
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+      document.getElementById('update-modal').classList.add('open')
+    }
+
+    function closeUpdateSettings() {
+      state.updatingSettings = false
+      document.getElementById('update-modal').classList.remove('open')
+    }
+
+    async function saveUpdateSettings() {
+      const msg = document.getElementById('update-msg')
+      msg.textContent = 'Saving…'
+      msg.className = 'msg'
+      try {
+        const body = {
+          githubRepo: document.getElementById('update-repo').value.trim(),
+          githubBranch: document.getElementById('update-branch').value.trim(),
+          clearToken: document.getElementById('update-clear-token').checked,
+        }
+        const token = document.getElementById('update-token').value.trim()
+        if (token) body.githubToken = token
+        await api('/api/update/settings', { method: 'PUT', body: JSON.stringify(body) })
+        msg.textContent = 'Saved.'
+        msg.className = 'msg ok'
+        closeUpdateSettings()
+        setUpdateStatus('Update settings saved. Use Update → Check for updates.', 'ok')
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    async function checkPanelUpdate() {
+      state.updateBusy = true
+      renderUpdateButtons()
+      setUpdateStatus('Checking GitHub for windows-panel-v*…')
+      try {
+        const info = await api('/api/update/check')
+        state.updateInfo = info
+        setUpdateStatus(info.hint || `Latest v${info.latest} (you have v${info.current})`, info.newer ? 'ok' : '')
+      } catch (e) {
+        state.updateInfo = null
+        const msg = e.message || String(e)
+        setUpdateStatus(msg + (msg.toLowerCase().includes('token') ? '' : ' — open Update → Settings… if the repo is private.'), 'err')
+      } finally {
+        state.updateBusy = false
+        renderUpdateButtons()
+      }
+    }
+
+    async function downloadPanelUpdate() {
+      state.updateBusy = true
+      renderUpdateButtons()
+      setUpdateProgressUI(0, true, 'Starting download…')
+      let progressTimer = setInterval(() => { void pollUpdateProgressOnce() }, 200)
+      try {
+        const result = await api('/api/update/download', {
+          method: 'POST',
+          body: JSON.stringify({ apply: true }),
+        })
+        clearInterval(progressTimer)
+        progressTimer = null
+        await pollUpdateProgressOnce()
+        setUpdateProgressUI(100, true, result.hint || `Downloaded v${result.version}`)
+        setUpdateStatus(result.hint || `Downloaded v${result.version}`, 'ok')
+        if (result.restarting) {
+          setUpdateStatus(result.hint || 'Installing and restarting…', 'ok')
+        }
+        setTimeout(() => {
+          if (!state.updateBusy) setUpdateProgressUI(0, false)
+        }, 4000)
+      } catch (e) {
+        if (progressTimer) clearInterval(progressTimer)
+        await pollUpdateProgressOnce()
+        setUpdateStatus(e.message || String(e), 'err')
+        setTimeout(() => {
+          if (!state.updateBusy) setUpdateProgressUI(0, false)
+        }, 6000)
+      } finally {
+        if (progressTimer) clearInterval(progressTimer)
+        state.updateBusy = false
+        renderUpdateButtons()
+      }
+    }
+
+    function bindSessionCard(el) {
+      const pick = () => selectSession(el.getAttribute('data-session-index'))
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stop]')) return
+        pick()
+      })
+      el.addEventListener('keydown', (e) => {
+        if (e.target.closest('[data-stop]')) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          pick()
+        }
+      })
+
+      el.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          const action = btn.getAttribute('data-action')
+          const index = Number(el.getAttribute('data-session-index'))
+          const id = Number(el.getAttribute('data-session-id'))
+          if (action === 'move-up') {
+            void moveSession(index, -1).catch((err) => alert(err.message || String(err)))
+          } else if (action === 'move-down') {
+            void moveSession(index, 1).catch((err) => alert(err.message || String(err)))
+          } else if (action === 'hide') {
+            void hideSession(id).catch((err) => alert(err.message || String(err)))
+          }
+        })
+      })
+
+      el.addEventListener('dragstart', (e) => {
+        el.classList.add('dragging')
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', String(el.getAttribute('data-session-id')))
+      })
+      el.addEventListener('dragend', () => {
+        el.classList.remove('dragging')
+        document.querySelectorAll('.session-block.drag-over').forEach((n) => n.classList.remove('drag-over'))
+      })
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        el.classList.add('drag-over')
+      })
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'))
+      el.addEventListener('drop', (e) => {
+        e.preventDefault()
+        el.classList.remove('drag-over')
+        const fromId = Number(e.dataTransfer.getData('text/plain'))
+        const toId = Number(el.getAttribute('data-session-id'))
+        if (!fromId || !toId || fromId === toId) return
+        const order = state.sessions.map((s) => s.id)
+        const from = order.indexOf(fromId)
+        const to = order.indexOf(toId)
+        if (from < 0 || to < 0) return
+        order.splice(from, 1)
+        order.splice(to, 0, fromId)
+        void reorderSessions(order, fromId).catch((err) => alert(err.message || String(err)))
+      })
+    }
+
+    function openShowPicker() {
+      const hidden = hiddenSessions()
+      const list = document.getElementById('show-list')
+      const msg = document.getElementById('show-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      if (!hidden.length) {
+        list.innerHTML = `<p class="hint" style="margin:0">No hidden registered sessions.</p>`
+      } else {
+        list.innerHTML = hidden.map((s) => `
+          <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;justify-content:space-between;padding:0.35rem 0;border-bottom:1px solid var(--border)">
+            <div style="min-width:0">
+              <strong>${escapeHtml(s.name || `Session ${s.id}`)}</strong>
+              <div class="hint" style="margin:0.15rem 0 0;font-family:var(--mono);font-size:0.78rem">
+                ${escapeHtml(s.host || '—')}:${s.port || '—'}
+              </div>
+            </div>
+            <button type="button" class="btn primary" data-show-id="${s.id}">Show</button>
+          </div>
+        `).join('')
+        list.querySelectorAll('[data-show-id]').forEach((btn) => {
+          btn.onclick = () => {
+            const id = Number(btn.getAttribute('data-show-id'))
+            void showSession(id)
+              .then(() => {
+                closeShowPicker()
+                setUpdateStatus('Session shown on the main screen.', 'ok')
+              })
+              .catch((e) => {
+                msg.textContent = e.message || String(e)
+                msg.className = 'msg err'
+              })
+          }
+        })
+      }
+      state.showingPicker = true
+      document.getElementById('show-modal').classList.add('open')
+    }
+
+    function closeShowPicker() {
+      state.showingPicker = false
+      document.getElementById('show-modal').classList.remove('open')
+    }
+
+    function updateLive() {
+      if (state.mode === 'phonebox') {
+        updatePhoneLive()
+        return
+      }
+      const liveArea = document.getElementById('live-area')
+      if (!liveArea) return
+      const shown = shownEntries()
+      const hidden = hiddenSessions()
+      const canAdd = state.sessions.length < state.maxSessions
+
+      if (!state.sessions.length) {
+        liveArea.innerHTML = `
+          <div class="empty">No sessions registered.</div>
+          <div class="add-session-panel">
+            <button type="button" class="btn primary" data-action="add-session">+ Add session</button>
+            <p class="hint">Create a session, then Paste link or Edit to connect a desk.</p>
+          </div>`
+        const addBtn = liveArea.querySelector('[data-action="add-session"]')
+        if (addBtn) {
+          addBtn.onclick = () => void addSession().catch((e) => alert(e.message || String(e)))
+        }
+        return
+      }
+
+      const many = shown.length > 1 ? ' has-many' : ''
+      liveArea.innerHTML = `
+        ${shown.length
+          ? `<div class="sessions-stack${many}">
+              ${shown.map((x) => renderSessionBlock(x.s, x.index)).join('')}
+            </div>`
+          : `<div class="empty">No sessions on the main screen. Show a registered one or add a new session.</div>`}
+        <div class="add-session-panel">
+          <button type="button" class="btn primary" data-action="add-session" ${canAdd ? '' : 'disabled'}>+ Add session</button>
+          <button type="button" class="btn" data-action="show-registered" ${hidden.length ? '' : 'disabled'}>
+            Show registered${hidden.length ? ` (${hidden.length})` : ''}
+          </button>
+          <p class="hint">${canAdd
+            ? 'Hide keeps the session registered. Show registered brings it back. Drag or ↑↓ to reorder shown cards.'
+            : `Maximum of ${state.maxSessions} registered sessions reached.`}</p>
+        </div>
+      `
+      liveArea.querySelectorAll('.session-block').forEach((el) => bindSessionCard(el))
+      const addBtn = liveArea.querySelector('[data-action="add-session"]')
+      if (addBtn) {
+        addBtn.onclick = () => void addSession().catch((e) => alert(e.message || String(e)))
+      }
+      const showBtn = liveArea.querySelector('[data-action="show-registered"]')
+      if (showBtn) {
+        showBtn.onclick = () => openShowPicker()
+      }
+    }
+
+    function bindToolbar() {
+      document.querySelectorAll('.menu > .menu-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation()
+          toggleMenu(btn.closest('.menu'))
+        })
+      })
+      document.addEventListener('click', () => closeAllMenus())
+      document.querySelectorAll('.menu-panel').forEach((panel) => {
+        panel.addEventListener('click', (e) => e.stopPropagation())
+      })
+
+      document.getElementById('session-select').onchange = (e) => {
+        state.active = Number(e.target.value) || 0
+        renderToolbarStatus()
+        renderConnectButtons()
+        updateLive()
+      }
+      const withClose = (fn) => () => {
+        closeAllMenus()
+        fn()
+      }
+      document.getElementById('btn-add-session').onclick = withClose(() => {
+        void addSession().catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('btn-show-session').onclick = withClose(() => openShowPicker())
+      document.getElementById('btn-hide-session').onclick = withClose(() => {
+        const s = activeSession()
+        if (!s || s.hidden) return
+        void hideSession(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('btn-remove-session').onclick = withClose(() => {
+        const s = activeSession()
+        if (!s) return
+        void deleteSession(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('btn-auto-refresh').onclick = withClose(() => {
+        setAutoRefresh(!state.autoRefresh)
+        updateLive()
+      })
+      document.getElementById('btn-quit').onclick = withClose(() => {
+        void api('/api/quit', { method: 'POST', body: '{}' }).catch(() => {
+          window.close()
+        })
+      })
+      document.getElementById('show-cancel').onclick = () => closeShowPicker()
+      document.getElementById('show-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeShowPicker()
+      })
+      document.getElementById('btn-update-check').onclick = withClose(() => {
+        void checkPanelUpdate()
+      })
+      document.getElementById('btn-update-download').onclick = withClose(() => {
+        void downloadPanelUpdate()
+      })
+      document.getElementById('btn-update-settings').onclick = withClose(() => {
+        void openUpdateSettings()
+      })
+      document.getElementById('update-cancel').onclick = () => closeUpdateSettings()
+      document.getElementById('update-save').onclick = () => { void saveUpdateSettings() }
+      document.getElementById('update-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeUpdateSettings()
+      })
+      document.getElementById('btn-edit-add-session').onclick = withClose(() => {
+        void addSession().catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('btn-edit-delete-session').onclick = withClose(() => {
+        const s = activeSession()
+        if (!s) return
+        void deleteSession(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('btn-paste-link').onclick = withClose(() => openPasteModal())
+      document.getElementById('btn-edit').onclick = withClose(() => openEditModal())
+      document.getElementById('btn-connect').onclick = withClose(async () => {
+        const s = activeSession()
+        if (!s) return
+        try {
+          await connectSession(s.id)
+        } catch (e) {
+          alert(e.message || String(e))
+        }
+      })
+      document.getElementById('btn-disconnect').onclick = withClose(async () => {
+        const s = activeSession()
+        if (!s) return
+        try {
+          await disconnectSession(s.id)
+        } catch (e) {
+          alert(e.message || String(e))
+        }
+      })
+      document.getElementById('paste-cancel').onclick = () => closePasteModal()
+      document.getElementById('paste-apply').onclick = () => { void applyPasteLink(false) }
+      document.getElementById('paste-connect').onclick = () => { void applyPasteLink(true) }
+      document.getElementById('paste-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closePasteModal()
+      })
+      document.getElementById('paste-url').addEventListener('change', () => applyPasteLinkField())
+      document.getElementById('paste-url').addEventListener('paste', () => {
+        setTimeout(() => applyPasteLinkField(), 0)
+      })
+      document.getElementById('paste-url').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          void applyPasteLink(true)
+        }
+      })
+      document.getElementById('edit-cancel').onclick = () => closeEditModal()
+      document.getElementById('edit-save').onclick = () => { void saveFromModal(false) }
+      document.getElementById('edit-save-connect').onclick = () => { void saveFromModal(true) }
+      document.getElementById('edit-link').addEventListener('change', () => applyEditLinkField())
+      document.getElementById('edit-link').addEventListener('paste', () => {
+        setTimeout(() => applyEditLinkField(), 0)
+      })
+      document.getElementById('edit-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeEditModal()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (document.querySelector('.menu.open')) closeAllMenus()
+          else if (state.pasting) closePasteModal()
+          else if (state.editing) closeEditModal()
+          else if (state.updatingSettings) closeUpdateSettings()
+          else if (state.showingPicker) closeShowPicker()
+          else if (state.pbPasting) closePhonePasteModal()
+          else if (state.pbEditing) closePhoneEditModal()
+          else if (state.pbShowingPicker) closePhoneShowPicker()
+        }
+      })
+      renderUpdateButtons()
+    }
+
+    async function loadVersion() {
+      try {
+        const data = await api('/api/version')
+        const label = data.version ? `v${data.version}` : ''
+        const el = document.getElementById('app-version')
+        const sub = document.getElementById('app-version-sub')
+        if (el) el.textContent = label
+        if (sub) sub.textContent = label || 'portable'
+        const product = state.mode === 'phonebox' ? 'Phonebox' : 'System Gauges'
+        if (label) document.title = `PhoneBox Panel ${product} ${label}`
+        else document.title = `PhoneBox Panel ${product}`
+        const countLabel = document.getElementById('session-count-label')
+        if (countLabel && state.mode === 'gauges') {
+          const n = state.sessions.length
+          countLabel.textContent = `${n} session${n === 1 ? '' : 's'}`
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function activePhoneSession() {
+      const shown = state.phonebox.filter((s) => s && !s.hidden)
+      if (!shown.length) return state.phonebox[state.phoneActive] || state.phonebox[0] || null
+      const cur = state.phonebox[state.phoneActive]
+      if (cur && !cur.hidden) return cur
+      const first = shown[0]
+      state.phoneActive = state.phonebox.findIndex((s) => s.id === first.id)
+      return first
+    }
+
+    function phoneboxPanelUrl(s) {
+      if (!s) return ''
+      const scheme = s.scheme === 'https' ? 'https' : 'http'
+      const host = String(s.host || '').trim()
+      const port = Number(s.port) || 1766
+      let path = String(s.path || '/panel/').trim() || '/panel/'
+      if (!path.startsWith('/')) path = '/' + path
+      if (!path.endsWith('/')) path += '/'
+      return `${scheme}://${host}:${port}${path}`
+    }
+
+    /** Parse PhoneBox Wi‑Fi pairing query (v=1&fp=&port=&c=&h=&pc=) — same rules as PhoneBox.Panel. */
+    function parsePhoneboxPairQuery(raw) {
+      const text = String(raw || '').trim().replace(/^#/, '')
+      if (!text || !text.includes('h=') || !text.includes('port=') || !text.includes('fp=') || !text.includes('c=')) return null
+      const q = {}
+      for (const part of text.split('&')) {
+        const i = part.indexOf('=')
+        if (i <= 0) continue
+        const key = part.slice(0, i)
+        let val = part.slice(i + 1).replace(/\+/g, '%2B')
+        try { val = decodeURIComponent(val) } catch { /* keep raw */ }
+        q[key] = val
+      }
+      if (q.v !== '1') return null
+      const fingerprint = String(q.fp || '').toLowerCase()
+      if (!/^[0-9a-f]{64}$/.test(fingerprint)) return null
+      const code = String(q.c || '').trim()
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) return null
+      const hosts = String(q.h || '')
+        .split(',')
+        .map((h) => h.trim())
+        .filter((h) => h && !/^localhost$/i.test(h) && !/^127\./.test(h))
+      if (!hosts.length) return null
+      const port = Number(q.port)
+      if (!Number.isFinite(port) || port < 1 || port > 65535) return null
+      const name = String(q.pc || '').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 64) || 'your computer'
+      const check = fingerprint.length >= 8
+        ? `${fingerprint.slice(0, 4)} ${fingerprint.slice(4, 8)}`.toUpperCase()
+        : fingerprint.toUpperCase()
+      return {
+        scheme: 'http',
+        host: hosts[0],
+        hosts,
+        port,
+        path: '/panel/',
+        name,
+        fingerprint,
+        code,
+        check,
+        fromPair: true,
+      }
+    }
+
+    /**
+     * Accepts:
+     * - Panel URL: http(s)://HOST:PORT/panel/
+     * - Pair link: phonebox://pair?v=1&fp=…&port=1766&c=…&h=192.168.1.10&pc=Office
+     * - Pair page: https://…/pair#v=1&…
+     * - Raw pair query: v=1&fp=…&h=…
+     */
+    function parsePhoneboxLink(raw) {
+      let s = String(raw || '').trim()
+      if (!s) throw new Error('Paste a Phonebox agent or pairing link.')
+      s = s.replace(/^['"<]+/, '').replace(/['">]+$/, '').trim()
+
+      // phonebox://pair?...
+      if (/^phonebox:/i.test(s)) {
+        try {
+          const u = new URL(s)
+          const hostOk = (u.hostname || u.host || '').replace(/:\d+$/, '') === 'pair'
+          if (hostOk) {
+            const q = (u.search || '').replace(/^\?/, '') || (u.hash || '').replace(/^#/, '')
+            const pair = parsePhoneboxPairQuery(q)
+            if (pair) return pair
+          }
+        } catch {
+          /* fall through to regex */
+        }
+        const m = s.match(/^phonebox:\/\/pair\/?\?(.+)$/i) || s.match(/^phonebox:\/\/pair\/?#(.+)$/i)
+        if (m) {
+          const pair = parsePhoneboxPairQuery(m[1])
+          if (pair) return pair
+        }
+        throw new Error('Could not read that phonebox://pair link (need h= and port=).')
+      }
+
+      // https://host/pair#query  or  /phonebox/pair#query
+      try {
+        if (/^https?:\/\//i.test(s)) {
+          const u = new URL(s)
+          const path = u.pathname || ''
+          const isPairPath = path === '/pair' || path === '/pair/' || path.startsWith('/pair/') || path.startsWith('/phonebox/pair')
+          if (isPairPath) {
+            const pair = parsePhoneboxPairQuery((u.hash || '').replace(/^#/, '') || (u.search || '').replace(/^\?/, ''))
+            if (pair) return pair
+          }
+        }
+      } catch {
+        /* fall through */
+      }
+
+      // Raw pairing query / fragment
+      const rawPair = parsePhoneboxPairQuery(s)
+      if (rawPair) return rawPair
+
+      if (!/^https?:\/\//i.test(s)) {
+        if (/^[\w.-]+(:\d+)?(\/|\?|#|$)/.test(s) || /^\[[^\]]+\](:\d+)?(\/|\?|#|$)/.test(s)) {
+          s = 'http://' + s
+        } else {
+          throw new Error('Not a valid link. Use phonebox://pair?… or http://HOST:1766/panel/')
+        }
+      }
+      const u = new URL(s)
+      const host = u.hostname
+      if (!host) throw new Error('Host is required in the link')
+      let port = Number(u.port)
+      if (!port) port = u.protocol === 'https:' ? 443 : 1766
+      let path = u.pathname || '/panel/'
+      if (!path || path === '/') path = '/panel/'
+      // Pair-looking paths without fragment still open the agent panel root
+      if (path === '/pair' || path === '/pair/' || path.startsWith('/pair/')) path = '/panel/'
+      if (!path.endsWith('/')) path += '/'
+      return {
+        scheme: u.protocol === 'https:' ? 'https' : 'http',
+        host,
+        port,
+        path,
+        name: host,
+        fromPair: false,
+      }
+    }
+
+    async function refreshPhonebox() {
+      const data = await api('/api/phonebox/sessions')
+      state.phonebox = Array.isArray(data.sessions) ? data.sessions : []
+      if (data.max) state.maxSessions = Number(data.max) || 50
+      if (state.phoneActive >= state.phonebox.length) state.phoneActive = Math.max(0, state.phonebox.length - 1)
+      if (state.mode === 'phonebox') {
+        syncPhoneSelect()
+        updatePhoneLive()
+      }
+    }
+
+    async function pollPhoneLive() {
+      if (state.mode !== 'phonebox') return
+      try {
+        const data = await api('/api/phonebox/live')
+        state.phoneLive = data.live || {}
+        // Patch badges only — do not rebuild iframes (full PhoneBox desk must stay mounted).
+        if (!patchPhoneLiveStatus()) updatePhoneLive()
+        syncPhoneSelect()
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function syncPhoneSelect() {
+      const select = document.getElementById('session-select')
+      if (!select || state.mode !== 'phonebox') return
+      const shown = state.phonebox.filter((s) => !s.hidden)
+      select.innerHTML = shown.map((s) => {
+        const idx = state.phonebox.findIndex((x) => x.id === s.id)
+        return `<option value="${idx}" ${idx === state.phoneActive ? 'selected' : ''}>${escapeHtml(s.name || `Phonebox ${s.id}`)}</option>`
+      }).join('')
+      const active = activePhoneSession()
+      const live = active ? state.phoneLive[active.id] : null
+      const dot = document.getElementById('session-dot')
+      if (dot) {
+        dot.className = 'dot' + (live && live.ok ? ' live' : '')
+      }
+      const conn = document.getElementById('pb-btn-connect')
+      const disc = document.getElementById('pb-btn-disconnect')
+      if (conn && disc && active) {
+        const on = !!active.enabled
+        conn.hidden = on
+        disc.hidden = !on
+      }
+      const label = document.getElementById('session-count-label')
+      if (label) {
+        const n = state.phonebox.length
+        label.textContent = `${n} Phonebox session${n === 1 ? '' : 's'}`
+      }
+    }
+
+    function fmtGb(n) {
+      if (n == null || !Number.isFinite(Number(n))) return '—'
+      const v = Number(n)
+      return `${v >= 10 ? Math.round(v) : v.toFixed(1)} GB`
+    }
+
+    function fmtBps(n) {
+      if (n == null || !Number.isFinite(Number(n)) || Number(n) <= 0) return '0 B/s'
+      const u = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+      let v = Number(n)
+      let i = 0
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+      return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
+    }
+
+    function fmtUptime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0))
+      const d = Math.floor(s / 86400)
+      const h = Math.floor((s % 86400) / 3600)
+      const m = Math.floor((s % 3600) / 60)
+      if (d > 0) return `${d}d ${h}h`
+      if (h > 0) return `${h}h ${m}m`
+      return `${m}m`
+    }
+
+    function phoneboxEmbedUrl(sessionId) {
+      // Prefer directory URL so FileServer serves index.html without a redirect that can drop ?sid=.
+      return `/phonebox-www/?sid=${encodeURIComponent(String(sessionId))}`
+    }
+
+    function phoneboxLayoutKey() {
+      // Do NOT include phoneActive — switching the dropdown must not remount iframes.
+      return state.phonebox
+        .filter((s) => s && !s.hidden)
+        .map((s) => `${s.id}:${s.enabled ? 1 : 0}:${s.paired || s.hasToken ? 1 : 0}`)
+        .join('|') + `|f=${state.phoneFocusActive ? 1 : 0}`
+    }
+
+    /** Update Live/Error badges / active highlight without remounting PhoneBox iframes. */
+    function patchPhoneLiveStatus() {
+      const liveArea = document.getElementById('phonebox-live-area')
+      if (!liveArea || !liveArea.querySelector('.sessions-stack')) return false
+      if (state._pbLayoutKey !== phoneboxLayoutKey()) return false
+      liveArea.querySelectorAll('[data-pb-id]').forEach((el) => {
+        const id = Number(el.getAttribute('data-pb-id'))
+        const index = Number(el.getAttribute('data-pb-index'))
+        const s = state.phonebox.find((x) => x.id === id)
+        if (!s) return
+        el.classList.toggle('active', index === state.phoneActive)
+        const live = state.phoneLive[id] || {}
+        const paired = !!(s.paired || s.hasToken || live.paired)
+        const badge = !s.enabled ? 'idle' : (live.ok ? 'live' : (live.error ? 'err' : 'idle'))
+        const badgeText = !paired ? 'Unpaired' : (!s.enabled ? 'Idle' : (live.ok ? 'Live' : (live.error ? 'Error' : '…')))
+        const badgeEl = el.querySelector('.session-hd > .badge')
+        if (badgeEl) {
+          badgeEl.className = 'badge ' + badge
+          badgeEl.textContent = badgeText
+        }
+        const errBox = el.querySelector('.pb-frame > .error')
+        if (s.enabled && paired) {
+          if (live.ok === false && live.error) {
+            if (errBox) errBox.textContent = live.error
+            else {
+              const frame = el.querySelector('.pb-frame')
+              if (frame) {
+                const chrome = frame.querySelector('.pb-chrome')
+                const div = document.createElement('div')
+                div.className = 'error'
+                div.style.margin = '0.55rem'
+                div.textContent = live.error
+                if (chrome && chrome.nextSibling) frame.insertBefore(div, chrome.nextSibling)
+                else if (chrome) chrome.after(div)
+                else frame.prepend(div)
+              }
+            }
+          } else if (errBox) {
+            errBox.remove()
+          }
+        }
+      })
+      return true
+    }
+
+    function phoneShownList() {
+      let list = state.phonebox
+        .map((s, index) => ({ s, index }))
+        .filter((x) => x.s && !x.s.hidden)
+      if (state.phoneFocusActive) {
+        const active = activePhoneSession()
+        if (active) list = list.filter((x) => x.s.id === active.id)
+      }
+      return list
+    }
+
+    function phoneboxSessionHTML(s, index) {
+      const live = state.phoneLive[s.id] || {}
+      const url = live.url || phoneboxPanelUrl(s)
+      const paired = !!(s.paired || s.hasToken || live.paired)
+      const badge = !s.enabled ? 'idle' : (live.ok ? 'live' : (live.error ? 'err' : 'idle'))
+      const badgeText = !paired ? 'Unpaired' : (!s.enabled ? 'Idle' : (live.ok ? 'Live' : (live.error ? 'Error' : '…')))
+      const active = index === state.phoneActive
+      const check = s.check ? ` · check ${s.check}` : ''
+      const embed = phoneboxEmbedUrl(s.id)
+      return `
+          <article class="session-block phone ${active ? 'active' : ''}" data-pb-index="${index}" data-pb-id="${s.id}" draggable="true">
+            <div class="session-hd">
+              <h3>${escapeHtml(s.name || `Phonebox ${s.id}`)}</h3>
+              <span class="badge ${badge}">${badgeText}</span>
+              ${paired ? `<span class="badge live">Paired${escapeHtml(check)}</span>` : '<span class="badge err">Need pair link</span>'}
+              <span class="hint" style="font-family:var(--mono);font-size:0.75rem;margin:0">${escapeHtml(url)}</span>
+              <div class="session-actions" data-stop>
+                <button type="button" class="btn" data-pb-action="move-up" title="Move up">↑</button>
+                <button type="button" class="btn" data-pb-action="move-down" title="Move down">↓</button>
+                <button type="button" class="btn" data-pb-action="edit">Edit</button>
+                <button type="button" class="btn" data-pb-action="${s.enabled ? 'disconnect' : 'connect'}">${s.enabled ? 'Disconnect' : 'Connect'}</button>
+                <button type="button" class="btn" data-pb-action="hide">Hide</button>
+              </div>
+            </div>
+            ${!paired ? `<div class="pb-empty">Not paired. Paste a <code style="font-family:var(--mono)">phonebox://pair?…</code> link from the agent (Settings → Pair a phone) and use <strong>Save &amp; Connect</strong> to claim the one-time code.</div>`
+              : (s.enabled ? `
+              <div class="pb-frame">
+                <div class="pb-chrome">
+                  <span>PhoneBox desk · ${escapeHtml(url)}</span>
+                  <button type="button" class="reload" data-pb-action="reload" title="Reload panel">↻</button>
+                </div>
+                ${live.ok === false && live.error ? `<div class="error" style="margin:0.55rem">${escapeHtml(live.error)}</div>` : ''}
+                <iframe title="PhoneBox panel" src="${escapeHtml(embed)}" allow="autoplay"></iframe>
+              </div>` : `<div class="pb-empty">Paired but disconnected — use Connect.</div>`)}
+          </article>`
+    }
+
+    function bindPhoneboxCard(el) {
+      if (!el || el.dataset.bound === '1') return
+      el.dataset.bound = '1'
+      const pick = () => {
+        state.phoneActive = Number(el.getAttribute('data-pb-index'))
+        syncPhoneSelect()
+        if (!patchPhoneLiveStatus()) updatePhoneLive()
+      }
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stop],button,a,iframe')) return
+        pick()
+      })
+      el.querySelectorAll('[data-pb-action]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          const action = btn.getAttribute('data-pb-action')
+          const id = Number(el.getAttribute('data-pb-id'))
+          const index = Number(el.getAttribute('data-pb-index'))
+          if (action === 'move-up') void movePhonebox(index, -1).catch((err) => alert(err.message || String(err)))
+          else if (action === 'move-down') void movePhonebox(index, 1).catch((err) => alert(err.message || String(err)))
+          else if (action === 'hide') void hidePhonebox(id).catch((err) => alert(err.message || String(err)))
+          else if (action === 'edit') { state.phoneActive = index; openPhoneEditModal() }
+          else if (action === 'connect') void connectPhonebox(id).catch((err) => alert(err.message || String(err)))
+          else if (action === 'disconnect') void disconnectPhonebox(id).catch((err) => alert(err.message || String(err)))
+          else if (action === 'reload') {
+            const frame = el.querySelector('iframe')
+            if (frame) frame.src = phoneboxEmbedUrl(id)
+            else void pollPhoneLive().catch(() => {})
+          }
+        })
+      })
+      el.addEventListener('dragstart', (e) => {
+        el.classList.add('dragging')
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', String(el.getAttribute('data-pb-id')))
+      })
+      el.addEventListener('dragend', () => {
+        el.classList.remove('dragging')
+        document.querySelectorAll('.session-block.drag-over').forEach((n) => n.classList.remove('drag-over'))
+      })
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        el.classList.add('drag-over')
+      })
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'))
+      el.addEventListener('drop', (e) => {
+        e.preventDefault()
+        el.classList.remove('drag-over')
+        const fromId = Number(e.dataTransfer.getData('text/plain'))
+        const toId = Number(el.getAttribute('data-pb-id'))
+        if (!fromId || !toId || fromId === toId) return
+        const order = state.phonebox.map((s) => s.id)
+        const from = order.indexOf(fromId)
+        const to = order.indexOf(toId)
+        if (from < 0 || to < 0) return
+        order.splice(from, 1)
+        order.splice(to, 0, fromId)
+        void reorderPhonebox(order, fromId).catch((err) => alert(err.message || String(err)))
+      })
+    }
+
+    function updatePhoneLive() {
+      const liveArea = document.getElementById('phonebox-live-area')
+      if (!liveArea) return
+      const list = phoneShownList()
+      const nextKey = phoneboxLayoutKey()
+      if (!list.length) {
+        state._pbLayoutKey = nextKey
+        liveArea.innerHTML = `
+          <div class="empty">No Phonebox sessions shown.</div>`
+        return
+      }
+
+      // Append-only: keep existing iframes alive when adding another session.
+      const stack = liveArea.querySelector('.sessions-stack')
+      if (stack) {
+        const oldIds = [...stack.querySelectorAll('[data-pb-id]')].map((el) => Number(el.getAttribute('data-pb-id')))
+        const newIds = list.map((x) => x.s.id)
+        const prefixOk = oldIds.length > 0
+          && newIds.length > oldIds.length
+          && oldIds.every((id, i) => id === newIds[i])
+        if (prefixOk) {
+          stack.classList.toggle('has-many', list.length > 1)
+          for (let i = oldIds.length; i < list.length; i++) {
+            stack.insertAdjacentHTML('beforeend', phoneboxSessionHTML(list[i].s, list[i].index))
+          }
+          // Refresh data-pb-index on all cards after append.
+          stack.querySelectorAll('[data-pb-id]').forEach((el) => {
+            const id = Number(el.getAttribute('data-pb-id'))
+            const row = list.find((x) => x.s.id === id)
+            if (row) el.setAttribute('data-pb-index', String(row.index))
+            bindPhoneboxCard(el)
+          })
+          state._pbLayoutKey = nextKey
+          patchPhoneLiveStatus()
+          return
+        }
+      }
+
+      state._pbLayoutKey = nextKey
+      liveArea.innerHTML = `<div class="sessions-stack ${list.length > 1 ? 'has-many' : ''}">${list.map(({ s, index }) => phoneboxSessionHTML(s, index)).join('')}</div>`
+      liveArea.querySelectorAll('[data-pb-index]').forEach((el) => bindPhoneboxCard(el))
+    }
+
+    async function addPhonebox(seed) {
+      if (state.phonebox.length >= state.maxSessions) {
+        alert(`Maximum of ${state.maxSessions} sessions reached.`)
+        return null
+      }
+      const body = seed && typeof seed === 'object' ? seed : {}
+      const data = await api('/api/phonebox/sessions', { method: 'POST', body: JSON.stringify(body) })
+      state.phonebox = data.sessions || state.phonebox
+      if (data.session) {
+        state.phoneActive = state.phonebox.findIndex((s) => s.id === data.session.id)
+      } else {
+        state.phoneActive = Math.max(0, state.phonebox.length - 1)
+      }
+      syncPhoneSelect()
+      updatePhoneLive()
+      return data.session || null
+    }
+
+    async function patchPhonebox(id, patch) {
+      const data = await api(`/api/phonebox/sessions/${id}`, { method: 'PUT', body: JSON.stringify(patch) })
+      state.phonebox = data.sessions || state.phonebox
+      syncPhoneSelect()
+      updatePhoneLive()
+      return data.session
+    }
+
+    async function deletePhonebox(id) {
+      if (!confirm('Delete this Phonebox session permanently?')) return
+      const data = await api(`/api/phonebox/sessions/${id}`, { method: 'DELETE' })
+      state.phonebox = data.sessions || []
+      if (state.phoneActive >= state.phonebox.length) state.phoneActive = Math.max(0, state.phonebox.length - 1)
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function hidePhonebox(id) {
+      const data = await api(`/api/phonebox/sessions/${id}/hide`, { method: 'POST', body: '{}' })
+      state.phonebox = data.sessions || state.phonebox
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function showPhonebox(id) {
+      const data = await api(`/api/phonebox/sessions/${id}/show`, { method: 'POST', body: '{}' })
+      state.phonebox = data.sessions || state.phonebox
+      const idx = state.phonebox.findIndex((s) => s.id === id)
+      if (idx >= 0) state.phoneActive = idx
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function connectPhonebox(id) {
+      const data = await api(`/api/phonebox/sessions/${id}/connect`, { method: 'POST', body: '{}' })
+      state.phonebox = data.sessions || state.phonebox
+      await pollPhoneLive()
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function disconnectPhonebox(id) {
+      const data = await api(`/api/phonebox/sessions/${id}/disconnect`, { method: 'POST', body: '{}' })
+      state.phonebox = data.sessions || state.phonebox
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function reorderPhonebox(order, focusId) {
+      const data = await api('/api/phonebox/sessions', {
+        method: 'PUT',
+        body: JSON.stringify({ order }),
+      })
+      state.phonebox = data.sessions || state.phonebox
+      if (focusId) {
+        const idx = state.phonebox.findIndex((s) => s.id === focusId)
+        if (idx >= 0) state.phoneActive = idx
+      }
+      syncPhoneSelect()
+      updatePhoneLive()
+    }
+
+    async function movePhonebox(index, delta) {
+      const order = state.phonebox.map((s) => s.id)
+      const to = index + delta
+      if (to < 0 || to >= order.length) return
+      const id = order[index]
+      order.splice(index, 1)
+      order.splice(to, 0, id)
+      await reorderPhonebox(order, id)
+    }
+
+    function openPhoneEditModal(isNew) {
+      const s = isNew ? null : activePhoneSession()
+      document.getElementById('pb-edit-title').textContent = isNew || !s ? 'Add Phonebox session' : 'Edit Phonebox session'
+      document.getElementById('pb-edit-link').value = ''
+      document.getElementById('pb-edit-name').value = s ? (s.name || '') : ''
+      document.getElementById('pb-edit-scheme').value = s && s.scheme === 'https' ? 'https' : 'http'
+      document.getElementById('pb-edit-host').value = s ? (s.host || '') : ''
+      document.getElementById('pb-edit-port').value = s ? (s.port || 1766) : 1766
+      const msg = document.getElementById('pb-edit-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      state.pbEditing = true
+      document.getElementById('pb-edit-modal').dataset.isNew = isNew || !s ? '1' : '0'
+      document.getElementById('pb-edit-modal').classList.add('open')
+    }
+
+    function closePhoneEditModal() {
+      state.pbEditing = false
+      document.getElementById('pb-edit-modal').classList.remove('open')
+    }
+
+    function applyPhoneEditLinkField(opts) {
+      const throwOnError = !!(opts && opts.throwOnError)
+      const raw = document.getElementById('pb-edit-link').value
+      if (!String(raw || '').trim()) {
+        if (throwOnError) throw new Error('Paste a Phonebox agent or pairing link.')
+        return null
+      }
+      try {
+        const p = parsePhoneboxLink(raw)
+        document.getElementById('pb-edit-scheme').value = p.scheme
+        document.getElementById('pb-edit-host').value = p.host
+        document.getElementById('pb-edit-port').value = p.port
+        const nameEl = document.getElementById('pb-edit-name')
+        if (p.name && !String(nameEl.value || '').trim()) nameEl.value = p.name
+        const msg = document.getElementById('pb-edit-msg')
+        msg.textContent = p.fromPair
+          ? `Pair link applied → ${p.host}:${p.port}`
+          : 'Filled from link.'
+        msg.className = 'msg ok'
+        return p
+      } catch (e) {
+        const msg = document.getElementById('pb-edit-msg')
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+        if (throwOnError) throw e
+        return null
+      }
+    }
+
+    async function claimPhoneboxPair(payload) {
+      const data = await api('/api/phonebox/claim', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+      state.phonebox = data.sessions || state.phonebox
+      if (data.session) {
+        const idx = state.phonebox.findIndex((s) => s.id === data.session.id)
+        if (idx >= 0) state.phoneActive = idx
+      }
+      syncPhoneSelect()
+      updatePhoneLive()
+      return data
+    }
+
+    async function savePhoneFromModal(andConnect) {
+      const msg = document.getElementById('pb-edit-msg')
+      try {
+        const linkRaw = String(document.getElementById('pb-edit-link').value || '').trim()
+        const parsed = linkRaw ? applyPhoneEditLinkField({ throwOnError: true }) : null
+        const name = document.getElementById('pb-edit-name').value.trim()
+          || (parsed && parsed.name)
+          || 'Phonebox'
+        const host = (parsed && parsed.host) || document.getElementById('pb-edit-host').value.trim()
+        const port = Number((parsed && parsed.port) || document.getElementById('pb-edit-port').value)
+        const isNew = document.getElementById('pb-edit-modal').dataset.isNew === '1'
+        const cur = activePhoneSession()
+
+        // Secure pair (PhoneBox protocol): claim one-time code → store token.
+        if (parsed && parsed.fromPair) {
+          if (!andConnect) {
+            throw new Error('Pair links must use Save & Connect to claim the one-time code.')
+          }
+          const check = parsed.check || ''
+          if (check && !confirm(`Pair with “${parsed.name || name}”?\n\nHosts: ${(parsed.hosts || [host]).join(', ')}\nPort: ${port}\n\nConfirm code (must match Settings):\n${check}`)) {
+            return
+          }
+          const claimBody = {
+            link: linkRaw,
+            name,
+            host,
+            port,
+          }
+          // Only re-pair into an existing slot when editing that session — never when Add.
+          if (!isNew && cur) claimBody.sessionId = cur.id
+          const data = await claimPhoneboxPair(claimBody)
+          closePhoneEditModal()
+          setUpdateStatus(`Paired securely${data.check ? ` · check ${data.check}` : ''} → ${host}:${port}`, 'ok')
+          return
+        }
+
+        const scheme = (parsed && parsed.scheme)
+          || (document.getElementById('pb-edit-scheme').value === 'https' ? 'https' : 'http')
+        const path = (parsed && parsed.path) || '/panel/'
+        if (!host) throw new Error('Host is required — paste a phonebox://pair link or type a host')
+        if (!Number.isFinite(port) || port < 1 || port > 65535) throw new Error('Port must be 1–65535')
+        let session
+        if (isNew) {
+          session = await addPhonebox({ name, scheme, host, port, path })
+        } else {
+          if (!cur) throw new Error('No session selected')
+          session = await patchPhonebox(cur.id, { name, scheme, host, port, path })
+        }
+        if (andConnect && session) {
+          if (!session.hasToken && !session.paired) {
+            throw new Error('Not paired yet — paste a phonebox://pair link from the agent and Save & Connect.')
+          }
+          await connectPhonebox(session.id)
+        }
+        closePhoneEditModal()
+        setUpdateStatus(andConnect ? 'Phonebox session saved & connected.' : 'Phonebox session saved.', 'ok')
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function openPhonePasteModal() {
+      document.getElementById('pb-paste-url').value = ''
+      const msg = document.getElementById('pb-paste-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      state.pbPasting = true
+      document.getElementById('pb-paste-modal').classList.add('open')
+    }
+
+    function closePhonePasteModal() {
+      state.pbPasting = false
+      document.getElementById('pb-paste-modal').classList.remove('open')
+    }
+
+    async function applyPhonePaste(andConnect) {
+      const msg = document.getElementById('pb-paste-msg')
+      try {
+        const raw = document.getElementById('pb-paste-url').value
+        const p = parsePhoneboxLink(raw)
+        const cur = activePhoneSession()
+        if (p.fromPair) {
+          if (!andConnect) {
+            throw new Error('Pair links must use Connect to claim the one-time code.')
+          }
+          const check = p.check || ''
+          if (check && !confirm(`Pair with “${p.name || p.host}”?\n\nHosts: ${(p.hosts || [p.host]).join(', ')}\nPort: ${p.port}\n\nConfirm code (must match Settings):\n${check}`)) {
+            return
+          }
+          // Paste always adds/upserts by fingerprint — never overwrite the active session slot.
+          const data = await claimPhoneboxPair({
+            link: raw,
+            name: p.name || p.host,
+            host: p.host,
+            port: p.port,
+          })
+          closePhonePasteModal()
+          setUpdateStatus(`Paired securely${data.check ? ` · check ${data.check}` : ''} → ${p.host}:${p.port}`, 'ok')
+          return
+        }
+        const body = {
+          name: p.name || p.host,
+          scheme: p.scheme,
+          host: p.host,
+          port: p.port,
+          path: p.path || '/panel/',
+        }
+        // Paste creates a new session; use Edit to change the current one.
+        const session = await addPhonebox(body)
+        if (andConnect && session) {
+          if (!session.hasToken && !session.paired) {
+            throw new Error('Not paired — use a phonebox://pair link so the secure code can be claimed.')
+          }
+          await connectPhonebox(session.id)
+        }
+        closePhonePasteModal()
+        setUpdateStatus(`Applied panel URL → ${p.host}:${p.port}`, 'ok')
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function openPhoneShowPicker() {
+      const hidden = state.phonebox.filter((s) => s && s.hidden)
+      const list = document.getElementById('pb-show-list')
+      const msg = document.getElementById('pb-show-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      if (!hidden.length) {
+        list.innerHTML = `<p class="hint" style="margin:0">No hidden registered Phonebox sessions.</p>`
+      } else {
+        list.innerHTML = hidden.map((s) => `
+          <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;justify-content:space-between;padding:0.35rem 0;border-bottom:1px solid var(--border)">
+            <div style="min-width:0">
+              <strong>${escapeHtml(s.name || `Phonebox ${s.id}`)}</strong>
+              <div class="hint" style="margin:0.15rem 0 0;font-family:var(--mono);font-size:0.78rem">
+                ${escapeHtml(phoneboxPanelUrl(s))}
+              </div>
+            </div>
+            <button type="button" class="btn primary" data-pb-show-id="${s.id}">Show</button>
+          </div>
+        `).join('')
+        list.querySelectorAll('[data-pb-show-id]').forEach((btn) => {
+          btn.onclick = () => {
+            const id = Number(btn.getAttribute('data-pb-show-id'))
+            void showPhonebox(id)
+              .then(() => {
+                closePhoneShowPicker()
+                setUpdateStatus('Phonebox session shown.', 'ok')
+              })
+              .catch((e) => {
+                msg.textContent = e.message || String(e)
+                msg.className = 'msg err'
+              })
+          }
+        })
+      }
+      state.pbShowingPicker = true
+      document.getElementById('pb-show-modal').classList.add('open')
+    }
+
+    function closePhoneShowPicker() {
+      state.pbShowingPicker = false
+      document.getElementById('pb-show-modal').classList.remove('open')
+    }
+
+    async function setMode(mode, persist = true) {
+      state.mode = mode === 'phonebox' ? 'phonebox' : 'gauges'
+      const isG = state.mode === 'gauges'
+      document.querySelectorAll('.rail-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === state.mode)
+      })
+      document.getElementById('menubar-gauges').hidden = !isG
+      document.getElementById('menubar-phonebox').hidden = isG
+      document.getElementById('panel-gauges').hidden = !isG
+      document.getElementById('panel-phonebox').hidden = isG
+      const product = document.getElementById('title-product')
+      if (product) product.textContent = isG ? 'System Gauges' : 'Phonebox'
+      const tag = document.getElementById('mode-tag')
+      if (tag) {
+        tag.textContent = isG ? 'Gauges' : 'Phonebox'
+        tag.className = 'mode-tag ' + (isG ? 'gauges' : 'phone')
+      }
+      const refresh = document.getElementById('refresh-label')
+      if (refresh) refresh.hidden = !isG
+      const addBtn = document.getElementById('btn-toolbar-add')
+      if (addBtn) {
+        addBtn.className = 'btn ' + (isG ? 'primary' : 'phone')
+        addBtn.textContent = isG ? '+ Add session' : '+ Add Phonebox session'
+      }
+      closeAllMenus()
+      if (isG) {
+        await refreshSessions()
+        updateLive()
+      } else {
+        await refreshPhonebox()
+        await pollPhoneLive()
+      }
+      void loadVersion()
+      if (persist) {
+        try {
+          await api('/api/mode', { method: 'PUT', body: JSON.stringify({ mode: state.mode }) })
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    function bindPhoneboxToolbar() {
+      const withClose = (fn) => () => {
+        closeAllMenus()
+        fn()
+      }
+      document.getElementById('pb-btn-add-session').onclick = withClose(() => openPhoneEditModal(true))
+      document.getElementById('pb-btn-edit-add-session').onclick = withClose(() => openPhoneEditModal(true))
+      document.getElementById('pb-add-inline').onclick = () => openPhoneEditModal(true)
+      document.getElementById('pb-btn-show-session').onclick = withClose(() => openPhoneShowPicker())
+      document.getElementById('pb-btn-hide-session').onclick = withClose(() => {
+        const s = activePhoneSession()
+        if (!s || s.hidden) return
+        void hidePhonebox(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('pb-btn-remove-session').onclick = withClose(() => {
+        const s = activePhoneSession()
+        if (!s) return
+        void deletePhonebox(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('pb-btn-edit-delete-session').onclick = withClose(() => {
+        const s = activePhoneSession()
+        if (!s) return
+        void deletePhonebox(s.id).catch((e) => alert(e.message || String(e)))
+      })
+      document.getElementById('pb-btn-quit').onclick = withClose(() => {
+        void api('/api/quit', { method: 'POST', body: '{}' }).catch(() => window.close())
+      })
+      document.getElementById('pb-btn-paste-link').onclick = withClose(() => openPhonePasteModal())
+      document.getElementById('pb-btn-edit').onclick = withClose(() => openPhoneEditModal(false))
+      document.getElementById('pb-btn-connect').onclick = withClose(async () => {
+        const s = activePhoneSession()
+        if (!s) return
+        try { await connectPhonebox(s.id) } catch (e) { alert(e.message || String(e)) }
+      })
+      document.getElementById('pb-btn-disconnect').onclick = withClose(async () => {
+        const s = activePhoneSession()
+        if (!s) return
+        try { await disconnectPhonebox(s.id) } catch (e) { alert(e.message || String(e)) }
+      })
+      document.getElementById('pb-btn-reload').onclick = withClose(() => {
+        document.querySelectorAll('#phonebox-live-area iframe').forEach((frame) => {
+          frame.src = frame.src
+        })
+      })
+      document.getElementById('pb-btn-focus-active').onclick = withClose(() => {
+        state.phoneFocusActive = !state.phoneFocusActive
+        updatePhoneLive()
+      })
+      document.getElementById('pb-btn-open-browser').onclick = withClose(() => {
+        const s = activePhoneSession()
+        if (!s) return
+        window.open(phoneboxPanelUrl(s), '_blank', 'noopener')
+      })
+      document.getElementById('pb-btn-update-check').onclick = withClose(() => { void checkPanelUpdate() })
+      document.getElementById('pb-btn-update-download').onclick = withClose(() => { void downloadPanelUpdate() })
+      document.getElementById('pb-btn-update-settings').onclick = withClose(() => { void openUpdateSettings() })
+
+      document.getElementById('pb-edit-cancel').onclick = () => closePhoneEditModal()
+      document.getElementById('pb-edit-save').onclick = () => { void savePhoneFromModal(false) }
+      document.getElementById('pb-edit-save-connect').onclick = () => { void savePhoneFromModal(true) }
+      document.getElementById('pb-edit-link').addEventListener('change', () => applyPhoneEditLinkField())
+      document.getElementById('pb-edit-link').addEventListener('paste', () => setTimeout(() => applyPhoneEditLinkField(), 0))
+      document.getElementById('pb-edit-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closePhoneEditModal()
+      })
+      document.getElementById('pb-paste-cancel').onclick = () => closePhonePasteModal()
+      document.getElementById('pb-paste-apply').onclick = () => { void applyPhonePaste(false) }
+      document.getElementById('pb-paste-connect').onclick = () => { void applyPhonePaste(true) }
+      document.getElementById('pb-paste-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closePhonePasteModal()
+      })
+      document.getElementById('pb-show-cancel').onclick = () => closePhoneShowPicker()
+      document.getElementById('pb-show-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closePhoneShowPicker()
+      })
+
+      document.querySelectorAll('.rail-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          void setMode(btn.dataset.mode)
+        })
+      })
+
+      const toolbarAdd = document.getElementById('btn-toolbar-add')
+      if (toolbarAdd) {
+        toolbarAdd.onclick = () => {
+          if (state.mode === 'phonebox') openPhoneEditModal(true)
+          else void addSession().catch((e) => alert(e.message || String(e)))
+        }
+      }
+
+      const select = document.getElementById('session-select')
+      if (select) {
+        const prev = select.onchange
+        select.onchange = (e) => {
+          if (state.mode === 'phonebox') {
+            state.phoneActive = Number(e.target.value) || 0
+            syncPhoneSelect()
+            if (!patchPhoneLiveStatus()) updatePhoneLive()
+            return
+          }
+          if (typeof prev === 'function') prev.call(select, e)
+        }
+      }
+    }
+
+    async function boot() {
+      bindToolbar()
+      bindPhoneboxToolbar()
+      setAutoRefresh(true)
+      await loadVersion()
+      let mode = 'gauges'
+      try {
+        const m = await api('/api/mode')
+        if (m && m.mode === 'phonebox') mode = 'phonebox'
+      } catch {
+        /* ignore */
+      }
+      await setMode(mode, false)
+      setInterval(() => {
+        if (state.mode === 'gauges') void pollLive()
+        else void pollPhoneLive()
+      }, 1500)
+      setInterval(() => {
+        if (state.editing || state.pasting || state.updatingSettings || state.showingPicker || state.pbEditing || state.pbPasting || state.pbShowingPicker) return
+        if (state.mode === 'gauges') {
+          if (!state.autoRefresh) return
+          void refreshSessions()
+        } else {
+          void refreshPhonebox()
+        }
+      }, 8000)
+    }
+    boot().catch((e) => {
+      const el = document.getElementById('live-area')
+      if (el) el.innerHTML = `<div class="error">${escapeHtml(e.message || String(e))}</div>`
+    })
+  </script>
+</body>
+</html>

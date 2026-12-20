@@ -1,0 +1,7 @@
+*.exe
+*.tmp.exe
+sessions.json
+phonebox-sessions.json
+panel-settings.json
+apply-panel-update.bat
+phonebox-www/

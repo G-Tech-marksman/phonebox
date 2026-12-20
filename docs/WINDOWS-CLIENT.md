@@ -9,26 +9,24 @@ This fork ships **two** Windows desktop programs. They are not interchangeable:
 
 Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
 
-## Download (v0.9.29-gtech.44)
+## Download
 
 ### Agent (on the PC being monitored)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBoxAgent-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.44/PhoneBoxAgent-0.9.29-gtech.44-win-x64.exe) | Portable agent EXE |
-| [PhoneBoxAgent-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.44/PhoneBoxAgent-0.9.29-gtech.44-win-x64.zip) | Agent + third-party notices (**use this for Updates / setup.ps1**) |
+| [PhoneBoxAgent.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe) | Stable portable agent EXE |
+| Versioned `PhoneBoxAgent-…-win-x64.zip` on release tags | Agent + third-party notices / LibreHardwareMonitor |
 | `PhoneBox-…-win-x64-setup.exe` | Per-user Inno setup (from `release-windows-fork`) |
-
-**gtech.44:** Settings › Wi-Fi **Add to pairing link** saves hosts into the QR/`h=` list immediately; Pair auto-saves first. Still offers LAN + working `vpn.g-tech.tech` when advertise list is empty (gtech.43).
 
 ### Panel / monitor client (Windows desk UI — like the APK)
 
 | Artifact | Use |
 |---|---|
-| [PhoneBoxPanel-…-win-x64.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.44/PhoneBoxPanel-0.9.29-gtech.44-win-x64.exe) | Portable panel client (WebView2) |
-| [PhoneBoxPanel-…-win-x64.zip](https://github.com/G-Tech-marksman/phonebox/releases/download/v0.9.29-gtech.44/PhoneBoxPanel-0.9.29-gtech.44-win-x64.zip) | Same panel + sibling `www` folder |
+| [PhoneBoxPanel.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe) | Stable portable panel (Go WebView2; windows-panel-v1.0.22 UX) |
+| [PhoneBoxPanel.version](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.version) | Updater channel version string |
 
-Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.44
+**gtech.66+:** Panel is a single WebView2 + local HTTP app (rail, Session menus, pair+claim, agent proxy) — port of gtech-it `windows-panel-v1.0.22` with PhoneBox branding. Source: `client/windows-panel/`.
 
 Android APK (canonical **gtech.19**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
@@ -66,8 +64,8 @@ Optional PowerShell (agent):
 ## Install the Windows panel (monitor client)
 
 1. Install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have Edge/WebView2.
-2. Download **PhoneBoxPanel-…-win-x64.exe** (or the zip) and run it.
-3. On first launch, use **File → Connect / Pair…** (or the dialog that opens automatically).
+2. Download **[PhoneBoxPanel.exe](https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe)** and run it (portable — no installer).
+3. Stay on the **Phonebox** rail. Use **Session → Add** / paste a `phonebox://pair?…` link → confirm the check code → **Save & Connect**.
 
 ## Pair / connect the panel (host + port from anywhere)
 
@@ -77,7 +75,7 @@ Same claim protocol as Android — not limited to local discovery or QR:
 2. Optionally add a VPN/DDNS/public name under **Remote hosts to advertise**.
 3. Open **Pair a phone over Wi-Fi** and note the **fingerprint**, **one-time code**, and/or copy the **phonebox://pair** link.
 4. On the **panel** PC (can be another machine on LAN, VPN, or reachable public host):
-   - **Paste** the pair link, **and/or**
+   - **Paste** the pair link (Session / File paste), **and/or**
    - Type **Host** (LAN IP, Tailscale/`100.x`, or public hostname) + **Port** (`1766`) + **Fingerprint** + **one-time code**.
    - If you paste a link *and* type a host/port, the typed host/port **override** the addresses in the link (so you can retarget a LAN QR to a VPN/public host).
 5. Confirm the short check code matches Settings, then **Connect**.

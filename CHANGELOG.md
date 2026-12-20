@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.66 — 2026-12-20
+
+**Windows Panel rewritten to match gtech-it windows-panel-v1.0.22 UX**
+- Replaced the WinForms multi-WebView Panel with the Go + single WebView2 + local HTTP architecture from [windows-panel-v1.0.22](https://github.com/G-Tech-marksman/gtech-it/releases/tag/windows-panel-v1.0.22).
+- Phonebox left rail, **File / Session / View / Update** menus, pair+claim, agent proxy, multi-session add/upsert/show/hide restored as in that release.
+- Branded **PhoneBox Panel** (not Monitor); updater targets stable `downloads/PhoneBoxPanel.exe` (+ `.version`); sessions cleared on apply.
+- Build: `client/windows-panel/build-windows.sh` (cross-compile from Linux). Packaging script uses this path instead of `client/PhoneBox.Panel`.
+
 ## 0.9.29-gtech.57 — 2026-12-20
 
 **Home widgets APK channel + LibreHardwareMonitor bundled**

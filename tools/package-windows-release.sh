@@ -42,17 +42,15 @@ echo "  $OUT/PhoneBoxAgent-$VER-win-x64.exe"
 echo "  $OUT/PhoneBoxAgent-$VER-win-x64.zip"
 echo "  $OUT/LibreHardwareMonitor.zip"
 
-echo "==> Publish Windows panel (monitor client) WinExe $VER"
-dotnet publish "$root/client/PhoneBox.Panel" -c Release \
-  -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableWindowsTargeting=true -p:Version="$VER" -o "$PANEL_OUT" --nologo
-
+echo "==> Publish Windows panel (Go WebView2 + local HTTP; windows-panel-v1.0.22 UX) $VER"
+mkdir -p "$PANEL_OUT"
+# Stamp VERSION for the embedded panel title / updater channel.
+printf '%s\n' "$VER" > "$root/client/windows-panel/VERSION"
+"$root/client/windows-panel/build-windows.sh" "$PANEL_OUT/PhoneBoxPanel.exe"
 panel_exe="$PANEL_OUT/PhoneBoxPanel.exe"
 [[ -f "$panel_exe" ]] || { echo "missing $panel_exe" >&2; exit 1; }
-# Bundle www next to the portable EXE in the zip; single-file also embeds Content extract.
 cp -f "$panel_exe" "$OUT/PhoneBoxPanel-$VER-win-x64.exe"
-(cd "$PANEL_OUT" && zip -qr "$OUT/PhoneBoxPanel-$VER-win-x64.zip" .)
+(cd "$PANEL_OUT" && zip -qr "$OUT/PhoneBoxPanel-$VER-win-x64.zip" PhoneBoxPanel.exe)
 echo "  $OUT/PhoneBoxPanel-$VER-win-x64.exe"
 echo "  $OUT/PhoneBoxPanel-$VER-win-x64.zip"
 
