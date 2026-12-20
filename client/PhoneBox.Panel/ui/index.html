@@ -625,8 +625,8 @@
     .pb-frame {
       position: relative;
       border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
-      background: #0b0e12; min-height: 88px; height: min(55vh, 560px);
-      display: grid; grid-template-rows: auto 1fr auto;
+      background: #0b0e12; min-height: 100px; height: min(50vh, 520px);
+      display: grid; grid-template-rows: auto 1fr;
     }
     .pb-chrome {
       display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.65rem;
@@ -637,43 +637,36 @@
       margin-inline-start: auto; border: 0; background: transparent; color: var(--fg);
       cursor: pointer; font-size: 1rem;
     }
-    .pb-chrome .pb-size-btns {
-      display: inline-flex; gap: 0.2rem; margin-inline-start: 0.35rem;
-    }
-    .pb-chrome .pb-size-btns button {
-      border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--fg);
-      border-radius: 6px; padding: 0.12rem 0.4rem; font-size: 0.68rem; font-weight: 650;
-      cursor: pointer; line-height: 1.2;
-    }
-    .pb-chrome .pb-size-btns button:hover {
-      border-color: color-mix(in srgb, var(--phone) 55%, var(--border));
-      background: color-mix(in srgb, var(--phone) 18%, transparent);
-    }
     .pb-frame iframe {
       width: 100%; height: 100%; min-height: 0; border: 0; background: #0b0e12;
     }
+    .pb-frame.resizing iframe {
+      pointer-events: none;
+    }
+    /* Thin bottom edge — no presets, no chrome; drag = 1:1 height */
     .pb-resize {
-      display: flex; align-items: center; justify-content: center; gap: 0.55rem;
-      height: 22px; cursor: ns-resize; user-select: none; touch-action: none;
-      background: rgba(0, 0, 0, 0.5); border-top: 1px solid var(--border);
-      color: var(--muted); font-size: 0.68rem; letter-spacing: 0.04em;
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: 12px; cursor: ns-resize; touch-action: none; z-index: 4;
+      background: transparent;
     }
-    .pb-resize:hover, .pb-resize.dragging {
-      background: color-mix(in srgb, var(--phone) 28%, rgba(0, 0, 0, 0.45));
-      color: var(--fg);
+    .pb-resize::after {
+      content: '';
+      position: absolute; left: 50%; bottom: 4px;
+      width: 40px; height: 3px; border-radius: 99px;
+      transform: translateX(-50%);
+      background: color-mix(in srgb, var(--fg) 28%, transparent);
+      transition: background 0.12s ease, width 0.12s ease;
     }
-    .pb-resize-grip {
-      width: 2.8rem; height: 4px; border-radius: 99px;
-      background: currentColor; opacity: 0.6;
-    }
-    .pb-resize-label {
-      font-family: var(--mono); font-size: 0.68rem; opacity: 0.9;
-      min-width: 3.6rem; text-align: center;
+    .pb-frame:hover .pb-resize::after,
+    .pb-resize:hover::after,
+    .pb-resize.dragging::after {
+      width: 56px;
+      background: color-mix(in srgb, var(--phone) 70%, var(--fg));
     }
     .session-block.phone.resizing {
       cursor: ns-resize;
+      user-select: none;
     }
-    /* Gauges session body: optional vertical resize of the gauges region */
     .session-block .gauges-wrap {
       position: relative;
       min-height: 4rem;
@@ -846,7 +839,7 @@
         <div id="live-area"></div>
       </section>
       <section class="panel mode-phonebox" id="panel-phonebox" hidden>
-        <p class="hint">Phonebox mode uses <strong>File / Session / View / Update</strong>. Pair with a <code style="font-family:var(--mono);font-size:0.78rem">phonebox://pair?…</code> link — desk widgets load here (proxied, port <strong>1766</strong>). Resize with the bottom bar (wide range) or <strong>S / M / L / XL</strong> — height is remembered.</p>
+        <p class="hint">Phonebox mode uses <strong>File / Session / View / Update</strong>. Pair with a <code style="font-family:var(--mono);font-size:0.78rem">phonebox://pair?…</code> link — desk widgets load here (proxied, port <strong>1766</strong>). Drag the bottom edge of a session to resize.</p>
         <div id="phonebox-live-area"></div>
         <div class="add-session-panel">
           <p class="hint">Add a Phonebox agent session (name, scheme, host, port).</p>
@@ -2561,32 +2554,20 @@
               <div class="pb-frame" data-pb-frame="${s.id}" style="${phoneboxFrameHeightStyle(s.id)}">
                 <div class="pb-chrome">
                   <span>PhoneBox desk · ${escapeHtml(url)}</span>
-                  <span class="pb-size-btns" data-stop>
-                    <button type="button" data-pb-size="S" title="Small (~160px)">S</button>
-                    <button type="button" data-pb-size="M" title="Medium (~360px)">M</button>
-                    <button type="button" data-pb-size="L" title="Large (~640px)">L</button>
-                    <button type="button" data-pb-size="XL" title="Extra large (~90vh)">XL</button>
-                  </span>
                   <button type="button" class="reload" data-pb-action="reload" title="Reload panel">↻</button>
                 </div>
                 ${live.ok === false && live.error ? `<div class="error" style="margin:0.55rem">${escapeHtml(live.error)}</div>` : ''}
                 <iframe title="PhoneBox panel" src="${escapeHtml(embed)}" allow="autoplay"></iframe>
-                <div class="pb-resize" data-stop data-pb-resize="${s.id}" title="Drag up/down to resize · double-click cycles S→M→L→XL" role="separator" aria-orientation="horizontal" aria-label="Resize session">
-                  <span class="pb-resize-grip" aria-hidden="true"></span>
-                  <span class="pb-resize-label">drag</span>
-                  <span class="pb-resize-grip" aria-hidden="true"></span>
-                </div>
+                <div class="pb-resize" data-stop data-pb-resize="${s.id}" title="Drag to resize" role="separator" aria-orientation="horizontal" aria-label="Resize session"></div>
               </div>` : `<div class="pb-empty">Paired but disconnected — use Connect.</div>`)}
           </article>`
     }
 
-    const PB_HEIGHTS_KEY = 'phonebox-panel-session-heights-v2'
-    const PB_HEIGHT_MIN = 88
-    const PB_SIZE_PRESETS = { S: 160, M: 360, L: 640, XL: 0 /* filled from viewport */ }
-    const PB_SIZE_CYCLE = ['S', 'M', 'L', 'XL']
+    const PB_HEIGHTS_KEY = 'phonebox-panel-session-heights-v3'
+    const PB_HEIGHT_MIN = 100
 
     function pbHeightMax() {
-      return Math.max(1200, Math.round((window.innerHeight || 900) * 1.85))
+      return Math.max(900, Math.round((window.innerHeight || 900) * 0.95))
     }
 
     function loadPhoneboxHeights() {
@@ -2611,27 +2592,11 @@
       return Math.min(pbHeightMax(), Math.max(PB_HEIGHT_MIN, Math.round(n)))
     }
 
-    function phoneboxPresetHeight(key) {
-      if (key === 'XL') return clampPhoneboxHeight((window.innerHeight || 900) * 0.92)
-      return clampPhoneboxHeight(PB_SIZE_PRESETS[key] || PB_SIZE_PRESETS.M)
-    }
-
     function phoneboxFrameHeightStyle(id) {
       const map = loadPhoneboxHeights()
       const n = Number(map[String(id)])
       if (!Number.isFinite(n) || n < PB_HEIGHT_MIN) return ''
-      const clamped = clampPhoneboxHeight(n)
-      return `height:${clamped}px;min-height:${PB_HEIGHT_MIN}px`
-    }
-
-    function applyPhoneboxFrameHeight(frame, px, id) {
-      const next = clampPhoneboxHeight(px)
-      frame.style.height = `${next}px`
-      frame.style.minHeight = `${PB_HEIGHT_MIN}px`
-      const label = frame.querySelector('.pb-resize-label')
-      if (label) label.textContent = `${next}px`
-      if (id > 0) savePhoneboxHeight(id, next)
-      return next
+      return `height:${clampPhoneboxHeight(n)}px`
     }
 
     function bindPhoneboxResize(el) {
@@ -2640,68 +2605,77 @@
       if (!handle || !frame || handle.dataset.resizeBound === '1') return
       handle.dataset.resizeBound = '1'
       const id = Number(handle.getAttribute('data-pb-resize') || el.getAttribute('data-pb-id'))
-      const label = handle.querySelector('.pb-resize-label')
-      if (label) label.textContent = `${Math.round(frame.getBoundingClientRect().height)}px`
-
-      frame.querySelectorAll('[data-pb-size]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          const key = btn.getAttribute('data-pb-size')
-          applyPhoneboxFrameHeight(frame, phoneboxPresetHeight(key), id)
-        })
-      })
 
       let startY = 0
       let startH = 0
-      const DRAG_GAIN = 1.65 // easier to reach small/large without long drags
-      const onMove = (e) => {
-        const y = e.touches ? e.touches[0].clientY : e.clientY
-        const delta = (y - startY) * DRAG_GAIN
-        if (e.cancelable) e.preventDefault()
-        applyPhoneboxFrameHeight(frame, startH + delta, 0)
+      let latestY = 0
+      let raf = 0
+      let activePointer = null
+
+      const flush = () => {
+        raf = 0
+        const next = clampPhoneboxHeight(startH + (latestY - startY))
+        frame.style.height = `${next}px`
       }
+
+      const onMove = (e) => {
+        if (activePointer != null && e.pointerId != null && e.pointerId !== activePointer) return
+        latestY = e.clientY != null ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : latestY)
+        if (e.cancelable) e.preventDefault()
+        if (!raf) raf = requestAnimationFrame(flush)
+      }
+
       const onUp = (e) => {
+        if (activePointer != null && e.pointerId != null && e.pointerId !== activePointer) return
+        try {
+          if (activePointer != null && handle.releasePointerCapture) {
+            handle.releasePointerCapture(activePointer)
+          }
+        } catch { /* ignore */ }
+        activePointer = null
         handle.classList.remove('dragging')
+        frame.classList.remove('resizing')
         el.classList.remove('resizing')
         el.draggable = true
-        window.removeEventListener('pointermove', onMove)
-        window.removeEventListener('pointerup', onUp)
-        window.removeEventListener('pointercancel', onUp)
+        handle.removeEventListener('pointermove', onMove)
+        handle.removeEventListener('pointerup', onUp)
+        handle.removeEventListener('pointercancel', onUp)
         window.removeEventListener('touchmove', onMove)
         window.removeEventListener('touchend', onUp)
-        const h = frame.getBoundingClientRect().height
-        if (id > 0) applyPhoneboxFrameHeight(frame, h, id)
+        if (raf) { cancelAnimationFrame(raf); raf = 0 }
+        flush()
+        const h = clampPhoneboxHeight(frame.getBoundingClientRect().height)
+        frame.style.height = `${h}px`
+        if (id > 0) savePhoneboxHeight(id, h)
         if (e && e.preventDefault) e.preventDefault()
       }
+
       const onDown = (e) => {
+        // Only primary button / touch
+        if (e.button != null && e.button !== 0) return
         e.preventDefault()
         e.stopPropagation()
-        startY = e.touches ? e.touches[0].clientY : e.clientY
+        startY = e.clientY != null ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0)
+        latestY = startY
         startH = frame.getBoundingClientRect().height
         handle.classList.add('dragging')
+        frame.classList.add('resizing')
         el.classList.add('resizing')
         el.draggable = false
-        window.addEventListener('pointermove', onMove)
-        window.addEventListener('pointerup', onUp)
-        window.addEventListener('pointercancel', onUp)
-        window.addEventListener('touchmove', onMove, { passive: false })
-        window.addEventListener('touchend', onUp)
+        if (e.pointerId != null && handle.setPointerCapture) {
+          activePointer = e.pointerId
+          try { handle.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+          handle.addEventListener('pointermove', onMove)
+          handle.addEventListener('pointerup', onUp)
+          handle.addEventListener('pointercancel', onUp)
+        } else {
+          window.addEventListener('touchmove', onMove, { passive: false })
+          window.addEventListener('touchend', onUp)
+        }
       }
+
       handle.addEventListener('pointerdown', onDown)
       handle.addEventListener('touchstart', onDown, { passive: false })
-      handle.addEventListener('dblclick', (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        const h = frame.getBoundingClientRect().height
-        let idx = 0
-        if (h < 260) idx = 1
-        else if (h < 500) idx = 2
-        else if (h < 780) idx = 3
-        else idx = 0
-        applyPhoneboxFrameHeight(frame, phoneboxPresetHeight(PB_SIZE_CYCLE[idx]), id)
-      })
-      // Prevent card reorder drag when starting from the resize grip.
       handle.addEventListener('dragstart', (e) => e.preventDefault())
     }
 
