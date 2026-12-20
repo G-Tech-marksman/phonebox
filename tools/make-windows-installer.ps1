@@ -11,7 +11,8 @@
 param(
     [Parameter(Mandatory)][string]$Exe,
     [Parameter(Mandatory)][string]$Version,
-    [string]$OutDir = 'dist'
+    [string]$OutDir = 'dist',
+    [string]$LhmDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -29,13 +30,26 @@ if (-not (Test-Path -LiteralPath $notices)) { throw "THIRD-PARTY-NOTICES.txt is 
 # The only loose DLL next to the self-contained single-file agent is aspnetcorev2_inprocess.dll, the ASP.NET Core module for
 # hosting under IIS; the agent runs on Kestrel and never loads it, which test-windows-installer.ps1 shows by running the
 # installed copy without it. Any other DLL would be something the agent needs: stop here instead of leaving it out.
+# LibreHardwareMonitor lives in its own subfolder and is passed via -LhmDir / SourceLhmDir.
 $loose = Get-ChildItem -LiteralPath (Split-Path $exePath) -Filter *.dll -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne 'aspnetcorev2_inprocess.dll' }
 if ($loose) { throw "Native libraries next to $exePath ($($loose.Name -join ', ')): add them to [Files] in packaging\windows\PhoneBox.iss." }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $out = (Resolve-Path -LiteralPath $OutDir).Path
 
-& $iscc "/DAppVersion=$Version" "/DSourceExe=$exePath" "/DSourceNotices=$notices" "/DOutDir=$out" /Qp (Join-Path $root 'packaging\windows\PhoneBox.iss')
+$isccArgs = @("/DAppVersion=$Version", "/DSourceExe=$exePath", "/DSourceNotices=$notices", "/DOutDir=$out")
+if (-not $LhmDir) {
+    $beside = Join-Path (Split-Path $exePath) 'LibreHardwareMonitor'
+    if (Test-Path -LiteralPath (Join-Path $beside 'LibreHardwareMonitor.exe')) { $LhmDir = $beside }
+}
+if ($LhmDir) {
+    if (-not (Test-Path -LiteralPath (Join-Path $LhmDir 'LibreHardwareMonitor.exe'))) {
+        throw "LibreHardwareMonitor.exe missing under $LhmDir"
+    }
+    $isccArgs += "/DSourceLhmDir=$((Resolve-Path -LiteralPath $LhmDir).Path)"
+}
+$isccArgs += @('/Qp', (Join-Path $root 'packaging\windows\PhoneBox.iss'))
+& $iscc @isccArgs
 if ($LASTEXITCODE) { throw "Inno Setup failed ($LASTEXITCODE)" }
 
 $setup = Join-Path $out "PhoneBox-$Version-win-x64-setup.exe"

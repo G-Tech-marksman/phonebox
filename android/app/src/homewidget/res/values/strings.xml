@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_widget_label">PhoneBox</string>
+    <string name="home_widget_description">Live PhoneBox panels — system, AI quotas, sessions, music and more. Choose what to show; resize freely.</string>
+</resources>

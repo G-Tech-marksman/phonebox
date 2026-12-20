@@ -601,9 +601,9 @@ nav a.on::before { color: var(--accent); }
             <div class="canvas-wrap"><div class="phone"><div class="canvas" id="canvas"></div><div class="preview" id="previewBox" hidden></div></div></div>
           </div>
           <p id="lhmHelp" class="hint" hidden>
-            <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases" target="_blank" rel="noopener">LibreHardwareMonitor</a>
+            <a href="https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/LibreHardwareMonitor.zip" target="_blank" rel="noopener">LibreHardwareMonitor</a>
             <strong id="lhmStatus" role="status"></strong>
-            <span data-i18n="s.lhm.setup">For CPU temperature, CPU power and additional GPU readings on Windows, enable Options › Remote Web Server › Run on port 8085.</span>
+            <span data-i18n="s.lhm.setup">Bundled with the Windows agent under LibreHardwareMonitor\. Start LibreHardwareMonitor.exe as administrator, then Options › Remote Web Server › Run on port 8085.</span>
           </p>
           <div id="peRest"></div>
         </div>
@@ -1094,14 +1094,30 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" id="updPanelExeProgressLabel">0%</span>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updPanelExeCheck" data-i18n="s.upd.panelExeCheck">Check latest Panel EXE</button><button class="btn primary" id="updPanelExeDownload" hidden data-i18n="s.upd.panelExeDownload">Download Panel EXE</button><span class="hint" id="updPanelExeState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.lhmTitle">LibreHardwareMonitor (Windows sensors)</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.lhmHint">Portable LibreHardwareMonitor.zip (also bundled next to PhoneBoxAgent.exe as LibreHardwareMonitor\). Check / Download mirrors the stable downloads asset. After unzip, run as administrator and enable Options › Remote Web Server › Run on port 8085.</p>
+        <dl id="updLhmInfo"></dl>
+        <div id="updLhmProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updLhmProgressFill"></div></div>
+          <span class="hint" id="updLhmProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updLhmCheck" data-i18n="s.upd.lhmCheck">Check LibreHardwareMonitor</button><button class="btn primary" id="updLhmDownload" hidden data-i18n="s.upd.lhmDownload">Download LibreHardwareMonitor</button><span class="hint" id="updLhmState"></span></div>
         <h3 style="margin:20px 0 8px" data-i18n="s.upd.apkTitle">Phone client (desk panel APK)</h3>
-        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Desk-panel PhoneBox.apk only (not Server Manager). Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.apkHint">Lean desk-panel PhoneBox.apk only (not Server Manager, not widgets). Check finds it; Download saves the APK on this PC for sideload (no USB required). Canonical sideload build remains gtech.19 / apk-manual-pair-3124.</p>
         <dl id="updApkInfo"></dl>
         <div id="updApkProgress" class="upd-progress" hidden>
           <div class="upd-progress-track"><div class="upd-progress-fill" id="updApkProgressFill"></div></div>
           <span class="hint" id="updApkProgressLabel">0%</span>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updApkCheck" data-i18n="s.upd.apkCheck">Check latest APK</button><button class="btn primary" id="updApkDownload" hidden data-i18n="s.upd.apkDownload">Download latest APK</button><span class="hint" id="updApkState"></span></div>
+        <h3 style="margin:20px 0 8px" data-i18n="s.upd.widgetsApkTitle">Phone home widgets APK</h3>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.widgetsApkHint">Optional PhoneBoxWidgets.apk with Android home-screen widgets. Uses the fork signing key (not g19/TRY1). Uninstall a g19 lean install once before sideloading; do not overwrite the locked apk-manual-pair-3124 lean APK.</p>
+        <dl id="updWidgetsApkInfo"></dl>
+        <div id="updWidgetsApkProgress" class="upd-progress" hidden>
+          <div class="upd-progress-track"><div class="upd-progress-fill" id="updWidgetsApkProgressFill"></div></div>
+          <span class="hint" id="updWidgetsApkProgressLabel">0%</span>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updWidgetsApkCheck" data-i18n="s.upd.widgetsApkCheck">Check widgets APK</button><button class="btn primary" id="updWidgetsApkDownload" hidden data-i18n="s.upd.widgetsApkDownload">Download widgets APK</button><span class="hint" id="updWidgetsApkState"></span></div>
         <h3 style="margin:20px 0 8px" data-i18n="s.upd.mgrApkTitle">Phone manager (Server Manager APK)</h3>
         <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.mgrApkHint">Separate install: PhoneBox Server Manager (remote multi-server control). Not the desk-panel client. Check / Download works like the phone client APK.</p>
         <dl id="updMgrApkInfo"></dl>
@@ -4628,6 +4644,20 @@ function renderUpdate(u) {
     panelLines.push(...line(t('s.upd.panelExeAvailable'), t('s.adv.notYet')));
   }
   $('updPanelExeInfo').replaceChildren(...panelLines);
+  const widgetsLines = [];
+  if (s.widgetsApkLatest) {
+    widgetsLines.push(...line(t('s.upd.widgetsApkAvailable'), s.widgetsApkLatest + (s.widgetsApkName ? ` · ${s.widgetsApkName}` : '')));
+  } else {
+    widgetsLines.push(...line(t('s.upd.widgetsApkAvailable'), t('s.adv.notYet')));
+  }
+  $('updWidgetsApkInfo').replaceChildren(...widgetsLines);
+  const lhmLines = [];
+  if (s.lhmZipLatest) {
+    lhmLines.push(...line(t('s.upd.lhmAvailable'), s.lhmZipLatest + (s.lhmZipName ? ` · ${s.lhmZipName}` : '')));
+  } else {
+    lhmLines.push(...line(t('s.upd.lhmAvailable'), t('s.adv.notYet')));
+  }
+  $('updLhmInfo').replaceChildren(...lhmLines);
   // a copy outside the installed folder never updates itself (the line above says so): no button that does nothing (#497)
   const agentUpdate = s.agentUpdate && u.installed;
   const canApply = agentUpdate || !!s.appUpdate;
@@ -4636,6 +4666,8 @@ function renderUpdate(u) {
   $('updMgrApkDownload').hidden = !s.managerApkUrl;
   $('updExeDownload').hidden = !s.agentExeUrl;
   $('updPanelExeDownload').hidden = !s.panelExeUrl;
+  $('updWidgetsApkDownload').hidden = !s.widgetsApkUrl;
+  $('updLhmDownload').hidden = !s.lhmZipUrl;
   const zipOk = !!u.zipUpload;
   $('updZipLabel').hidden = !zipOk;
   $('updZipHint').hidden = !zipOk;
@@ -4666,6 +4698,10 @@ function renderUpdate(u) {
   else if (!$('updExeState').dataset.sticky) $('updExeState').textContent = '';
   if (s.state === 'downloading panel exe') $('updPanelExeState').textContent = t('s.upd.panelExeDownloading');
   else if (!$('updPanelExeState').dataset.sticky) $('updPanelExeState').textContent = '';
+  if (s.state === 'downloading widgets apk') $('updWidgetsApkState').textContent = t('s.upd.widgetsApkDownloading');
+  else if (!$('updWidgetsApkState').dataset.sticky) $('updWidgetsApkState').textContent = '';
+  if (s.state === 'downloading librehardwaremonitor') $('updLhmState').textContent = t('s.upd.lhmDownloading');
+  else if (!$('updLhmState').dataset.sticky) $('updLhmState').textContent = '';
   if (updClientProgress != null) setUpdateProgress(updClientProgress, t('s.upd.uploading'));
   else if (typeof s.progress === 'number') setUpdateProgress(s.progress, busy ? s.state : '');
   else if (!busy) setUpdateProgress(null);
@@ -4750,6 +4786,38 @@ $('updPanelExeDownload').onclick = () => downloadUpdateFile('/api/update/panel-e
   btn: $('updPanelExeDownload'), stateEl: $('updPanelExeState'), progressPrefix: 'updPanelExe',
   fallbackName: lastUpdateStatus?.status?.panelExeName || 'PhoneBoxPanel.exe',
   busyKey: 's.upd.panelExeDownloading', savedKey: 's.upd.panelExeSaved', failKey: 's.upd.panelExeFail',
+});
+$('updWidgetsApkCheck').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  delete $('updWidgetsApkState').dataset.sticky;
+  $('updWidgetsApkState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updWidgetsApkState').textContent = s?.widgetsApkLatest
+    ? t('s.upd.widgetsApkFound', { v: s.widgetsApkLatest, name: s.widgetsApkName || 'PhoneBoxWidgets.apk' })
+    : (s?.error || t('s.upd.widgetsApkNone'));
+};
+$('updWidgetsApkDownload').onclick = () => downloadUpdateFile('/api/update/widgets-apk', {
+  btn: $('updWidgetsApkDownload'), stateEl: $('updWidgetsApkState'), progressPrefix: 'updWidgetsApk',
+  fallbackName: lastUpdateStatus?.status?.widgetsApkName || 'PhoneBoxWidgets.apk',
+  busyKey: 's.upd.widgetsApkDownloading', savedKey: 's.upd.widgetsApkSaved', failKey: 's.upd.widgetsApkFail',
+});
+$('updLhmCheck').onclick = async () => {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+  delete $('updLhmState').dataset.sticky;
+  $('updLhmState').textContent = t('s.upd.checkingEllipsis');
+  await fetch('/api/update/check', { method: 'POST' });
+  await loadInfo();
+  const s = lastUpdateStatus?.status;
+  $('updLhmState').textContent = s?.lhmZipLatest
+    ? t('s.upd.lhmFound', { v: s.lhmZipLatest, name: s.lhmZipName || 'LibreHardwareMonitor.zip' })
+    : (s?.error || t('s.upd.lhmNone'));
+};
+$('updLhmDownload').onclick = () => downloadUpdateFile('/api/update/lhm-zip', {
+  btn: $('updLhmDownload'), stateEl: $('updLhmState'), progressPrefix: 'updLhm',
+  fallbackName: lastUpdateStatus?.status?.lhmZipName || 'LibreHardwareMonitor.zip',
+  busyKey: 's.upd.lhmDownloading', savedKey: 's.upd.lhmSaved', failKey: 's.upd.lhmFail',
 });
 $('updZip').onchange = async () => {
   const input = $('updZip');
