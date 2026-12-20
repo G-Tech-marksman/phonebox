@@ -239,7 +239,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             RememberAssetApiUrls(widgetsRelease);
             RememberAssetApiUrls(lhmRelease);
             _latest = SelectAssets(release, AppPaths.Rid);
-            _latestApk = SelectAssets(apkRelease, AppPaths.Rid);
+            _latestApk = await ResolveDeskPanelReleaseVersionAsync(
+                SelectAssets(apkRelease, AppPaths.Rid), apkRelease, ct);
             _latestManagerApk = await ResolveManagerReleaseVersionAsync(
                 SelectAssets(mgrRelease, AppPaths.Rid), mgrRelease, ct);
             _latestAgentExe = SelectAssets(exeRelease, "win-x64");
@@ -258,6 +259,47 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             // Never include the configured PAT in the status line (ex.Message can carry request URLs only).
             _error = "Update check failed: " + RedactToken(ex.Message);
             _state = "idle";
+        }
+    }
+
+    /// <summary>
+    /// When the desk-panel pick is <c>downloads</c>, read <c>PhoneBox.version</c> so Settings shows <c>1.0.1</c>.
+    /// </summary>
+    private async Task<Release> ResolveDeskPanelReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.Apk is null) return selected;
+        if (Version.TryParse(selected.Version.Split('-', '+')[0], out var ver)
+            && ver.Major >= 1
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("PhoneBox.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            string? line = null;
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var t = part.Trim();
+                if (t.Length > 0) { line = t; break; }
+            }
+            if (string.IsNullOrWhiteSpace(line)) return selected;
+            return selected with { Version = line.TrimStart('v', 'V') };
+        }
+        catch
+        {
+            return selected;
         }
     }
 
@@ -341,9 +383,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>
     /// Desk-panel APK for Settings › Updates / sideload.
-    /// Prefer locked known-good TRY1 / gtech.19 (<c>apk-manual-pair-3124</c>, then <c>v0.9.29-gtech.19</c>,
-    /// then stable <c>downloads/PhoneBox.apk</c>) — newer gtech.N lean APKs often fail to install over that key.
-    /// Falls back to the newest versioned desk-panel APK when no known-good tag is present.
+    /// Prefer stable <c>downloads/PhoneBox.apk</c> + <c>PhoneBox.version</c> (1.0.x with current widgets),
+    /// then locked TRY1 / gtech.19 mirrors, then the newest versioned lean APK.
     /// </summary>
     public static JsonElement? PickApkRelease(JsonElement releases, string? branch = null)
     {
@@ -370,7 +411,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 knownGood = item.Clone();
                 knownGoodRank = rank;
             }
-            if (string.Equals(tag, "downloads", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(tag, "downloads", StringComparison.OrdinalIgnoreCase) && branchMatch)
                 downloads = item.Clone();
 
             if (!TryParsePhoneBoxVersion(selected.Version, out _)) continue;
@@ -385,7 +426,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 bestAnyVer = selected.Version;
             }
         }
-        return knownGood ?? downloads ?? best ?? bestAny;
+        return downloads ?? knownGood ?? best ?? bestAny;
     }
 
     /// <summary>Lower rank = preferred locked lean APK tag. -1 = not a known-good tag.</summary>

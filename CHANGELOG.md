@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## Desk-panel phone APK 1.0.1 — 2026-12-20
+
+**Phone desk-panel APK channel (1.0.x)**
+- New lean PhoneBox.apk **1.0.1** with current panel widgets (Hyper-V, BMC, …) in `assets/www`.
+- Stable `downloads/PhoneBox.apk` + `PhoneBox.version` (same pattern as Server Manager).
+- Server Manager Downloads › Phone client reads that channel.
+- Settings › Updates prefers downloads 1.0.x. Uninstall older TRY1/g19 once if Android blocks install (different signing key).
+- Tagged **v1.0.1** so existing Server Manager Checks see it (semver). Server Manager **1.0.7** reads `PhoneBox.version`.
+
 ## 0.9.29-gtech.99 — 2026-12-20
 
 **Desk-panel APK: prefer TRY1 / gtech.19**
