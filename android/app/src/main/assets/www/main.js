@@ -2305,7 +2305,7 @@ pager.addEventListener('touchstart', (e) => {
   swipeTracking = false;
   if (e.touches.length !== 1 || pages.length < 2) return;
   // Dragging a slider, the volume bar, a list or the station carousel must never flip (or wrap) the page.
-  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .pl-list, .vb, .bar, .radio-carousel-track, .ac-dial')
+  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .pl-list, .hv-list, .dk-list, .bmc-list, .vb, .bar, .radio-carousel-track, .ac-dial')
     || !swipeTurnsPage(e.target)) return;
   swipeStartX = e.touches[0].clientX;
   swipeStartY = e.touches[0].clientY;

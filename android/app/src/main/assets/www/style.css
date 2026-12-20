@@ -1394,10 +1394,14 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-name { max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-docker { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-docker .w-title { color: #38bdf8; }
-.w-hyperv { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
-.w-hyperv .w-title { color: #a78bfa; }
+.w-hyperv { height: 100%; box-sizing: border-box; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.w-hyperv .w-title { flex: none; color: #a78bfa; }
 .hv-count { color: var(--muted); font-weight: 600; }
-.hv-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
+.hv-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 2px; touch-action: pan-y; scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, .45) transparent; }
+.hv-list::-webkit-scrollbar { width: 5px; }
+.hv-list::-webkit-scrollbar-thumb { background: rgba(167, 139, 250, .45); border-radius: 4px; }
 .hv-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; font-size: 14px; }
 .hv-row:active, .hv-row.open { background: rgba(255, 255, 255, .06); }
 .hv-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
