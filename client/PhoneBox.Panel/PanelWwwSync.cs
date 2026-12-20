@@ -87,6 +87,7 @@ internal static class PanelWwwSync
                 if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
                 Directory.CreateDirectory(staging);
 
+                var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var file in manifest.Files)
                 {
                     if (!IsSafeWwwFile(file)) continue;
@@ -97,15 +98,34 @@ internal static class PanelWwwSync
                     var path = Path.Combine(staging, file.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     await File.WriteAllBytesAsync(path, bytes, ct).ConfigureAwait(false);
+                    kept.Add(file.Replace('\\', '/'));
                 }
 
                 if (!File.Exists(Path.Combine(staging, "index.html")))
                     throw new InvalidOperationException("Agent panel UI is missing index.html");
 
-                if (Directory.Exists(dest)) Directory.Delete(dest, recursive: true);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                Directory.Move(staging, dest);
-                staging = ""; // moved; do not delete in finally
+                // Publish in place — never Directory.Delete(dest). WebView2 keeps a live folder mapping to
+                // panel-assets/assets/www; deleting it mid-session stripped CSS/JS and broke the left page
+                // bar and gauges (same look as a half-loaded Panel).
+                Directory.CreateDirectory(dest);
+                foreach (var src in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories))
+                {
+                    var rel = Path.GetRelativePath(staging, src);
+                    var dst = Path.Combine(dest, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                    File.Copy(src, dst, overwrite: true);
+                }
+                if (Directory.Exists(dest))
+                {
+                    foreach (var existing in Directory.EnumerateFiles(dest, "*", SearchOption.AllDirectories))
+                    {
+                        var rel = Path.GetRelativePath(dest, existing).Replace('\\', '/');
+                        if (!kept.Contains(rel))
+                        {
+                            try { File.Delete(existing); } catch { /* file in use */ }
+                        }
+                    }
+                }
 
                 var root = Path.GetDirectoryName(Path.GetDirectoryName(dest))!; // …/panel-assets
                 Directory.CreateDirectory(root);
@@ -114,7 +134,7 @@ internal static class PanelWwwSync
             }
             finally
             {
-                if (!string.IsNullOrEmpty(staging) && Directory.Exists(staging))
+                if (Directory.Exists(staging))
                 {
                     try { Directory.Delete(staging, recursive: true); } catch { /* ignore */ }
                 }

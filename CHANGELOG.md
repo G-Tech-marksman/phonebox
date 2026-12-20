@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.79 — 2026-12-20
+
+**Panel: stop www sync from breaking the left page bar and gauges**
+- Agent www sync no longer deletes the live `panel-assets/assets/www` folder under WebView2’s mapping (that stripped CSS/JS mid-session).
+- Publishes new files in place, then reloads.
+
 ## 0.9.29-gtech.78 — 2026-12-20
 
 **Panel: fix blank/slow open after www sync (gtech.75)**
