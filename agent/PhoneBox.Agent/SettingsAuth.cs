@@ -274,6 +274,7 @@ public sealed class SettingsAuth
             if (path == "/" || path.StartsWithSegments("/panel") || path.StartsWithSegments("/manager") || path == "/favicon.ico") return true;
             if (path.StartsWithSegments("/api/auth")) return true;
             if (path == "/api/settings" || path == "/api/info" || path == "/api/catalog") return true;
+            if (path.StartsWithSegments("/api/plugins") || path.StartsWithSegments("/api/plugin")) return true;
             if (path == "/api/state" || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/art")
                 || path.StartsWithSegments("/api/media") || path == "/api/wallpaper" || path == "/api/lyrics"
                 || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/photos")

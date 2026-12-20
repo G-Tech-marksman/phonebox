@@ -1,0 +1,13 @@
+{
+  "plugins": [
+    {
+      "id": "desk-card",
+      "name": "Desk Card",
+      "version": "1.0.0",
+      "author": "G-Tech",
+      "description": "Configurable status card (sample). Install from Settings › Plugins without updating the agent.",
+      "icon": "🧩",
+      "zip": "widget/desk-card.zip"
+    }
+  ]
+}

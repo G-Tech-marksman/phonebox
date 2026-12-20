@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.82 — 2026-12-20
+
+**Plugins: install widgets from zip or GitHub `widget/`**
+- Settings › **Plugins**: install a local `.zip` / folder, or **Download from GitHub** (`G-Tech-marksman/phonebox/widget`).
+- Installed plugins start disabled until you enable them; widgets appear under the Plugins category without a full agent rebuild for declarative/HTML packs.
+- Sample catalog entry: `widget/desk-card.zip` (Desk Status card). See `docs/PLUGINS.md`.
+
 ## 0.9.29-gtech.81 — 2026-12-20
 
 **Hyper-V widget: list VMs with on/off**

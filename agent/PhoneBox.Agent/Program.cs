@@ -128,6 +128,9 @@ AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<HyperVMonitor>(builder.Services);
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<PluginService>();
+builder.Services.AddSingleton<PluginGitHubCatalog>();
 AddMonitor<BmcMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
@@ -145,6 +148,8 @@ var app = builder.Build();
 {
     // the phone acts on it through a shortcut command and reads it in /api/state (see PhoneDevices)
     PhoneDevices.Mic = app.Services.GetRequiredService<PhoneMic>();
+    // warm plugin catalog so widget types are registered before the first /api/catalog
+    _ = app.Services.GetRequiredService<PluginService>();
 }
 
 var adbReverse = app.Services.GetRequiredService<AdbReverse>();
@@ -955,9 +960,10 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
 });
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
-// Widget types and page templates for the settings page's layout editor.
-app.MapGet("/api/catalog", () => Results.Text($"{{\"cols\":{Catalog.Cols},\"rows\":{Catalog.Rows},\"maxRows\":{Catalog.MaxRows},\"widgets\":{Catalog.WidgetsJson},\"templates\":{Catalog.TemplatesJson}}}",
+// Widget types and page templates for the settings page's layout editor (including active local plugins).
+app.MapGet("/api/catalog", (PluginService plugins) => Results.Text(Catalog.CombinedJson(plugins),
     "application/json; charset=utf-8"));
+PluginEndpoints.Map(app);
 
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.

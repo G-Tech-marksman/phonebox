@@ -2,7 +2,7 @@
 // they import what they need from here, so this module must not run code that needs them while it loads
 // (the start section at the end runs after every module has loaded).
 import { designGrid, gridForViewport, placeWidget, widgetsOnGrid } from './grid.js';
-import { W } from './registry.js';
+import { resolveWidget } from './registry.js';
 import './appearance.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
@@ -19,6 +19,7 @@ import './widgets/camera.js';
 import './widgets/spectrum.js';
 import './widgets/steam-library.js';
 import './widgets/lyrics.js';
+import './widgets/plugin.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
@@ -1489,13 +1490,16 @@ function sendCustomAnswer() {
 $('apCustomSend').addEventListener('click', sendCustomAnswer);
 $('apCustomText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendCustomAnswer(); } });
 
+export let lastPluginEvent = null;
+
 export function handleEvent(e) {
   if (PREVIEW && (e.kind === 'goto' || e.kind === 'back' || e.kind === 'reload')) return; // the editor picks the page
   if (e.kind === 'approval' || e.kind === 'approval-done') loadApprovals();
   else if (e.kind === 'notify' && e.data) handleNotify(e.data);
   else if (e.kind === 'goto' && e.data) requestPage(e.data);
   else if (e.kind === 'back' && e.data) requestBack(e.data.rule);
-  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); }
+  else if (e.kind === 'refresh') { loadConfig(); loadQuotas(); loadWork(); loadPush(); loadWeather(true); loadCalendar(); lastPluginEvent = null; emit('plugin'); }
+  else if (e.kind === 'plugin') { lastPluginEvent = e.data || null; emit('plugin'); }
   else if (e.kind === 'reload') location.reload();
 }
 
@@ -1559,12 +1563,13 @@ export function buildLayout() {
     const pl = portrait ? portraitLayout(widgetsOnGrid(p.widgets, designed.cols, designed.rows), viewport.cols) : null;
     if (pl) { grid.style.gridTemplateColumns = `repeat(${viewport.cols}, minmax(0, 1fr))`; grid.style.gridTemplateRows = `repeat(${pl.rows}, minmax(0, 1fr))`; }
     for (const w of p.widgets) {
-      const def = W[w.type];
+      const def = resolveWidget(w.type);
       if (!def) continue;
       // not upright: the grid the CSS draws (--pb-rows), which on a nearly square screen can differ from the viewport's
       const at = pl ? pl.pos.get(w) : placeWidget(w, designed.cols, designed.rows);
       if (!at) continue; // a widget on a tablet-only row stays off a phone
-      const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
+      const typeCls = w.type.startsWith('plugin:') ? 'plugin' : w.type;
+      const box = h('div', `w w-${typeCls}${def.bare ? ' bare' : ' card'}`);
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);
@@ -2300,7 +2305,7 @@ pager.addEventListener('touchstart', (e) => {
   swipeTracking = false;
   if (e.touches.length !== 1 || pages.length < 2) return;
   // Dragging a slider, the volume bar, a list or the station carousel must never flip (or wrap) the page.
-  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .bar, .radio-carousel-track, .ac-dial')
+  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .pl-list, .vb, .bar, .radio-carousel-track, .ac-dial')
     || !swipeTurnsPage(e.target)) return;
   swipeStartX = e.touches[0].clientX;
   swipeStartY = e.touches[0].clientY;
