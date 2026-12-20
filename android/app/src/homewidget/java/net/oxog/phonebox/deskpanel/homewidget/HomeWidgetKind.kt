@@ -14,7 +14,7 @@ enum class HomeWidgetKind(val id: String, val label: String, val blurb: String) 
     MUSIC("music", "Music", "Now playing"),
     SHORTCUTS("shortcuts", "Shortcuts", "Shortcut names from Settings"),
     NETWORK("network", "Network", "Ping / latency"),
-    SERVERS("servers", "Servers", "iLO / iDRAC CPU temp & disk health"),
+    SERVERS("servers", "Servers", "iLO / iDRAC CPU, drives (size · SSD/HDD · health)"),
     OVERVIEW("overview", "Overview", "Host + mixed snapshot");
 
     companion object {
