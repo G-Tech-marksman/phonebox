@@ -111,6 +111,68 @@ public class HyperVTests
     }
 
     [Fact]
+    public void LocalCredentialsUseLocalhostAndCredentialInScript()
+    {
+        var hv = new HyperVConfig { Username = @".\HVAdmin", Password = "secret" };
+        Assert.Equal("localhost", HyperVMonitor.EffectiveHost(hv));
+        var script = HyperVMonitor.BuildListScript(hv);
+        Assert.Contains("Import-Module Hyper-V", script, StringComparison.Ordinal);
+        Assert.Contains("-ComputerName 'localhost'", script, StringComparison.Ordinal);
+        Assert.Contains("-Credential $__hvCred", script, StringComparison.Ordinal);
+        Assert.Contains("ConvertTo-SecureString 'secret'", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProcessStartInfo", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EmptyCredentialsKeepLocalGetVmWithoutComputerName()
+    {
+        var hv = new HyperVConfig();
+        Assert.Equal("", HyperVMonitor.EffectiveHost(hv));
+        var script = HyperVMonitor.BuildListScript(hv);
+        Assert.Contains("Get-VM", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-ComputerName", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-Credential", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SnapshotPassesLocalCredentialScriptToRunner()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-hyperv-cred-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var cfgPath = Path.Combine(dir, "config.json");
+            File.WriteAllText(cfgPath, """
+                {
+                  "hyperV": { "enabled": true, "username": "HVAdmin", "password": "p@ss" },
+                  "pages": [
+                    { "id": "p1", "title": "Main", "enabled": true, "widgets": [ { "id": "h1", "type": "hyperv", "x": 0, "y": 0, "w": 6, "h": 4 } ] }
+                  ]
+                }
+                """);
+            string? seen = null;
+            var mon = new HyperVMonitor(new ConfigStore(cfgPath), NullLogger<HyperVMonitor>.Instance)
+            {
+                RunnerOverride = (_, args) =>
+                {
+                    seen = string.Join(' ', args);
+                    return Task.FromResult((0, """
+                        {"Name":"lab-vm","Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","State":"Running","Status":"ok","Uptime":"01:00:00"}
+                        """, ""));
+                },
+            };
+            var snap = await mon.SnapshotAsync();
+            Assert.True(snap.Available);
+            Assert.Contains("-ComputerName 'localhost'", seen, StringComparison.Ordinal);
+            Assert.Contains("-Credential $__hvCred", seen, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public async Task ActRejectedWhenControlOff()
     {
         var dir = Path.Combine(Path.GetTempPath(), "phonebox-hyperv-ctl-" + Guid.NewGuid().ToString("N"));

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security;
 using System.Text;
 using System.Text.Json;
 
@@ -138,13 +137,16 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             var script = BuildListScript(hv);
             var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
             if (code != 0)
-                return new { ok = false, error = FriendlyError(FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed") };
+            {
+                var raw = FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed";
+                return new { ok = false, error = FriendlyError(raw), detail = raw };
+            }
             var vms = ParseVms(output);
             return new { ok = true, count = vms.Count, running = vms.Count(v => v.State == "running"), names = vms.Take(8).Select(v => v.Name).ToArray() };
         }
         catch (Exception ex)
         {
-            return new { ok = false, error = FriendlyError(ex.Message) };
+            return new { ok = false, error = FriendlyError(ex.Message), detail = ex.Message };
         }
     }
 
@@ -177,11 +179,14 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         return code == 0 ? null : FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
     }
 
-    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig hv, params string[] args) =>
-        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, hv, args);
+    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig _, params string[] args) =>
+        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, args);
 
-    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, HyperVConfig hv, params string[] args)
+    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, params string[] args)
     {
+        // Always run powershell as the agent process user. Alternate Hyper-V accounts go through
+        // -ComputerName/-Credential in the script (ProcessStartInfo run-as is unreliable with UAC
+        // and redirected stdout, and fails when interactive elevated Get-VM works).
         var psi = new ProcessStartInfo("powershell.exe")
         {
             RedirectStandardOutput = true,
@@ -191,16 +196,6 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             WorkingDirectory = AppPaths.NeutralCwd,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-
-        // Local host + username/password: run PowerShell as that Windows account (Hyper-V Administrators).
-        // Remote ComputerName uses -Credential inside the script instead.
-        if (string.IsNullOrWhiteSpace(hv.ComputerName)
-            && !string.IsNullOrWhiteSpace(hv.Username)
-            && !string.IsNullOrEmpty(hv.Password)
-            && OperatingSystem.IsWindows())
-        {
-            ApplyRunAs(psi, hv.Username, hv.Password);
-        }
 
         using var p = Process.Start(psi)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -219,38 +214,8 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         }
     }
 
-    private static void ApplyRunAs(ProcessStartInfo psi, string username, string password)
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        var (user, domain) = SplitUser(username);
-        psi.UserName = user;
-        if (!string.IsNullOrEmpty(domain)) psi.Domain = domain;
-        psi.Password = ToSecure(password);
-        psi.LoadUserProfile = true;
-    }
-
-    private static (string User, string Domain) SplitUser(string raw)
-    {
-        var s = raw.Trim();
-        if (s.Contains('\\'))
-        {
-            var i = s.IndexOf('\\');
-            return (s[(i + 1)..], s[..i]);
-        }
-        if (s.Contains('@')) return (s, "");
-        return (s, ".");
-    }
-
-    private static SecureString ToSecure(string password)
-    {
-        var ss = new SecureString();
-        foreach (var c in password) ss.AppendChar(c);
-        ss.MakeReadOnly();
-        return ss;
-    }
-
-    private static string BuildListScript(HyperVConfig hv) =>
-        BuildVmPipe(hv) + " | Select-Object Name,Id,State,Status," +
+    internal static string BuildListScript(HyperVConfig hv) =>
+        BuildModulePrefix() + BuildVmPipe(hv) + " | Select-Object Name,Id,State,Status," +
         "@{N='Uptime';E={ if ($_.Uptime) { $_.Uptime.ToString() } else { $null } }} | ConvertTo-Json -Compress";
 
     private static string BuildActScript(HyperVConfig hv, string action, string vmName)
@@ -264,19 +229,22 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             _ => "Start-VM",
         };
         var force = action is "stop" or "restart" ? " -Force" : "";
-        return BuildPrefix(hv) + $"{verb} -Name {safe}{force}" + BuildSplatSuffix(hv);
+        return BuildModulePrefix() + BuildPrefix(hv) + $"{verb} -Name {safe}{force}" + BuildSplatSuffix(hv);
     }
 
     private static string BuildVmPipe(HyperVConfig hv) => BuildPrefix(hv) + "Get-VM" + BuildSplatSuffix(hv);
 
+    private static string BuildModulePrefix() =>
+        "Import-Module Hyper-V -ErrorAction Stop; ";
+
     /// <summary>
-    /// Remote host (or local with credentials but not process-runas): inject PSCredential + ComputerName.
-    /// Local run-as leaves ComputerName empty and puts credentials on ProcessStartInfo instead.
+    /// When username/password are set, use PSCredential with -ComputerName (localhost if empty).
+    /// Interactive elevated Get-VM often works while the tray agent is UAC-filtered; credentials
+    /// on the cmdlet avoid that. ProcessStartInfo run-as is intentionally not used.
     /// </summary>
     private static string BuildPrefix(HyperVConfig hv)
     {
-        // Remote host: credentials go in the script. Local host uses ProcessStartInfo run-as instead.
-        var host = (hv.ComputerName ?? "").Trim();
+        var host = EffectiveHost(hv);
         if (string.IsNullOrEmpty(host)) return "";
         var user = (hv.Username ?? "").Trim();
         var pass = hv.Password;
@@ -287,13 +255,26 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
 
     private static string BuildSplatSuffix(HyperVConfig hv)
     {
-        var host = (hv.ComputerName ?? "").Trim();
+        var host = EffectiveHost(hv);
         if (string.IsNullOrEmpty(host)) return "";
         var sb = new StringBuilder();
         sb.Append(" -ComputerName ").Append(PsQuote(host));
         if (!string.IsNullOrWhiteSpace(hv.Username) && !string.IsNullOrEmpty(hv.Password))
             sb.Append(" -Credential $__hvCred");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Explicit computer name, or localhost when credentials are set for this PC
+    /// (Hyper-V cmdlets need -ComputerName with -Credential even for local).
+    /// </summary>
+    internal static string EffectiveHost(HyperVConfig hv)
+    {
+        var host = (hv.ComputerName ?? "").Trim();
+        if (!string.IsNullOrEmpty(host)) return host;
+        if (!string.IsNullOrWhiteSpace(hv.Username) && !string.IsNullOrEmpty(hv.Password))
+            return "localhost";
+        return "";
     }
 
     private static string PsQuote(string value) =>
@@ -324,7 +305,7 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
             || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
             || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
-            return "Hyper-V access denied. Open Settings › Servers monitors › Hyper-V and enter a Windows account that is in the Hyper-V Administrators group (username + password), then Test and Save.";
+            return "Hyper-V access denied. If Get-VM only works in an elevated PowerShell, the tray agent is UAC-filtered — add this Windows account to the Hyper-V Administrators group, or enter that account under Settings › Servers monitors › Hyper-V (username + password), then Test and Save.";
         return m;
     }
 

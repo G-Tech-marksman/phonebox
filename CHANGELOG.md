@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.84 — 2026-12-20
+
+**Hyper-V: fix access denied when interactive Get-VM works**
+- Local username/password now uses `Get-VM -ComputerName localhost -Credential` (UAC-safe) instead of process run-as.
+- Clearer Settings hint: elevated PowerShell can work while the tray agent is filtered — use Hyper-V Administrators + credentials.
+- Test shows the raw Hyper-V error next to the friendly message.
+
 ## 0.9.29-gtech.83 — 2026-12-20
 
 **Hyper-V: fix permission errors via Servers monitors**
