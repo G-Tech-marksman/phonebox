@@ -15,7 +15,7 @@ public class HyperVTests
     {
         var msg = HyperVMonitor.FriendlyError(raw);
         if (permission)
-            Assert.Contains("Servers monitors", msg, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Hyper-V Administrators", msg, StringComparison.OrdinalIgnoreCase);
         else
             Assert.Contains("not installed", msg, StringComparison.OrdinalIgnoreCase);
     }
@@ -142,19 +142,35 @@ public class HyperVTests
     [Theory]
     [InlineData("User credentials cannot be used for local connections.", "local connection")]
     [InlineData("Get-VM : The user name 'k64102338_t2' is not valid.", "not valid")]
-    [InlineData("An error occurred trying to start process 'powershell.exe' with working directory 'C:\\Users\\k64102338_t2\\AppData\\Local\\Temp\\2\\'. Access is denied.", "working directory")]
+    [InlineData("An error occurred trying to start process 'powershell.exe' with working directory 'C:\\WINDOWS\\system32'. Access is denied.", "Secondary Logon")]
     public void FriendlyErrorMapsCredentialMistakes(string raw, string expect)
     {
         Assert.Contains(expect, HyperVMonitor.FriendlyError(raw), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void RunAsWorkingDirectoryIsNotPerUserTemp()
+    public void RunAsWorkDirIsSharedPhoneBoxTempNotUserProfile()
     {
         var cwd = HyperVMonitor.RunAsWorkingDirectory();
-        Assert.False(string.IsNullOrWhiteSpace(cwd));
-        Assert.DoesNotContain($"{Path.DirectorySeparatorChar}Temp{Path.DirectorySeparatorChar}", cwd, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain($"{Path.AltDirectorySeparatorChar}Temp{Path.AltDirectorySeparatorChar}", cwd, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PhoneBoxHyperV", cwd, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("AppData", cwd, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WrapCommandToFilesCapturesOutput()
+    {
+        var wrap = HyperVMonitor.WrapCommandToFiles("Get-VM | ConvertTo-Json", @"C:\Windows\Temp\PhoneBoxHyperV\out.txt", @"C:\Windows\Temp\PhoneBoxHyperV\err.txt");
+        Assert.Contains("WriteAllText", wrap, StringComparison.Ordinal);
+        Assert.Contains("Get-VM | ConvertTo-Json", wrap, StringComparison.Ordinal);
+        Assert.Contains("PhoneBoxHyperV", wrap, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SameWindowsUserDetection()
+    {
+        Assert.True(HyperVMonitor.IsSameWindowsUser(Environment.UserName));
+        Assert.True(HyperVMonitor.IsSameWindowsUser(".\\" + Environment.UserName));
+        Assert.False(HyperVMonitor.IsSameWindowsUser("OtherLocalHyperVAdmin"));
     }
 
     [Fact]

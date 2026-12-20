@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.87 — 2026-12-20
+
+**Hyper-V: run-as without stdout redirect (Access denied on System32)**
+- CreateProcessWithLogonW + redirected stdout often fails with Access denied; local alternate accounts now run `-File` with output written under `Windows\Temp\PhoneBoxHyperV`.
+- Same Windows user as the agent skips run-as (password cannot bypass UAC) — prefer Hyper-V Administrators membership with username empty.
+
 ## 0.9.29-gtech.86 — 2026-12-20
 
 **Hyper-V: fix run-as Access denied on per-user Temp**

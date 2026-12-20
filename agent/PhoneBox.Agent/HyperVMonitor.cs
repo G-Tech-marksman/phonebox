@@ -184,31 +184,30 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
 
     private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, HyperVConfig hv, params string[] args)
     {
-        // Local alternate account: run powershell.exe as that user (plain Get-VM).
-        // Windows forbids Get-VM -ComputerName localhost -Credential ("User credentials cannot
-        // be used for local connections"). Remote hosts still use -ComputerName/-Credential.
-        var runAs = UsesLocalRunAs(hv) && OperatingSystem.IsWindows();
-        var psi = new ProcessStartInfo("powershell.exe")
+        // Local alternate account: CreateProcessWithLogonW + redirected stdout often returns
+        // Access denied (even with System32 cwd). Run without redirects; capture via files under
+        // Windows\Temp\PhoneBoxHyperV. Same Windows user → skip run-as (it cannot bypass UAC).
+        if (UsesLocalRunAs(hv) && OperatingSystem.IsWindows() && !IsSameWindowsUser(hv.Username))
+            return await RunAsLocalUserAsync(ct, hv, args);
+
+        return await RunRedirectedAsync(ct, args);
+    }
+
+    private static async Task<(int Code, string Out, string Err)> RunRedirectedAsync(CancellationToken ct, params string[] args)
+    {
+        var psi = new ProcessStartInfo(PowerShellExePath())
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
-            // Run-as cannot use the agent user's %TEMP% (e.g. ...\Temp\2\) — the other account
-            // gets "Access is denied" before PowerShell starts. System32 is readable to both.
-            WorkingDirectory = runAs ? RunAsWorkingDirectory() : AppPaths.NeutralCwd,
+            WorkingDirectory = AppPaths.NeutralCwd,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        if (runAs)
-            ApplyRunAs(psi, hv.Username, hv.Password!);
-
         Process p;
         try { p = Process.Start(psi)!; }
-        catch (Exception ex)
-        {
-            return (1, "", ex.Message);
-        }
+        catch (Exception ex) { return (1, "", ex.Message); }
 
         using (p)
         {
@@ -229,11 +228,78 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         }
     }
 
+    /// <summary>
+    /// Start PowerShell as another local account without stdout redirects (those break logon
+    /// process create). Script writes stdout/stderr to files in a shared Temp folder.
+    /// </summary>
+    private static async Task<(int Code, string Out, string Err)> RunAsLocalUserAsync(
+        CancellationToken ct, HyperVConfig hv, string[] args)
+    {
+        var dir = EnsureRunAsWorkDir();
+        var id = Guid.NewGuid().ToString("N");
+        var outPath = Path.Combine(dir, "out-" + id + ".txt");
+        var errPath = Path.Combine(dir, "err-" + id + ".txt");
+        var scriptPath = Path.Combine(dir, "run-" + id + ".ps1");
+        var command = ExtractCommand(args);
+        await File.WriteAllTextAsync(scriptPath, WrapCommandToFiles(command, outPath, errPath), ct);
+
+        var psi = new ProcessStartInfo(PowerShellExePath())
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = dir,
+            // Intentionally no RedirectStandard* — required for reliable CreateProcessWithLogonW.
+        };
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-NonInteractive");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-File");
+        psi.ArgumentList.Add(scriptPath);
+        ApplyRunAs(psi, hv.Username, hv.Password!);
+
+        try
+        {
+            using var p = Process.Start(psi)!;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            try { await p.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { p.Kill(true); } catch { }
+                throw;
+            }
+            var output = File.Exists(outPath) ? await File.ReadAllTextAsync(outPath, ct) : "";
+            var error = File.Exists(errPath) ? await File.ReadAllTextAsync(errPath, ct) : "";
+            return (p.ExitCode, output, error);
+        }
+        catch (Exception ex)
+        {
+            return (1, "", ex.Message);
+        }
+        finally
+        {
+            TryDelete(scriptPath);
+            TryDelete(outPath);
+            TryDelete(errPath);
+        }
+    }
+
     /// <summary>Local host + username/password → run PowerShell as that account (not -Credential).</summary>
     internal static bool UsesLocalRunAs(HyperVConfig hv) =>
         string.IsNullOrWhiteSpace(hv.ComputerName)
         && !string.IsNullOrWhiteSpace(hv.Username)
         && !string.IsNullOrEmpty(hv.Password);
+
+    /// <summary>True when Settings username is the same Windows account that runs the agent.</summary>
+    internal static bool IsSameWindowsUser(string? username)
+    {
+        var (user, domain) = SplitUser(username ?? "");
+        if (!user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.IsNullOrEmpty(domain) || domain == ".") return true;
+        return domain.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || domain.Equals(Environment.UserDomainName, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static void ApplyRunAs(ProcessStartInfo psi, string username, string password)
     {
@@ -245,9 +311,47 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         psi.LoadUserProfile = true;
     }
 
-    /// <summary>Directory both the agent and the run-as account can open (not a per-user Temp).</summary>
-    internal static string RunAsWorkingDirectory() =>
-        OperatingSystem.IsWindows() ? Environment.SystemDirectory : AppPaths.NeutralCwd;
+    /// <summary>Shared folder both accounts can read/write (not per-user Temp, not System32).</summary>
+    internal static string RunAsWorkingDirectory() => EnsureRunAsWorkDir();
+
+    internal static string EnsureRunAsWorkDir()
+    {
+        var root = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "PhoneBoxHyperV")
+            : Path.Combine(AppPaths.NeutralCwd, "PhoneBoxHyperV");
+        Directory.CreateDirectory(root);
+        return root;
+    }
+
+    internal static string PowerShellExePath()
+    {
+        if (!OperatingSystem.IsWindows()) return "powershell";
+        var ps = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        return File.Exists(ps) ? ps : "powershell.exe";
+    }
+
+    internal static string ExtractCommand(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+            if (args[i] is "-Command" or "/Command") return args[i + 1];
+        return string.Join(" ", args);
+    }
+
+    internal static string WrapCommandToFiles(string command, string outPath, string errPath) =>
+        "$ErrorActionPreference = 'Stop'\n" +
+        "try {\n" +
+        "  $__j = $( " + command + " )\n" +
+        "  [System.IO.File]::WriteAllText(" + PsQuote(outPath) + ", [string]$__j)\n" +
+        "  exit 0\n" +
+        "} catch {\n" +
+        "  [System.IO.File]::WriteAllText(" + PsQuote(errPath) + ", $_.Exception.Message)\n" +
+        "  exit 1\n" +
+        "}\n";
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
 
     /// <summary>
     /// DOMAIN\user, .\user, user@domain, or bare local user (treated as .\user).
@@ -367,8 +471,8 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         if (m.Contains("user name", StringComparison.OrdinalIgnoreCase) && m.Contains("not valid", StringComparison.OrdinalIgnoreCase))
             return "That Windows username is not valid here. For a local account use .\\AccountName (or AccountName). For domain use DOMAIN\\user or user@domain.";
         if (m.Contains("trying to start process", StringComparison.OrdinalIgnoreCase)
-            && m.Contains("working directory", StringComparison.OrdinalIgnoreCase))
-            return "Could not start PowerShell as that Hyper-V account (working directory blocked). Update the agent and retry Test — local run-as now uses a shared System32 directory instead of the agent user's Temp.";
+            || (m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase) && m.Contains("powershell", StringComparison.OrdinalIgnoreCase)))
+            return "Could not start PowerShell as that account (Windows Secondary Logon / Access denied). Prefer: add your signed-in user to Hyper-V Administrators (no password needed), or leave Computer name empty and use a different local .\\AccountName + password. Ensure the Secondary Logon service (seclogon) is running.";
         if (m.Contains("Logon failure", StringComparison.OrdinalIgnoreCase)
             || m.Contains("unknown user name", StringComparison.OrdinalIgnoreCase)
             || m.Contains("bad password", StringComparison.OrdinalIgnoreCase)
@@ -379,7 +483,7 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
             || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
             || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
-            return "Hyper-V access denied. Put a local account in Hyper-V Administrators, then under Settings › Servers monitors › Hyper-V enter .\\ThatAccount + password (Computer name empty), Test and Save. Elevated PowerShell can work while the tray agent is UAC-filtered.";
+            return "Hyper-V access denied. Best fix: add your signed-in Windows user to the Hyper-V Administrators group, leave username empty, Save. Or enter a different .\\AccountName (in that group) + password with Computer name empty.";
         return m;
     }
 
