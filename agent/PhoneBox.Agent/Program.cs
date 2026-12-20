@@ -127,6 +127,7 @@ AddMonitor<UpdateService>(builder.Services);
 AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
+AddMonitor<BmcMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
@@ -701,6 +702,15 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
         var publicConfig = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)?.AsObject();
         if (publicConfig?["steam"] is JsonObject steam) steam.Remove("apiKey");
         if (publicConfig?["updates"] is JsonObject updates) updates.Remove("token");
+        // BMC passwords never leave the desktop settings page over the local port.
+        if (publicConfig?["bmc"] is JsonObject bmc && bmc["servers"] is JsonArray servers)
+        {
+            foreach (var node in servers)
+            {
+                if (node is not JsonObject row) continue;
+                row.Remove("password");
+            }
+        }
         json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
     }
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -724,6 +734,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var preserved = false;
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey)) preserved = true;
     if (ConfigStore.PreserveUpdatesToken(proposed, cfg.Get().Updates.Token)) preserved = true;
+    if (ConfigStore.PreserveBmcPasswords(proposed, cfg.Get().Bmc.Servers)) preserved = true;
     if (preserved) body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -1029,6 +1040,20 @@ app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>
     Results.Json(new { snapshot = await docker.SnapshotAsync(ct), control = docker.ControlAllowed() }));
 app.MapPost("/api/docker/{id}/{action}", async (string id, string action, DockerMonitor docker) =>
     await docker.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
+app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>
+    Results.Json(await bmc.SnapshotAsync(ct)));
+app.MapPost("/api/bmc/test", async (BmcServerConfig body, ConfigStore cfg, CancellationToken ct) =>
+{
+    // Empty password on test = reuse the saved password for that server id (same idea as PreserveBmcPasswords).
+    if (string.IsNullOrEmpty(body.Password) && !string.IsNullOrWhiteSpace(body.Id))
+    {
+        var saved = cfg.Get().Bmc.Servers.FirstOrDefault(s => s.Id == body.Id);
+        if (saved?.Password is { Length: > 0 } pw) body.Password = pw;
+    }
+    return Results.Json(await BmcMonitor.TestAsync(body, ct));
+});
 
 // Home Assistant (widget): states of the entities the widgets list, and switching those a widget allows.
 app.MapGet("/api/ha/states", async (string? ids, HomeAssistant ha) =>

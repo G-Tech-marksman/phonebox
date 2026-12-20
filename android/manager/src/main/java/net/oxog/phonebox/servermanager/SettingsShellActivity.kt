@@ -255,7 +255,7 @@ class SettingsShellActivity : Activity() {
     private fun hideWebsiteSidebar() {
         val css = """
             #nav { display: none !important; }
-            #mgrNav { display: none !important; }
+            #mgrNav, #serversNav { display: none !important; }
             .layout { display: block !important; grid-template-columns: 1fr !important; padding: 12px !important; max-width: none !important; }
             header { position: static !important; flex-wrap: wrap !important; }
         """.trimIndent().replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")

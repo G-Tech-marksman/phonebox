@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.58 — 2026-12-20
+
+**Servers monitors (HP iLO / Dell iDRAC via Redfish)**
+- Settings nav: **Manager** replaced by **Servers monitors** (Remote Manager remains under Updates → Open Manager).
+- Configure BMC host, port, username, password; passwords stay in the owner-only agent config (never in URLs or on the phone).
+- Panel widget **Servers monitors** and home-widget kind **Servers**: CPU temperature + disk health.
+- Agent APIs: `GET /api/bmc`, `POST /api/bmc/test`. See `docs/BMC.md` for try steps and vendor limits.
+
 ## 0.9.29-gtech.57 — 2026-12-20
 
 **Home widgets APK channel + LibreHardwareMonitor bundled**
