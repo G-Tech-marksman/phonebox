@@ -3,8 +3,8 @@ using System.Diagnostics;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// Opens https://cursor.com/agents in a dedicated Windows Edge/Chrome app window with a
-/// PhoneBox-owned browser profile so the Cursor login stays signed in between sessions.
+/// Opens https://cursor.com/agents inside a PhoneBox Windows WebView2 window (preferred),
+/// reusing the same window / session. Falls back to Edge/Chrome --app with a PhoneBox profile.
 /// </summary>
 public static class AiAgentsBrowser
 {
@@ -17,6 +17,11 @@ public static class AiAgentsBrowser
     {
         var profile = ProfileDir;
         var hasProfile = Directory.Exists(profile) && Directory.EnumerateFileSystemEntries(profile).Any();
+#if WINDOWS_AGENT
+        var phoneboxWindow = AiAgentsHost.HasOpenWindow;
+#else
+        var phoneboxWindow = false;
+#endif
         return new
         {
             ok = true,
@@ -24,24 +29,36 @@ public static class AiAgentsBrowser
             profile,
             hasProfile,
             windows = OperatingSystem.IsWindows(),
-            browser = OperatingSystem.IsWindows() ? (FindEdge() ?? FindChrome() ?? "default") : "default",
+            phoneboxWindow,
+            mode = phoneboxWindow ? "phonebox-webview" : null,
+            browser = OperatingSystem.IsWindows() ? (FindEdge() ?? FindChrome() ?? "webview2") : "default",
             hint = OperatingSystem.IsWindows()
-                ? "Open opens a dedicated Edge/Chrome window. Sign in once; PhoneBox keeps that profile logged in."
-                : "Opens Cursor Agents in your default browser (persistent profile is Windows-only).",
+                ? "Open pulls Cursor Agents into a PhoneBox window (WebView2). Sign in once; reopen focuses the same session."
+                : "Opens Cursor Agents in your default browser (in-PhoneBox window is Windows-only).",
         };
     }
 
     public static object Open()
     {
         Directory.CreateDirectory(ProfileDir);
+#if WINDOWS_AGENT
+        return AiAgentsHost.OpenOrFocus();
+#else
+        return OpenExternalFallback(null);
+#endif
+    }
+
+    /// <summary>Edge/Chrome --app or default browser when WebView2 is unavailable.</summary>
+    public static object OpenExternalFallback(string? reason)
+    {
         if (OperatingSystem.IsWindows())
         {
             var edge = FindEdge();
             if (edge is not null)
-                return LaunchChromiumApp(edge, "edge-app");
+                return LaunchChromiumApp(edge, "edge-app", reason);
             var chrome = FindChrome();
             if (chrome is not null)
-                return LaunchChromiumApp(chrome, "chrome-app");
+                return LaunchChromiumApp(chrome, "chrome-app", reason);
         }
 
         try
@@ -53,26 +70,29 @@ public static class AiAgentsBrowser
                 mode = "default-browser",
                 url = Url,
                 profile = ProfileDir,
-                hint = "Opened in the default browser. On Windows, install Edge for a dedicated always-signed-in window.",
+                hint = reason is null
+                    ? "Opened in the default browser."
+                    : "WebView2 unavailable (" + reason + "); opened in the default browser.",
             };
         }
         catch (Exception ex)
         {
-            return new { ok = false, error = ex.Message, url = Url };
+            return new { ok = false, error = ex.Message, url = Url, reason };
         }
     }
 
-    private static object LaunchChromiumApp(string exe, string mode)
+    private static object LaunchChromiumApp(string exe, string mode, string? reason)
     {
         try
         {
+            // Prefer focusing an existing app window for this profile/URL before spawning another.
+            // (AiAgentsHost also EnumWindows; here we just launch if needed.)
             var psi = new ProcessStartInfo
             {
                 FileName = exe,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            // Dedicated profile = stay logged into Cursor; --app = window without full browser chrome.
             psi.ArgumentList.Add("--user-data-dir=" + ProfileDir);
             psi.ArgumentList.Add("--app=" + Url);
             psi.ArgumentList.Add("--new-window");
@@ -84,12 +104,14 @@ public static class AiAgentsBrowser
                 url = Url,
                 profile = ProfileDir,
                 exe,
-                hint = "Signed-in session is stored under PhoneBox › cursor-agents-profile.",
+                hint = reason is null
+                    ? "Opened in Edge/Chrome app window (PhoneBox profile)."
+                    : "WebView2 unavailable (" + reason + "); opened Edge/Chrome app window instead.",
             };
         }
         catch (Exception ex)
         {
-            return new { ok = false, error = ex.Message, url = Url, mode };
+            return new { ok = false, error = ex.Message, url = Url, mode, reason };
         }
     }
 

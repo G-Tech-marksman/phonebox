@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.91 — 2026-12-20
+
+**AI Agents inside PhoneBox**
+- **Open AI Agents** opens Cursor Agents in a PhoneBox-owned WebView2 window (not only external Edge).
+- If Agents is already open, focuses that window and keeps the signed-in PhoneBox profile.
+
 ## 0.9.29-gtech.90 — 2026-12-20
 
 **Hyper-V helper install/start fix**

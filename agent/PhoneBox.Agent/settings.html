@@ -1249,7 +1249,7 @@ nav a.on::before { color: var(--accent); }
       </div>
       <div class="card">
         <h3 style="margin:0 0 8px">AI Agents</h3>
-        <p class="hint" style="margin:0 0 12px">Open <a href="https://cursor.com/agents" target="_blank" rel="noopener">cursor.com/agents</a> in a dedicated Windows Edge/Chrome window. Sign in once — PhoneBox keeps a private browser profile so you stay logged in. Work in that window as on the website.</p>
+        <p class="hint" style="margin:0 0 12px">Open pulls <a href="https://cursor.com/agents" target="_blank" rel="noopener">cursor.com/agents</a> into a <b>PhoneBox</b> Windows window (WebView2). If Agents is already open, it brings that window to the front. Sign in once — the session stays in PhoneBox.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
           <button class="btn primary" type="button" id="aiAgentsOpen">Open AI Agents</button>
           <span class="hint" id="aiAgentsHint">…</span>
@@ -3351,9 +3351,9 @@ async function refreshAiAgentsStatus() {
   if (!el) return;
   try {
     const r = await (await fetch('/api/ai-agents')).json();
-    el.textContent = r.hasProfile
-      ? 'Profile ready — open to continue signed in'
-      : (r.windows ? 'Click Open, then sign in once in the Agents window' : 'Opens in your default browser');
+    if (r.phoneboxWindow) el.textContent = 'PhoneBox Agents window open — Open focuses it';
+    else if (r.hasProfile) el.textContent = 'Profile ready — open to continue signed in inside PhoneBox';
+    else el.textContent = r.windows ? 'Click Open — Agents opens inside a PhoneBox window' : 'Opens in your default browser';
   } catch (_) { el.textContent = 'Status unavailable'; }
 }
 $('aiAgentsOpen').onclick = async () => {
@@ -3362,10 +3362,11 @@ $('aiAgentsOpen').onclick = async () => {
   try {
     const r = await (await fetch('/api/ai-agents/open', { method: 'POST' })).json();
     if (r.ok) {
-      el.textContent = r.mode === 'edge-app' || r.mode === 'chrome-app'
-        ? 'Opened in a dedicated window (stays signed in)'
+      el.textContent = r.mode === 'phonebox-webview'
+        ? (r.focused ? 'Focused PhoneBox AI Agents window' : 'Opened inside PhoneBox')
         : (r.hint || 'Opened');
-      toast('AI Agents opened');
+      toast('AI Agents');
+      refreshAiAgentsStatus();
     } else el.textContent = r.error || 'Could not open';
   } catch (e) { el.textContent = e.message || 'Could not open'; }
 };
