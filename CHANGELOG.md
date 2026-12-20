@@ -8,6 +8,10 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.59 — 2026-12-20
+
+**Servers monitors UI**
+- Username and password fields sit side by side on one row in Settings › Servers monitors.
 ## 0.9.29-gtech.58 — 2026-12-20
 
 **Servers monitors (HP iLO / Dell iDRAC via Redfish)**
