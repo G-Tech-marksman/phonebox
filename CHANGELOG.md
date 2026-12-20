@@ -8,6 +8,17 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.60 — 2026-12-20
+
+**Full rebuild / republish + Panel updater**
+- Agent, Panel, Widgets APK, lean (fork channel only), Server Manager 1.0.6, and stable `downloads/` assets refreshed for Servers monitors.
+- **PhoneBox Panel**: Help → Check for updates… downloads the latest EXE with a % progress bar, then restarts to apply.
+- Stable `downloads/PhoneBoxPanel.version` for the Panel updater channel.
+- Canonical lean g19 (`apk-manual-pair-3124/PhoneBox.apk`) unchanged.
+
+## Server Manager 1.0.6 — 2026-12-20
+
+- Rebuild against current Settings (Servers monitors nav hidden in Manager shell).
 ## 0.9.29-gtech.59 — 2026-12-20
 
 **Servers monitors UI**
