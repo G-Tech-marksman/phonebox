@@ -253,13 +253,15 @@ public sealed class SessionsDialog : Form
         if (check != DialogResult.OK) return;
 
         UseWaitCursor = true;
-        Enabled = false;
+        _status.Text = "Pairing…";
+        _status.ForeColor = Color.DimGray;
         try
         {
+            // Claim only while this modal is open; pane WebViews start after Sessions closes.
             await _pairAsync(link).ConfigureAwait(true);
             _link.Text = "";
             _status.ForeColor = Color.DarkGreen;
-            _status.Text = $"Added “{link.Pc}” (stacked with other sessions).";
+            _status.Text = $"Added “{link.Pc}”. Close this dialog to show it in the stack.";
             RefreshList();
         }
         catch (Exception ex)
@@ -269,7 +271,6 @@ public sealed class SessionsDialog : Form
         }
         finally
         {
-            Enabled = true;
             UseWaitCursor = false;
         }
     }
@@ -298,7 +299,9 @@ public sealed class SessionsDialog : Form
         }
         await _onShownChanged(id).ConfigureAwait(true);
         _status.ForeColor = Color.DarkGreen;
-        _status.Text = next ? $"Showing “{pc.Name}”." : $"Hidden “{pc.Name}” (pairing kept).";
+        _status.Text = next
+            ? $"Will show “{pc.Name}” when you close Sessions."
+            : $"Hidden “{pc.Name}” (pairing kept). Close Sessions to apply.";
         RefreshList();
     }
 

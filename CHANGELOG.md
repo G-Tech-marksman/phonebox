@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.65 — 2026-12-20
+
+**PhoneBox Panel — fix hang when adding a session**
+- Claim runs off the UI thread with short HTTP-first timeouts (no 60s HTTPS stall).
+- WebView panes start only after the Sessions dialog closes (creating them under the modal froze Add).
+
 ## 0.9.29-gtech.64 — 2026-12-20
 
 **PhoneBox Panel — clear sessions on update + Backup / Restore**
