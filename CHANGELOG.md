@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.61 — 2026-12-20
+
+**PhoneBox Panel — Sessions**
+- File → **Sessions…**: list paired agents, **Switch**, **Remove**, and **Add** via paste `phonebox://pair` link (or Add with fields…).
+- First launch / no pairing opens Sessions. Forgetting the active PC from the panel UI reconnects to another session when one remains.
+
 ## 0.9.29-gtech.60 — 2026-12-20
 
 **Full rebuild / republish + Panel updater**

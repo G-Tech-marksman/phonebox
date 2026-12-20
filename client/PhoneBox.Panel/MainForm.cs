@@ -43,7 +43,8 @@ public sealed class MainForm : Form
 
         var menu = new MenuStrip();
         var file = new ToolStripMenuItem("File");
-        file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(ShowPairDialog));
+        file.DropDownItems.Add("Sessions…", null, (_, _) => BeginInvoke(ShowSessionsDialog));
+        file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(() => _ = ShowPairDialogAsync()));
         file.DropDownItems.Add("Reconnect", null, (_, _) => BeginInvoke(() => _ = ReconnectAsync()));
         file.DropDownItems.Add("Reload layout from agent", null, (_, _) =>
             BeginInvoke(() => _ = _web.ExecuteScriptAsync(
@@ -178,8 +179,9 @@ public sealed class MainForm : Form
             () => _bridgeKey,
             _store,
             _client,
-            () => BeginInvoke(ShowPairDialog),
+            () => BeginInvoke(() => _ = ShowPairDialogAsync()),
             id => BeginInvoke(() => _ = SwitchPcAsync(id)),
+            () => BeginInvoke(() => _ = AfterForgetAsync()),
             _version);
         // Host object → JS shim as window.Android (same name the panel expects)
         core.AddHostObjectToScript("phoneboxBridge", _bridge);
@@ -252,9 +254,9 @@ public sealed class MainForm : Form
                 NavigatePanel();
                 return;
             }
-            catch { /* fall through to pair */ }
+            catch { /* fall through to sessions */ }
         }
-        ShowPairDialog();
+        ShowSessionsDialog();
     }
 
     private void NavigatePanel()
@@ -264,7 +266,17 @@ public sealed class MainForm : Form
         _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html");
     }
 
-    private void ShowPairDialog()
+    private void ShowSessionsDialog()
+    {
+        using var dlg = new SessionsDialog(
+            _store,
+            link => PairAsync(link, reopenOnFailure: false),
+            SwitchPcAsync,
+            () => ShowPairDialogAsync(reopenOnFailure: false));
+        dlg.ShowDialog(this);
+    }
+
+    private async Task ShowPairDialogAsync(bool reopenOnFailure = true)
     {
         using var dlg = new PairDialog(_store, _store.Active);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -279,7 +291,7 @@ public sealed class MainForm : Form
                 return;
             }
             _store.Select(pc.Id);
-            _ = ReconnectAsync();
+            await ReconnectAsync().ConfigureAwait(true);
             MessageBox.Show(this,
                 $"Host/port updated for “{pc.Name}”.\nNow using {string.Join(", ", pc.Hosts)}:{pc.Port}",
                 "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -295,10 +307,10 @@ public sealed class MainForm : Form
             MessageBoxButtons.OKCancel,
             MessageBoxIcon.Question);
         if (check != DialogResult.OK) return;
-        _ = PairAsync(link);
+        await PairAsync(link, reopenOnFailure).ConfigureAwait(true);
     }
 
-    private async Task PairAsync(PairLink.Link link)
+    private async Task PairAsync(PairLink.Link link, bool reopenOnFailure = true)
     {
         UseWaitCursor = true;
         try
@@ -312,9 +324,13 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Pairing failed:\n" + ex.Message, "PhoneBox Panel",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            ShowPairDialog();
+            if (reopenOnFailure)
+            {
+                MessageBox.Show(this, "Pairing failed:\n" + ex.Message, "PhoneBox Panel",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                await ShowPairDialogAsync(reopenOnFailure: true).ConfigureAwait(true);
+            }
+            else throw;
         }
         finally { UseWaitCursor = false; }
     }
@@ -323,7 +339,7 @@ public sealed class MainForm : Form
     {
         if (_store.Active is null)
         {
-            ShowPairDialog();
+            ShowSessionsDialog();
             return;
         }
         try
@@ -345,10 +361,24 @@ public sealed class MainForm : Form
     {
         var pc = _store.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         if (pc is null) return;
+        _store.Select(id);
         _stream?.Stop();
         _client.UsePaired(pc);
         _stream?.Start();
         if (_webReady) NavigatePanel();
+        await Task.CompletedTask;
+    }
+
+    /// <summary>After the panel JS forgets a PC: reconnect to the new active, or open Sessions.</summary>
+    private async Task AfterForgetAsync()
+    {
+        if (_store.Active is { } pc)
+        {
+            await SwitchPcAsync(pc.Id).ConfigureAwait(true);
+            return;
+        }
+        _stream?.Stop();
+        ShowSessionsDialog();
         await Task.CompletedTask;
     }
 
