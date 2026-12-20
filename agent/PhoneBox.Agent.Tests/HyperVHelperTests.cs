@@ -20,6 +20,8 @@ public class HyperVHelperTests
         Assert.Equal("phone-box-helper", HyperVHelper.ServiceName);
         Assert.Equal("PhoneBoxHyperVHelper", HyperVHelper.TaskName);
         Assert.Equal("PhoneBoxHyperVHelper.exe", HyperVHelper.DedicatedHelperExeName);
+        Assert.Equal(27865, HyperVHelper.HelperTcpPort);
+        Assert.NotEqual(1766, HyperVHelper.HelperTcpPort);
     }
 
     [Theory]

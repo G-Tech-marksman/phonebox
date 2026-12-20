@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -22,12 +23,17 @@ public static class HyperVHelper
     /// <summary>Legacy scheduled task from gtech.88–.91 — removed on install.</summary>
     public const string TaskName = "PhoneBoxHyperVHelper";
     public const string DedicatedHelperExeName = "PhoneBoxHyperVHelper.exe";
+    /// <summary>Loopback TCP for dedicated helper — not Settings :1766.</summary>
+    public const int HelperTcpPort = 27865;
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
     };
+
+    public static string EndpointFilePath() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PhoneBox", "hyperv-helper.endpoint");
 
     public static string AgentExePath()
     {
@@ -87,7 +93,10 @@ public static class HyperVHelper
             exe = HelperExePath(),
             agentExe = AgentExePath(),
             dedicated = UsesDedicatedHelper(),
+            transport = TryReadEndpoint() is { } ep ? "tcp:" + ep.Port : "pipe",
+            endpoint = EndpointFilePath(),
             log = HelperLogPath(),
+            lastPingError = _lastPingError,
             lastLog,
             hint = running
                 ? "Service phone-box-helper is running — the Hyper-V widget can list VMs."
@@ -96,6 +105,8 @@ public static class HyperVHelper
                     : "Install helper once (UAC) — creates Windows service phone-box-helper (LocalSystem).",
         };
     }
+
+    private static string? _lastPingError;
 
     public static bool IsRunning()
     {
@@ -111,11 +122,19 @@ public static class HyperVHelper
     {
         try
         {
-            var resp = await CallAsync("""{"op":"ping"}""", ct, timeoutMs: 1500);
+            var resp = await CallAsync("""{"op":"ping"}""", ct, timeoutMs: 2500);
             using var doc = JsonDocument.Parse(resp);
-            return doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
+            var ok = doc.RootElement.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True;
+            if (ok) _lastPingError = null;
+            else _lastPingError = "ping returned not-ok";
+            return ok;
         }
-        catch { return false; }
+        catch (Exception ex)
+        {
+            _lastPingError = ex.GetType().Name + ": " + ex.Message;
+            try { Log("ping fail: " + _lastPingError); } catch { /* ignore */ }
+            return false;
+        }
     }
 
     public static async Task<(bool Ok, string? Error, string? RawJson)> ListAsync(CancellationToken ct)
@@ -230,6 +249,10 @@ public static class HyperVHelper
             KillStrayHelpers(exceptPid: Environment.ProcessId);
             Thread.Sleep(400);
 
+            // Loopback TCP endpoint (port 27865 — not Settings 1766) + shared token.
+            WriteEndpointFile(HelperTcpPort, Guid.NewGuid().ToString("N"));
+            Log("install: endpoint " + EndpointFilePath() + " port=" + HelperTcpPort);
+
             var binPath = ServiceBinPath(helperExe);
             Log("install: helper=" + helperExe + " dedicated=" + UsesDedicatedHelper() + " binPath=" + binPath);
             if (ServiceInstalled())
@@ -249,7 +272,7 @@ public static class HyperVHelper
                 return 4;
             }
 
-            _ = RunTool("sc.exe", ["description", ServiceName, "PhoneBox Hyper-V helper (LocalSystem named pipe for Get-VM)"]);
+            _ = RunTool("sc.exe", ["description", ServiceName, "PhoneBox Hyper-V helper (LocalSystem loopback TCP for Get-VM)"]);
             _ = RunTool("sc.exe", ["failure", ServiceName, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/5000"]);
             var qc = RunTool("sc.exe", ["qc", ServiceName]);
             Log("install: sc qc " + Trunc(qc.Out, 400));
@@ -756,14 +779,122 @@ public static class HyperVHelper
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         linked.CancelAfter(timeoutMs);
+
+        // Prefer loopback TCP (dedicated helper). Fall back to legacy named pipe.
+        var endpoint = TryReadEndpoint();
+        if (endpoint is { } ep)
+        {
+            var payload = InjectToken(requestJson, ep.Token);
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(System.Net.IPAddress.Loopback, ep.Port, linked.Token);
+            await using var stream = tcp.GetStream();
+            await using var writer = new StreamWriter(stream, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+            await writer.WriteLineAsync(payload.AsMemory(), linked.Token);
+            var resp = await reader.ReadLineAsync(linked.Token);
+            if (resp is null) throw new IOException("Hyper-V helper closed the TCP connection");
+            return resp;
+        }
+
         await using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         await client.ConnectAsync(Math.Min(timeoutMs, 4000), linked.Token);
-        await using var writer = new StreamWriter(client, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
-        using var reader = new StreamReader(client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
-        await writer.WriteLineAsync(requestJson.AsMemory(), linked.Token);
-        var resp = await reader.ReadLineAsync(linked.Token);
-        if (resp is null) throw new IOException("Hyper-V helper closed the pipe");
-        return resp;
+        await using var pipeWriter = new StreamWriter(client, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
+        using var pipeReader = new StreamReader(client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+        await pipeWriter.WriteLineAsync(requestJson.AsMemory(), linked.Token);
+        var pipeResp = await pipeReader.ReadLineAsync(linked.Token);
+        if (pipeResp is null) throw new IOException("Hyper-V helper closed the pipe");
+        return pipeResp;
+    }
+
+    private static string InjectToken(string requestJson, string token)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(requestJson);
+            var buf = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in doc.RootElement.EnumerateObject())
+                buf[p.Name] = p.Value.Clone();
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("token", token);
+                foreach (var (k, v) in buf)
+                {
+                    if (k.Equals("token", StringComparison.OrdinalIgnoreCase)) continue;
+                    writer.WritePropertyName(k);
+                    v.WriteTo(writer);
+                }
+                writer.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+        catch
+        {
+            return requestJson;
+        }
+    }
+
+    internal static (int Port, string Token)? TryReadEndpoint()
+    {
+        try
+        {
+            var path = EndpointFilePath();
+            if (!File.Exists(path)) return null;
+            int? port = null;
+            string? token = null;
+            foreach (var raw in File.ReadAllLines(path))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith('#')) continue;
+                var eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                var key = line[..eq].Trim();
+                var val = line[(eq + 1)..].Trim();
+                if (key.Equals("port", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, out var p))
+                    port = p;
+                else if (key.Equals("token", StringComparison.OrdinalIgnoreCase) && val.Length > 0)
+                    token = val;
+            }
+            if (port is int po && po is > 0 and < 65536 && !string.IsNullOrEmpty(token))
+                return (po, token);
+        }
+        catch { /* ignore */ }
+        return null;
+    }
+
+    private static void WriteEndpointFile(int port, string token)
+    {
+        var path = EndpointFilePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "port=" + port + Environment.NewLine + "token=" + token + Environment.NewLine);
+        Log("install: wrote endpoint port=" + port);
+        if (OperatingSystem.IsWindows())
+            HardenEndpointAclWindows(path);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void HardenEndpointAclWindows(string path)
+    {
+        try
+        {
+            var fi = new FileInfo(path);
+            var sec = fi.GetAccessControl();
+            sec.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (FileSystemAccessRule rule in sec.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                sec.RemoveAccessRule(rule);
+            sec.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            sec.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            sec.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            fi.SetAccessControl(sec);
+        }
+        catch (Exception ex) { Log("install: endpoint acl " + ex.Message); }
     }
 
     private static (int Code, string Out, string Err) RunPowerShell(string command)

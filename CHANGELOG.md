@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.97 — 2026-12-20
+
+**Hyper-V helper: loopback TCP instead of named pipe**
+- Dedicated helper listens on **127.0.0.1:27865** (not Settings **:1766**) with a token in `%ProgramData%\PhoneBox\hyperv-helper.endpoint`.
+- Avoids Session-0 named-pipe ACL blocks that left the service “Running” while the agent got no answer.
+
 ## 0.9.29-gtech.96 — 2026-12-20
 
 **Hyper-V: never Kill() the live service helper**

@@ -6,13 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PhoneBoxHyperVHelper</AssemblyName>
     <RootNamespace>PhoneBox.HyperVHelper</RootNamespace>
-    <Version>0.9.29-gtech.96</Version>
+    <Version>0.9.29-gtech.97</Version>
     <Description>PhoneBox LocalSystem Hyper-V named-pipe helper (phone-box-helper service).</Description>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Keep explicit so single-file publish embeds pipe ACL types for Session-0 → user. -->
-    <PackageReference Include="System.IO.Pipes.AccessControl" Version="5.0.0" />
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="9.0.0" />
   </ItemGroup>
 </Project>

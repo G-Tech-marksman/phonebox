@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using System.IO.Pipes;
-using System.Runtime.Versioning;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -8,10 +8,17 @@ using System.Text.Json;
 
 namespace PhoneBox.HyperVHelper;
 
-/// <summary>Named pipe PhoneBox.HyperV — ping / list / act for Get-VM as LocalSystem.</summary>
+/// <summary>
+/// LocalSystem Hyper-V helper endpoint. Uses loopback TCP (not a named pipe) so the
+/// interactive tray agent can reach Session-0 without pipe ACL failures.
+/// Protocol: one UTF-8 JSON line request → one JSON line response, then close.
+/// First property may be <c>token</c> matching ProgramData endpoint file.
+/// </summary>
 internal static class PipeServer
 {
-    public const string PipeName = "PhoneBox.HyperV";
+    public const string PipeName = "PhoneBox.HyperV"; // legacy name kept for logs/docs
+    /// <summary>Loopback-only helper port — kept far from Settings HTTP :1766.</summary>
+    public const int DefaultPort = 27865;
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -21,136 +28,94 @@ internal static class PipeServer
 
     public static async Task RunAsync(CancellationToken ct = default)
     {
-        Log.Write("pipe starting as " + Environment.UserName + " pid=" + Environment.ProcessId);
+        Log.Write("endpoint starting as " + Environment.UserName + " pid=" + Environment.ProcessId);
         using var mutex = new Mutex(true, @"Global\PhoneBox.HyperV.Helper", out var created);
         if (!created)
             Log.Write("mutex already held — continuing anyway");
 
-        while (!ct.IsCancellationRequested)
+        var (port, token) = EndpointFile.Ensure();
+        Log.Write("endpoint listen 127.0.0.1:" + port);
+
+        TcpListener? listener = null;
+        try
         {
-            NamedPipeServerStream? server = null;
-            try
+            listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            Log.WriteReady(true);
+            Log.Write("endpoint ready, waiting for connection");
+
+            while (!ct.IsCancellationRequested)
             {
-                server = await CreateWithRetryAsync(ct);
-                Log.WriteReady(true);
-                Log.Write("pipe ready, waiting for connection");
-                while (!ct.IsCancellationRequested)
+                TcpClient client;
+                try
                 {
-                    await server.WaitForConnectionAsync(ct);
-                    Log.Write("client connected");
-                    var recreate = false;
+                    client = await listener.AcceptTcpClientAsync(ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+                catch (Exception ex)
+                {
+                    Log.Write("accept " + ex.GetType().Name + ": " + ex.Message);
+                    continue;
+                }
+
+                _ = Task.Run(async () =>
+                {
                     try
                     {
-                        using var reader = new StreamReader(server, Encoding.UTF8, false, 4096, leaveOpen: true);
-                        await using var writer = new StreamWriter(server, Encoding.UTF8, 4096, leaveOpen: true) { AutoFlush = true };
-                        var line = await reader.ReadLineAsync(ct);
-                        var response = await HandleAsync(line);
-                        await writer.WriteLineAsync(response.AsMemory(), ct);
-                        await writer.FlushAsync(ct);
+                        using (client)
+                            await HandleClientAsync(client, token, ct);
                     }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch (Exception ex)
                     {
-                        Log.Write("request " + ex.GetType().Name + ": " + ex.Message);
+                        Log.Write("client " + ex.GetType().Name + ": " + ex.Message);
                     }
-                    finally
-                    {
-                        try
-                        {
-                            if (server.IsConnected) server.Disconnect();
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Write("disconnect " + ex.Message);
-                            recreate = true;
-                        }
-                    }
-                    if (recreate) break;
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (Exception ex)
-            {
-                Log.WriteReady(false);
-                Log.Write("loop " + ex.GetType().Name + ": " + ex.Message);
-                try { await Task.Delay(750, ct); } catch { break; }
-            }
-            finally
-            {
-                try { server?.Dispose(); } catch { /* ignore */ }
+                }, ct);
             }
         }
-        Log.WriteReady(false);
-        Log.Write("pipe stopped");
-        try { mutex.ReleaseMutex(); } catch { /* ignore */ }
-    }
-
-    private static async Task<NamedPipeServerStream> CreateWithRetryAsync(CancellationToken ct)
-    {
-        for (var i = 1; i <= 10; i++)
+        finally
         {
-            try { return Create(); }
-            catch (IOException ex) when (ex.Message.Contains("busy", StringComparison.OrdinalIgnoreCase))
-            {
-                Log.Write("pipe busy attempt " + i);
-                await Task.Delay(300 * i, ct);
-            }
+            try { listener?.Stop(); } catch { /* ignore */ }
+            Log.WriteReady(false);
+            Log.Write("endpoint stopped");
+            try { mutex.ReleaseMutex(); } catch { /* ignore */ }
         }
-        return Create();
     }
 
-    [SupportedOSPlatform("windows")]
-    private static NamedPipeServerStream Create()
+    private static async Task HandleClientAsync(TcpClient client, string token, CancellationToken ct)
     {
-        // Session-0 LocalSystem → interactive user agent. Mirror agent ACL + Authenticated Users.
-        var security = new PipeSecurity();
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.WorldSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
-            PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance,
-            AccessControlType.Allow));
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create(
-            PipeName,
-            PipeDirection.InOut,
-            maxNumberOfServerInstances: 1,
-            PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous,
-            inBufferSize: 0,
-            outBufferSize: 0,
-            pipeSecurity: security);
+        Log.Write("client connected from " + client.Client.RemoteEndPoint);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, false, 4096, leaveOpen: true);
+        await using var writer = new StreamWriter(stream, Encoding.UTF8, 4096, leaveOpen: true) { AutoFlush = true };
+        var line = await reader.ReadLineAsync(ct);
+        var response = HandleLine(line, token);
+        await writer.WriteLineAsync(response.AsMemory(), ct);
+        await writer.FlushAsync(ct);
     }
 
-    private static Task<string> HandleAsync(string? line)
+    private static string HandleLine(string? line, string expectedToken)
     {
         if (string.IsNullOrWhiteSpace(line))
-            return Task.FromResult("""{"ok":false,"error":"empty request"}""");
+            return """{"ok":false,"error":"empty request"}""";
         try
         {
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
+            var got = root.TryGetProperty("token", out var t) ? t.GetString() : null;
+            if (!string.Equals(got, expectedToken, StringComparison.Ordinal))
+                return """{"ok":false,"error":"unauthorized"}""";
             var op = root.TryGetProperty("op", out var o) ? o.GetString() : null;
-            return Task.FromResult(op switch
+            return op switch
             {
                 "ping" => """{"ok":true}""",
                 "list" => HandleList(),
                 "act" => HandleAct(root),
                 _ => """{"ok":false,"error":"unknown op"}""",
-            });
+            };
         }
         catch (Exception ex)
         {
-            return Task.FromResult(JsonSerializer.Serialize(new { ok = false, error = ex.Message }, JsonOpts));
+            return JsonSerializer.Serialize(new { ok = false, error = ex.Message }, JsonOpts);
         }
     }
 
@@ -220,17 +185,94 @@ internal static class PipeServer
     }
 }
 
+/// <summary>%ProgramData%\PhoneBox\hyperv-helper.endpoint — port + token for loopback TCP.</summary>
+internal static class EndpointFile
+{
+    public static string Path =>
+        System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "PhoneBox",
+            "hyperv-helper.endpoint");
+
+    public static (int Port, string Token) Ensure()
+    {
+        try
+        {
+            var existing = Read();
+            if (existing is not null) return existing.Value;
+        }
+        catch { /* recreate */ }
+
+        var port = PipeServer.DefaultPort;
+        var token = Guid.NewGuid().ToString("N");
+        Write(port, token);
+        return (port, token);
+    }
+
+    public static (int Port, string Token)? Read()
+    {
+        var path = Path;
+        if (!File.Exists(path)) return null;
+        int? port = null;
+        string? token = null;
+        foreach (var raw in File.ReadAllLines(path))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            var eq = line.IndexOf('=');
+            if (eq <= 0) continue;
+            var key = line[..eq].Trim();
+            var val = line[(eq + 1)..].Trim();
+            if (key.Equals("port", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, out var p))
+                port = p;
+            else if (key.Equals("token", StringComparison.OrdinalIgnoreCase) && val.Length > 0)
+                token = val;
+        }
+        if (port is int po && po is > 0 and < 65536 && !string.IsNullOrEmpty(token))
+            return (po, token);
+        return null;
+    }
+
+    public static void Write(int port, string token)
+    {
+        var path = Path;
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "port=" + port + Environment.NewLine + "token=" + token + Environment.NewLine);
+        try { HardenAcl(path); } catch { /* best effort */ }
+    }
+
+    private static void HardenAcl(string path)
+    {
+        var fi = new FileInfo(path);
+        var sec = fi.GetAccessControl();
+        sec.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        var rules = sec.GetAccessRules(true, true, typeof(SecurityIdentifier));
+        foreach (FileSystemAccessRule rule in rules)
+            sec.RemoveAccessRule(rule);
+        sec.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            FileSystemRights.FullControl, AccessControlType.Allow));
+        sec.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            FileSystemRights.FullControl, AccessControlType.Allow));
+        sec.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+            FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+        fi.SetAccessControl(sec);
+    }
+}
+
 internal static class Log
 {
     private static string LogPath()
     {
-        var dir = Path.GetDirectoryName(Environment.ProcessPath);
-        if (!string.IsNullOrEmpty(dir)) return Path.Combine(dir, "hyperv-helper.log");
-        return Path.Combine(Path.GetTempPath(), "PhoneBox-hyperv-helper.log");
+        var dir = System.IO.Path.GetDirectoryName(Environment.ProcessPath);
+        if (!string.IsNullOrEmpty(dir)) return System.IO.Path.Combine(dir, "hyperv-helper.log");
+        return System.IO.Path.Combine(System.IO.Path.GetTempPath(), "PhoneBox-hyperv-helper.log");
     }
 
     private static string ReadyPath() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PhoneBox", "hyperv-helper.ready");
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PhoneBox", "hyperv-helper.ready");
 
     public static void Write(string message)
     {
@@ -243,7 +285,7 @@ internal static class Log
         try
         {
             var path = ReadyPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
             if (!ready) { File.Delete(path); return; }
             File.WriteAllText(path, DateTime.UtcNow.ToString("o") + " pid=" + Environment.ProcessId + Environment.NewLine);
         }
