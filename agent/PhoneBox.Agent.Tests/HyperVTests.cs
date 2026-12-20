@@ -7,6 +7,19 @@ namespace PhoneBox.Agent.Tests;
 
 public class HyperVTests
 {
+    [Theory]
+    [InlineData("You do not have permission to complete this task.", true)]
+    [InlineData("Access is denied.", true)]
+    [InlineData("Get-VM : The term 'Get-VM' is not recognized", false)]
+    public void FriendlyErrorMapsPermission(string raw, bool permission)
+    {
+        var msg = HyperVMonitor.FriendlyError(raw);
+        if (permission)
+            Assert.Contains("Servers monitors", msg, StringComparison.OrdinalIgnoreCase);
+        else
+            Assert.Contains("not installed", msg, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void ParseSingleVmObject()
     {

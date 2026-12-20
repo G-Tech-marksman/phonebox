@@ -41,6 +41,20 @@ public class ConfigTests
     }
 
     [Fact]
+    public void NullHyperVPasswordKeepsStoredSecretButEmptyClearsIt()
+    {
+        var proposed = JsonSerializer.Deserialize<AgentConfig>(
+            """{"hyperV":{"username":"HVAdmin","password":null}}""", ConfigStore.ReadOpts)!;
+        Assert.True(ConfigStore.PreserveHyperVPassword(proposed, "keep-me"));
+        Assert.Equal("keep-me", proposed.HyperV.Password);
+
+        proposed.HyperV.Password = "";
+        Assert.False(ConfigStore.PreserveHyperVPassword(proposed, "keep-me"));
+        Assert.Equal("", proposed.HyperV.Password);
+        Assert.False(ConfigStore.PreserveHyperVPassword(proposed, null));
+    }
+
+    [Fact]
     public void BmcNormalizeStripsCredentialsAndSchemeFromHost()
     {
         var c = Load("""{"bmc":{"servers":[{"name":"Lab","host":"https://user:secret@192.168.1.20:8443/redfish","port":0,"username":"admin","password":"x"}]}}""");

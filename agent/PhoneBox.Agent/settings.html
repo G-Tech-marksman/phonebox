@@ -1211,7 +1211,7 @@ nav a.on::before { color: var(--accent); }
 
     <section id="servers" class="admin-only">
       <h2>Servers monitors</h2>
-      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Passwords are stored only in this agent's settings file (owner-only) and are never put in URLs or sent to the phone.</p>
+      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Configure <b>Hyper-V</b> access below when the Hyper-V widget says access is denied. Passwords are stored only in this agent's settings file (owner-only) and are never put in URLs or sent to the phone.</p>
       <div class="card">
         <h3 style="margin:0 0 8px">BMC connections</h3>
         <p class="hint" style="margin:0 0 12px">Use the BMC's HTTPS address (usually port 443). Create a read-only BMC user when you can. Self-signed certificates are accepted for the host you enter. Remote Manager stays under Updates → Open Manager.</p>
@@ -1219,6 +1219,23 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-top:10px">
           <button class="btn" type="button" id="bmcAdd">Add server</button>
           <span class="hint" id="bmcHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Hyper-V</h3>
+        <p class="hint" style="margin:0 0 12px">Needed when the Hyper-V widget shows a permission error. Enter a Windows account that is in the <b>Hyper-V Administrators</b> group on this PC (or on the remote host). Leave username empty to use the account that runs PhoneBoxAgent. Computer name empty = this PC.</p>
+        <div class="row" style="gap:8px;margin-bottom:10px;align-items:center">
+          <label class="switch"><input type="checkbox" data-bind="hyperV.enabled"><span></span></label>
+          <span>Enable Hyper-V polling for the widget</span>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="hvComputer">Computer name (optional)</label><input id="hvComputer" type="text" data-bind="hyperV.computerName" maxlength="253" placeholder="This PC" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label for="hvUser">Username</label><input id="hvUser" type="text" data-bind="hyperV.username" maxlength="128" placeholder="DOMAIN\admin or .\Administrator" spellcheck="false" autocomplete="off"></div>
+        </div>
+        <div class="field"><label for="hvPass">Password</label><input id="hvPass" type="password" data-bind="hyperV.password" maxlength="256" placeholder="Password" autocomplete="new-password"></div>
+        <div class="row" style="gap:8px;margin-top:10px">
+          <button class="btn" type="button" id="hvTest">Test</button>
+          <span class="hint" id="hvHint"></span>
         </div>
       </div>
     </section>
@@ -3251,6 +3268,24 @@ $('bmcAdd').onclick = () => {
   cfg.bmc.servers.push({ id: bmcId(), name: '', vendor: '', host: '', port: 443, username: '', password: '', enabled: true });
   renderBmc(); changed();
 };
+$('hvTest').onclick = async () => {
+  const hint = $('hvHint');
+  hint.textContent = 'Testing…';
+  try {
+    cfg.hyperV ??= {};
+    const body = {
+      enabled: cfg.hyperV.enabled !== false,
+      computerName: cfg.hyperV.computerName || '',
+      username: cfg.hyperV.username || '',
+      password: cfg.hyperV.password || null,
+    };
+    const r = await (await fetch('/api/hyperv/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (r.ok) {
+      const names = Array.isArray(r.names) && r.names.length ? ' · ' + r.names.join(', ') : '';
+      hint.textContent = `OK · ${r.running ?? 0}/${r.count ?? 0} running` + names;
+    } else hint.textContent = r.error || 'Failed';
+  } catch (e) { hint.textContent = e.message || 'Failed'; }
+};
 // Which settings.json files Install / Remove hook write, shown before they do; only with other accounts set up
 function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');
@@ -3331,7 +3366,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.bmc ??= { servers: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.bmc ??= { servers: [] }; cfg.hyperV ??= { enabled: true, computerName: '', username: '', password: null }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();

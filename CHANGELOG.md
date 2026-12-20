@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.83 — 2026-12-20
+
+**Hyper-V: fix permission errors via Servers monitors**
+- Settings › **Servers monitors › Hyper-V**: optional Windows username/password (Hyper-V Administrators) and computer name.
+- Agent runs `Get-VM` / start-stop as that account (or with `-ComputerName`/`-Credential` for a remote host).
+- Clearer widget error pointing at this settings card when access is denied.
+
 ## 0.9.29-gtech.82 — 2026-12-20
 
 **Plugins: install widgets from zip or GitHub `widget/`**

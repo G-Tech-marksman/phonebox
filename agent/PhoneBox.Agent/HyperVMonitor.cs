@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security;
+using System.Text;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -14,6 +16,7 @@ public sealed record HyperVSnapshot(bool Available, string? Error, IReadOnlyList
 
 /// <summary>
 /// Hyper-V virtual machines for the Hyper-V widget (Windows only): <c>Get-VM</c> while a phone is watching.
+/// Optional account under Settings › Servers monitors › Hyper-V when the agent user lacks Hyper-V rights.
 /// Start / stop / restart only when a Hyper-V widget has "Allow start / stop" turned on.
 /// </summary>
 public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log) : BackgroundService
@@ -81,20 +84,18 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             return;
         }
 
-        // Name + State cover the widget; Id for actions; Status/Uptime for the subtitle.
-        var script = "Get-VM | Select-Object Name,Id,State,Status," +
-                     "@{N='Uptime';E={ if ($_.Uptime) { $_.Uptime.ToString() } else { $null } }} | ConvertTo-Json -Compress";
-        var (code, output, error) = await Exec(ct, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+        var hv = config.Get().HyperV ?? new HyperVConfig();
+        if (!hv.Enabled)
+        {
+            _snap = new(false, "Hyper-V is turned off in Settings › Servers monitors › Hyper-V", [], Now());
+            return;
+        }
+
+        var script = BuildListScript(hv);
+        var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
         if (code != 0)
         {
-            var msg = FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed";
-            if (msg.Contains("is not recognized", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("Get-VM", StringComparison.OrdinalIgnoreCase)
-                   && msg.Contains("not found", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
-                   && msg.Contains("not installed", StringComparison.OrdinalIgnoreCase))
-                msg = "Hyper-V is not installed or the Hyper-V PowerShell module is unavailable";
-            _snap = new(false, msg, [], Now());
+            _snap = new(false, FriendlyError(FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed"), [], Now());
             return;
         }
 
@@ -125,12 +126,36 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
     public bool ControlAllowed() =>
         config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "hyperv" && w.Bool("control") == true);
 
+    public async Task<object> TestAsync(HyperVConfig? body, CancellationToken ct = default)
+    {
+        if (!OperatingSystem.IsWindows() && RunnerOverride is null)
+            return new { ok = false, error = "Hyper-V is only available on Windows" };
+        var hv = NormalizeProbe(body) ?? config.Get().HyperV ?? new HyperVConfig();
+        if (string.IsNullOrEmpty(hv.Password) && !string.IsNullOrWhiteSpace((config.Get().HyperV?.Password)))
+            hv.Password = config.Get().HyperV!.Password;
+        try
+        {
+            var script = BuildListScript(hv);
+            var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+            if (code != 0)
+                return new { ok = false, error = FriendlyError(FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed") };
+            var vms = ParseVms(output);
+            return new { ok = true, count = vms.Count, running = vms.Count(v => v.State == "running"), names = vms.Take(8).Select(v => v.Name).ToArray() };
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = FriendlyError(ex.Message) };
+        }
+    }
+
     public async Task<string?> ActAsync(string id, string action)
     {
         if (!OperatingSystem.IsWindows() && RunnerOverride is null)
             return "Hyper-V is only available on Windows";
         if (!ControlAllowed()) return "starting and stopping VMs is turned off in the widget's settings";
         if (action is not ("start" or "stop" or "restart")) return "unknown action";
+        var hv = config.Get().HyperV ?? new HyperVConfig();
+        if (!hv.Enabled) return "Hyper-V is turned off in Settings › Servers monitors › Hyper-V";
         if (_snap.Updated == 0) await RefreshColdCacheAsync();
         var vm = _snap.Vms.FirstOrDefault(v =>
             v.Id.Equals(id, StringComparison.OrdinalIgnoreCase)
@@ -138,16 +163,8 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         if (vm is null) return "unknown VM";
         if (!ControlAllowed()) return "starting and stopping VMs is turned off in the widget's settings";
 
-        // Escape single quotes for PowerShell single-quoted strings.
-        var safe = vm.Name.Replace("'", "''", StringComparison.Ordinal);
-        var script = action switch
-        {
-            "start" => $"Start-VM -Name '{safe}'",
-            "stop" => $"Stop-VM -Name '{safe}' -Force",
-            "restart" => $"Restart-VM -Name '{safe}' -Force",
-            _ => "",
-        };
-        var (code, _, error) = await Exec(CancellationToken.None,
+        var script = BuildActScript(hv, action, vm.Name);
+        var (code, _, error) = await Exec(CancellationToken.None, hv,
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
         log.LogInformation("hyperv {Action} {Name}: {Result}", action, vm.Name, code == 0 ? "ok" : error);
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
@@ -157,13 +174,13 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             catch { }
             finally { _gate.Release(); }
         }
-        return code == 0 ? null : FirstLine(error) ?? $"Hyper-V {action} failed";
+        return code == 0 ? null : FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
     }
 
-    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, params string[] args) =>
-        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, args);
+    private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig hv, params string[] args) =>
+        RunnerOverride is { } fn ? fn(ct, args) : Run(ct, hv, args);
 
-    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, params string[] args)
+    private static async Task<(int Code, string Out, string Err)> Run(CancellationToken ct, HyperVConfig hv, params string[] args)
     {
         var psi = new ProcessStartInfo("powershell.exe")
         {
@@ -174,6 +191,17 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             WorkingDirectory = AppPaths.NeutralCwd,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
+
+        // Local host + username/password: run PowerShell as that Windows account (Hyper-V Administrators).
+        // Remote ComputerName uses -Credential inside the script instead.
+        if (string.IsNullOrWhiteSpace(hv.ComputerName)
+            && !string.IsNullOrWhiteSpace(hv.Username)
+            && !string.IsNullOrEmpty(hv.Password)
+            && OperatingSystem.IsWindows())
+        {
+            ApplyRunAs(psi, hv.Username, hv.Password);
+        }
+
         using var p = Process.Start(psi)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
@@ -189,6 +217,115 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             try { p.Kill(true); } catch { }
             throw;
         }
+    }
+
+    private static void ApplyRunAs(ProcessStartInfo psi, string username, string password)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var (user, domain) = SplitUser(username);
+        psi.UserName = user;
+        if (!string.IsNullOrEmpty(domain)) psi.Domain = domain;
+        psi.Password = ToSecure(password);
+        psi.LoadUserProfile = true;
+    }
+
+    private static (string User, string Domain) SplitUser(string raw)
+    {
+        var s = raw.Trim();
+        if (s.Contains('\\'))
+        {
+            var i = s.IndexOf('\\');
+            return (s[(i + 1)..], s[..i]);
+        }
+        if (s.Contains('@')) return (s, "");
+        return (s, ".");
+    }
+
+    private static SecureString ToSecure(string password)
+    {
+        var ss = new SecureString();
+        foreach (var c in password) ss.AppendChar(c);
+        ss.MakeReadOnly();
+        return ss;
+    }
+
+    private static string BuildListScript(HyperVConfig hv) =>
+        BuildVmPipe(hv) + " | Select-Object Name,Id,State,Status," +
+        "@{N='Uptime';E={ if ($_.Uptime) { $_.Uptime.ToString() } else { $null } }} | ConvertTo-Json -Compress";
+
+    private static string BuildActScript(HyperVConfig hv, string action, string vmName)
+    {
+        var safe = PsQuote(vmName);
+        var verb = action switch
+        {
+            "start" => "Start-VM",
+            "stop" => "Stop-VM",
+            "restart" => "Restart-VM",
+            _ => "Start-VM",
+        };
+        var force = action is "stop" or "restart" ? " -Force" : "";
+        return BuildPrefix(hv) + $"{verb} -Name {safe}{force}" + BuildSplatSuffix(hv);
+    }
+
+    private static string BuildVmPipe(HyperVConfig hv) => BuildPrefix(hv) + "Get-VM" + BuildSplatSuffix(hv);
+
+    /// <summary>
+    /// Remote host (or local with credentials but not process-runas): inject PSCredential + ComputerName.
+    /// Local run-as leaves ComputerName empty and puts credentials on ProcessStartInfo instead.
+    /// </summary>
+    private static string BuildPrefix(HyperVConfig hv)
+    {
+        // Remote host: credentials go in the script. Local host uses ProcessStartInfo run-as instead.
+        var host = (hv.ComputerName ?? "").Trim();
+        if (string.IsNullOrEmpty(host)) return "";
+        var user = (hv.Username ?? "").Trim();
+        var pass = hv.Password;
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) return "";
+        return "$__hvSec = ConvertTo-SecureString " + PsQuote(pass) + " -AsPlainText -Force; "
+            + "$__hvCred = New-Object System.Management.Automation.PSCredential (" + PsQuote(user) + ", $__hvSec); ";
+    }
+
+    private static string BuildSplatSuffix(HyperVConfig hv)
+    {
+        var host = (hv.ComputerName ?? "").Trim();
+        if (string.IsNullOrEmpty(host)) return "";
+        var sb = new StringBuilder();
+        sb.Append(" -ComputerName ").Append(PsQuote(host));
+        if (!string.IsNullOrWhiteSpace(hv.Username) && !string.IsNullOrEmpty(hv.Password))
+            sb.Append(" -Credential $__hvCred");
+        return sb.ToString();
+    }
+
+    private static string PsQuote(string value) =>
+        "'" + (value ?? "").Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static HyperVConfig? NormalizeProbe(HyperVConfig? body)
+    {
+        if (body is null) return null;
+        return new HyperVConfig
+        {
+            Enabled = body.Enabled,
+            ComputerName = (body.ComputerName ?? "").Trim(),
+            Username = (body.Username ?? "").Trim(),
+            Password = body.Password,
+        };
+    }
+
+    internal static string FriendlyError(string? msg)
+    {
+        var m = (msg ?? "").Trim();
+        if (m.Length == 0) return "Hyper-V request failed";
+        if (m.Contains("is not recognized", StringComparison.OrdinalIgnoreCase)
+            || (m.Contains("Get-VM", StringComparison.OrdinalIgnoreCase) && m.Contains("not found", StringComparison.OrdinalIgnoreCase))
+            || (m.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) && m.Contains("not installed", StringComparison.OrdinalIgnoreCase)))
+            return "Hyper-V is not installed or the Hyper-V PowerShell module is unavailable";
+        if (m.Contains("permission", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
+            return "Hyper-V access denied. Open Settings › Servers monitors › Hyper-V and enter a Windows account that is in the Hyper-V Administrators group (username + password), then Test and Save.";
+        return m;
     }
 
     private static string NormalizeState(string? state)
@@ -214,7 +351,6 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
     {
         if (string.IsNullOrWhiteSpace(raw)) yield break;
         var trimmed = raw.Trim();
-        // Single object when only one VM exists.
         if (trimmed.StartsWith('{'))
         {
             JsonDocument? one = null;

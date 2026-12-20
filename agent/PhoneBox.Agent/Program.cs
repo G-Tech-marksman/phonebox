@@ -744,6 +744,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
                 row.Remove("password");
             }
         }
+        if (publicConfig?["hyperV"] is JsonObject hyperV) hyperV.Remove("password");
         json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
     }
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -768,6 +769,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey)) preserved = true;
     if (ConfigStore.PreserveUpdatesToken(proposed, cfg.Get().Updates.Token)) preserved = true;
     if (ConfigStore.PreserveBmcPasswords(proposed, cfg.Get().Bmc.Servers)) preserved = true;
+    if (ConfigStore.PreserveHyperVPassword(proposed, cfg.Get().HyperV.Password)) preserved = true;
     if (preserved) body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -1080,6 +1082,12 @@ app.MapGet("/api/hyperv", async (HyperVMonitor hyperv, CancellationToken ct) =>
     Results.Json(new { snapshot = await hyperv.SnapshotAsync(ct), control = hyperv.ControlAllowed() }));
 app.MapPost("/api/hyperv/{id}/{action}", async (string id, string action, HyperVMonitor hyperv) =>
     await hyperv.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+app.MapPost("/api/hyperv/test", async (HyperVConfig body, ConfigStore cfg, HyperVMonitor hyperv, CancellationToken ct) =>
+{
+    if (string.IsNullOrEmpty(body.Password))
+        body.Password = cfg.Get().HyperV?.Password;
+    return Results.Json(await hyperv.TestAsync(body, ct));
+});
 
 // BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
 app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>
