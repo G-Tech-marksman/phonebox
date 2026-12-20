@@ -748,6 +748,23 @@ nav a.on::before { color: var(--accent); }
       </div>
 
       <div class="card">
+        <h3 data-i18n="s.ilo.title">HPE iLO</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="ilo.enabled" aria-labelledby="iloEnabledLabel"><span></span></label> <span id="iloEnabledLabel" data-i18n="s.ilo.enable">Connect to iLO (for the iLO widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ilo.hint">For the <b>iLO</b> widget. Enter the BMC address and a read account. PhoneBox talks Redfish on this computer; the password never goes to the phone. Self-signed iLO certificates are accepted by default.</p>
+        <div class="grid2">
+          <div class="field"><label data-i18n="s.ilo.address">Address</label><input type="text" data-bind="ilo.url" placeholder="192.168.1.100 or https://ilo.example" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label data-i18n="s.ilo.user">Username</label><input type="text" data-bind="ilo.username" placeholder="admin" spellcheck="false" autocomplete="off"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label data-i18n="s.ilo.password">Password</label><input type="password" data-bind="ilo.password" autocomplete="off"></div>
+          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:4px">
+            <label class="check"><input type="checkbox" data-bind="ilo.trustCertificate"> <span data-i18n="s.ilo.trustCert">Trust iLO’s certificate</span></label>
+          </div>
+        </div>
+        <div class="row"><button class="btn sm" id="iloTest" data-i18n="s.test">Test</button><span class="hint" id="iloState"></span></div>
+      </div>
+
+      <div class="card">
         <h3 data-i18n="s.discord.title">Discord</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="discord.enabled"><span></span></label> <span data-i18n="s.discord.enable">Connect to the Discord app on this PC (for the Discord widget)</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.discord.hint">Create an application at discord.com/developers/applications, add the redirect http://127.0.0.1 under OAuth2, and copy its client ID and secret here. Discord asks you to approve PhoneBox once. If it refuses the login, add your account under the application's App Testers. Step by step: docs/DISCORD.md.</p>
@@ -2792,6 +2809,13 @@ $('haTest').onclick = async () => {
     const r = await (await fetch('/api/ha/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.homeAssistant || {}) })).json();
     $('haState').textContent = r.result;
   } catch (_) { $('haState').textContent = 'Could not check'; }
+};
+$('iloTest').onclick = async () => {
+  $('iloState').textContent = 'checking…';
+  try {
+    const r = await (await fetch('/api/ilo-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.ilo || {}) })).json();
+    $('iloState').textContent = r.result;
+  } catch (_) { $('iloState').textContent = 'Could not check'; }
 };
 // Phone mic: live state under the settings (Windows only; the agent leaves it off elsewhere).
 async function renderPhoneMicState() {

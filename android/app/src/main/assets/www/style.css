@@ -1392,6 +1392,32 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-ico { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
 .ap-letter { display: grid; place-items: center; border-radius: 11px; background: rgba(167, 139, 250, .2); font-size: 20px; font-weight: 700; }
 .ap-name { max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-ilo { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
+.w-ilo .w-title { color: #a78bfa; }
+.ilo-host { color: var(--muted); font-weight: 600; font-size: 12px; }
+.ilo-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; }
+.ilo-warn { font-size: 12px; color: #f59e0b; }
+.ilo-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ilo-stat { background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ilo-stat b { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ilo-stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.ilo-temps { display: flex; flex-wrap: wrap; gap: 6px; }
+.ilo-temp { flex: 1 1 90px; background: rgba(167,139,250,.1); border: 1px solid rgba(167,139,250,.25); border-radius: 10px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ilo-tname { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilo-temp b { font-variant-numeric: tabular-nums; color: #c4b5fd; }
+.ilo-health { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; }
+.ilo-health .ilo-dot, .ilo-drive .ilo-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+.ilo-health.ok .ilo-dot, .ilo-drive.ok .ilo-dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.55); }
+.ilo-health.warn .ilo-dot, .ilo-drive.warn .ilo-dot { background: #f59e0b; }
+.ilo-health.bad .ilo-dot, .ilo-drive.bad .ilo-dot { background: #ef4444; }
+.ilo-hc { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ilo-drives { display: flex; flex-direction: column; gap: 2px; }
+.ilo-drive { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
+.ilo-dname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilo-dh { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ilo-drive.ok .ilo-dh { color: #86efac; }
+.ilo-drive.warn .ilo-dh { color: #fcd34d; }
+.ilo-drive.bad .ilo-dh { color: #fca5a5; }
 .w-docker { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-docker .w-title { color: #38bdf8; }
 .dk-count { color: var(--muted); font-weight: 600; }

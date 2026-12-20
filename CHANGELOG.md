@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.49 — 2026-12-20
+
+**HPE iLO widget**
+- Settings › General › **HPE iLO**: address, username, password, trust certificate, Test.
+- New **HPE iLO** panel widget: CPU sockets/cores, CPU temperatures, drive health (Redfish on the agent; credentials stay on the PC).
+- Docs: [docs/ILO.md](docs/ILO.md). Optional stand-alone script: `extras/ilo-metrics.py`.
+
 ## 0.9.29-gtech.48 — 2026-12-19
 
 **Manager = full Settings website**

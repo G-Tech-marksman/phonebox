@@ -127,6 +127,7 @@ AddMonitor<UpdateService>(builder.Services);
 AddMonitor<PrivacyMonitor>(builder.Services);
 AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<DockerMonitor>(builder.Services);
+AddMonitor<IloMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
@@ -666,6 +667,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
         var publicConfig = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)?.AsObject();
         if (publicConfig?["steam"] is JsonObject steam) steam.Remove("apiKey");
         if (publicConfig?["updates"] is JsonObject updates) updates.Remove("token");
+        if (publicConfig?["ilo"] is JsonObject ilo) ilo.Remove("password");
         json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
     }
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -689,6 +691,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var preserved = false;
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey)) preserved = true;
     if (ConfigStore.PreserveUpdatesToken(proposed, cfg.Get().Updates.Token)) preserved = true;
+    if (ConfigStore.PreserveIloPassword(proposed, cfg.Get().Ilo.Password)) preserved = true;
     if (preserved) body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -994,6 +997,17 @@ app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>
     Results.Json(new { snapshot = await docker.SnapshotAsync(ct), control = docker.ControlAllowed() }));
 app.MapPost("/api/docker/{id}/{action}", async (string id, string action, DockerMonitor docker) =>
     await docker.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// HPE iLO / Redfish (iLO widget): CPU sockets/cores/temps and drive health. Credentials stay on this computer.
+app.MapGet("/api/ilo", async (IloMonitor ilo, CancellationToken ct) =>
+    Results.Json(await ilo.SnapshotAsync(ct)));
+// Settings › General › iLO › Test (local only: deliberately not under /api/ilo, which the phone may reach over Wi-Fi)
+app.MapPost("/api/ilo-test", async (IloConfig body, ConfigStore cfg, CancellationToken ct) =>
+{
+    // Empty password in the form keeps the saved one (same pattern as Steam / updates secrets).
+    if (string.IsNullOrEmpty(body.Password)) body.Password = cfg.Get().Ilo.Password;
+    return Results.Json(new { result = await IloMonitor.TestAsync(body, ct) });
+});
 
 // Home Assistant (widget): states of the entities the widgets list, and switching those a widget allows.
 app.MapGet("/api/ha/states", async (string? ids, HomeAssistant ha) =>
