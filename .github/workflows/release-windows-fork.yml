@@ -29,11 +29,16 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: '1.26.x'
       - name: Version
         id: v
         shell: bash
         run: |
           v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' agent/PhoneBox.Agent/PhoneBox.Agent.csproj | head -n1)
+          panel_v=$(tr -d '[:space:]' < client/PhoneBox.Panel/VERSION)
+          if [ -n "$panel_v" ]; then v="$panel_v"; fi
           tag="${{ inputs.tag }}"
           if [ -z "$tag" ]; then tag="v$v"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -46,12 +51,13 @@ jobs:
           -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
           -o out-agent --nologo
-      - name: Publish panel (win-x64)
-        run: >
-          dotnet publish client/PhoneBox.Panel -c Release
-          -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:EnableWindowsTargeting=true
-          -o out-panel --nologo
+      - name: Build panel (win-x64 Go)
+        shell: bash
+        run: |
+          mkdir -p out-panel
+          printf '%s\n' '${{ steps.v.outputs.version }}' > client/PhoneBox.Panel/VERSION
+          ./client/PhoneBox.Panel/build-windows.sh "$PWD/out-panel/PhoneBoxPanel.exe"
+          tr -d '[:space:]' < client/PhoneBox.Panel/COUNTER > out-panel/PhoneBoxPanel.version
       - name: Smoke-test agent
         shell: pwsh
         run: |
