@@ -302,7 +302,7 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
-    public void PickApkReleaseSkipsApkOnlyMirrorTagsAndPicksNewestVersioned()
+    public void PickApkReleasePrefersKnownGoodTry1OverNewerVersionedLean()
     {
         using var doc = JsonDocument.Parse("""
             [
@@ -312,6 +312,7 @@ public sealed class UpdateRepoTests
                 "target_commitish": "main",
                 "html_url": "https://example/r/mirror",
                 "assets": [
+                  { "name": "TRY1-KNOWN-INSTALLS-gtech19.apk", "browser_download_url": "https://example/try1.apk" },
                   { "name": "PhoneBox.apk", "browser_download_url": "https://example/mirror.apk" }
                 ]
               },
@@ -325,21 +326,28 @@ public sealed class UpdateRepoTests
                 ]
               },
               {
-                "tag_name": "v0.9.29-gtech.27",
+                "tag_name": "v0.9.29-gtech.60",
                 "draft": false,
                 "target_commitish": "main",
-                "html_url": "https://example/r/27",
+                "html_url": "https://example/r/60",
                 "assets": [
-                  { "name": "PhoneBoxAgent-0.9.29-gtech.27-win-x64.zip", "browser_download_url": "https://example/27.zip" },
-                  { "name": "PhoneBox-0.9.29-gtech.27.apk", "browser_download_url": "https://example/27.apk" }
+                  { "name": "PhoneBox-0.9.29-gtech.60-lean.apk", "browser_download_url": "https://example/60-lean.apk" }
                 ]
               }
             ]
             """);
         var picked = UpdateService.PickApkRelease(doc.RootElement);
         Assert.NotNull(picked);
-        Assert.Equal("v0.9.29-gtech.27", picked!.Value.GetProperty("tag_name").GetString());
-        Assert.Equal("https://example/27.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
+        Assert.Equal("apk-manual-pair-3124", picked!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/mirror.apk", UpdateService.SelectAssets(picked.Value, "win-x64").Apk);
+    }
+
+    [Fact]
+    public void IsDeskPanelApkNameAcceptsTry1Aliases()
+    {
+        Assert.True(UpdateService.IsDeskPanelApkName("TRY1-KNOWN-INSTALLS-gtech19.apk"));
+        Assert.True(UpdateService.IsDeskPanelApkName("PhoneBox-gtech.19-known-good.apk"));
+        Assert.True(UpdateService.IsDeskPanelApkName("PhoneBox.apk"));
     }
 
     [Fact]

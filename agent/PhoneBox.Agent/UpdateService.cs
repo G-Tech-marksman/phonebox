@@ -340,12 +340,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>
-    /// Newest non-draft release that includes a desk-panel APK (<c>PhoneBox-&lt;v&gt;.apk</c> or <c>PhoneBox.apk</c>).
-    /// Skips Server Manager APKs and tags that are not parseable PhoneBox versions (e.g. <c>apk-manual-pair-*</c>
-    /// mirrors) so a versioned release wins; when <paramref name="branch"/> is set, prefer that commitish first.
+    /// Desk-panel APK for Settings › Updates / sideload.
+    /// Prefer locked known-good TRY1 / gtech.19 (<c>apk-manual-pair-3124</c>, then <c>v0.9.29-gtech.19</c>,
+    /// then stable <c>downloads/PhoneBox.apk</c>) — newer gtech.N lean APKs often fail to install over that key.
+    /// Falls back to the newest versioned desk-panel APK when no known-good tag is present.
     /// </summary>
     public static JsonElement? PickApkRelease(JsonElement releases, string? branch = null)
     {
+        JsonElement? knownGood = null;
+        var knownGoodRank = int.MaxValue;
+        JsonElement? downloads = null;
         JsonElement? best = null;
         string? bestVer = null;
         JsonElement? bestAny = null;
@@ -354,10 +358,22 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
             var selected = SelectAssets(item, "win-x64");
-            if (selected.Apk is null || !TryParsePhoneBoxVersion(selected.Version, out _)) continue;
+            if (selected.Apk is null) continue;
+            var tag = item.TryGetProperty("tag_name", out var tn) ? tn.GetString() ?? "" : "";
             var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
             var branchMatch = branch is null
                 || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+
+            var rank = CanonicalDeskPanelTagRank(tag);
+            if (rank >= 0 && branchMatch && rank < knownGoodRank)
+            {
+                knownGood = item.Clone();
+                knownGoodRank = rank;
+            }
+            if (string.Equals(tag, "downloads", StringComparison.OrdinalIgnoreCase))
+                downloads = item.Clone();
+
+            if (!TryParsePhoneBoxVersion(selected.Version, out _)) continue;
             if (branchMatch && (bestVer is null || Newer(selected.Version, bestVer)))
             {
                 best = item.Clone();
@@ -369,7 +385,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 bestAnyVer = selected.Version;
             }
         }
-        return best ?? bestAny;
+        return knownGood ?? downloads ?? best ?? bestAny;
+    }
+
+    /// <summary>Lower rank = preferred locked lean APK tag. -1 = not a known-good tag.</summary>
+    internal static int CanonicalDeskPanelTagRank(string tag)
+    {
+        if (string.Equals(tag, "apk-manual-pair-3124", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (string.Equals(tag, "v0.9.29-gtech.19", StringComparison.OrdinalIgnoreCase)) return 1;
+        if (string.Equals(tag, "0.9.29-gtech.19", StringComparison.OrdinalIgnoreCase)) return 1;
+        return -1;
     }
 
     /// <summary>
@@ -1442,6 +1467,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>Lean desk-panel APK only — not Server Manager / widgets / Agent / Panel packages.</summary>
     internal static bool IsDeskPanelApkName(string name) =>
         name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("TRY1-KNOWN-INSTALLS-gtech19.apk", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("PhoneBox-gtech.19-known-good.apk", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("PhoneBox-INSTALL-gtech19-c6af5b66.apk", StringComparison.OrdinalIgnoreCase)
         || (name.StartsWith("PhoneBox-", StringComparison.OrdinalIgnoreCase)
             && name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
             && !name.Contains("Agent", StringComparison.OrdinalIgnoreCase)
@@ -1490,7 +1518,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 if (name.Equals("PhoneBoxWidgets.apk", StringComparison.OrdinalIgnoreCase)) plainWidgets = url;
                 else widgetsApk = url;
             }
-            else if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase)) plainApk = url;
+            else if (name.Equals("PhoneBox.apk", StringComparison.OrdinalIgnoreCase))
+                plainApk = url;
+            else if (name.Equals("TRY1-KNOWN-INSTALLS-gtech19.apk", StringComparison.OrdinalIgnoreCase)
+                     || name.Equals("PhoneBox-gtech.19-known-good.apk", StringComparison.OrdinalIgnoreCase)
+                     || name.Equals("PhoneBox-INSTALL-gtech19-c6af5b66.apk", StringComparison.OrdinalIgnoreCase))
+                plainApk ??= url; // same known-good bytes; PhoneBox.apk name wins when present
             else if (IsDeskPanelApkName(name)) apk = url;
             if (name.Equals("PhoneBoxAgent.exe", StringComparison.OrdinalIgnoreCase)) plainExe = url;
             else if (name.StartsWith("PhoneBoxAgent-", StringComparison.OrdinalIgnoreCase)
