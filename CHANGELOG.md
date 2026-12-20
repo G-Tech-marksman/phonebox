@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.81 — 2026-12-20
+
+**Hyper-V widget: list VMs with on/off**
+- New **Hyper-V** Computer widget lists Hyper-V virtual machines on the Windows PC (name + On/Off, and paused/saved).
+- Optional **Allow start / stop / restart from the phone** (off by default), same pattern as Docker.
+- Agent polls `Get-VM` while the widget is open (`GET/POST /api/hyperv`).
+
 ## 0.9.29-gtech.80 — 2026-12-20
 
 **Panel: rail + System gauges (from windows-panel-v1.0.22) + Servers memory**
