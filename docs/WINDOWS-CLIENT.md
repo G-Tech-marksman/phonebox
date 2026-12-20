@@ -69,22 +69,25 @@ Optional PowerShell (agent):
 2. Download **PhoneBoxPanel-…-win-x64.exe** (or the zip) and run it.
 3. On first launch, use **File → Sessions…** (or the dialog that opens automatically).
 
+## Modes (left rail)
+
+The Panel EXE matches [windows-panel-v1.0.22](https://github.com/G-Tech-marksman/gtech-it/releases/tag/windows-panel-v1.0.22):
+
+- **Phonebox** (default) — pair agents, stack sessions, embed the desk UI (pair/claim + Bearer proxy).
+- **System gauges** — optional host-metrics sessions (CPU / memory / disk / network / DB).
+
 ## Sessions (stacked multi-session + show/hide)
 
-**File → Sessions…** lists every agent this Panel is paired with. **Shown** sessions appear **stacked on the same window** (adding never replaces another):
+In **Phonebox** mode, sessions are listed in the UI (show/hide, reorder, paste `phonebox://pair`):
 
 - **Paste pairing link** + **Add** — paste a `phonebox://pair` link from the agent Settings page.
-- **Add with fields…** — host / port / fingerprint / one-time code (same as **File → Connect / Pair…**).
-- **Show / Hide** — hide keeps the pairing but removes that pane from the stack; show brings it back.
-- **Focus** (or double-click) — scroll to that session (others stay visible).
-- **Remove** — forget that pairing on this Panel only (the agent is unchanged).
-- **Backup / Restore…** — save or load all sessions to a local JSON file (includes tokens; keep private).
-
-Applying **Help → Check for updates…** clears all Panel sessions after download (backup first if you need them).
+- **Show / Hide** — hide keeps the pairing but removes that session from the stack; show brings it back.
+- **Backup / Restore…** — save or load gauges + phonebox sessions locally (includes tokens; keep private).
+- Self-update keeps `sessions.json` / `phonebox-sessions.json` next to the EXE.
 
 ### Widget UI after agent Updates
 
-Settings › **Updates → Update now** replaces the **agent** (including embedded widget JS/CSS). A paired Panel then **pulls that www** into `%LOCALAPPDATA%\PhoneBox\panel-assets` on connect / **File → Reconnect all**. You do not need a new Panel EXE just to get new widgets; download Panel EXE when you want a newer Panel binary itself.
+Settings › **Updates → Update now** replaces the **agent** (including embedded widget JS/CSS). Phonebox mode loads the live agent `/panel/` through the Panel proxy, so new widgets appear after the agent updates — you do not need a new Panel EXE just for widget JS. Download a new Panel EXE for rail/shell/updater changes (compare by Panel **counter** in `downloads/PhoneBoxPanel.version`).
 
 ## Pair / connect the panel (host + port from anywhere)
 

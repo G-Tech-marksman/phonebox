@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.80 — 2026-12-20
+
+**Panel: rail + System gauges (from windows-panel-v1.0.22) + Servers memory**
+- Windows Panel is the Go + WebView2 shell from [windows-panel-v1.0.22](https://github.com/G-Tech-marksman/gtech-it/releases/tag/windows-panel-v1.0.22): left rail, Phonebox pair/claim/proxy, and **System gauges** mode (Panel counter `#73`).
+- Keeps Servers monitors **memory size/health** (agent + desk www) from gtech.77+.
+- Desk www is synced into the EXE at build time from `android/.../www` (agent Updates still refresh the live `/panel/` embed via the agent).
+
 ## 0.9.29-gtech.79 — 2026-12-20
 
 **Panel: stop www sync from breaking the left page bar and gauges**
