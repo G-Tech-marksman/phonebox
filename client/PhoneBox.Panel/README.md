@@ -1,0 +1,36 @@
+# PhoneBox Panel — Windows EXE
+
+Portable Windows desk panel (same role as PhoneBox.apk). Ported from
+[gtech-it `windows-panel-v1.0.22`](https://github.com/G-Tech-marksman/gtech-it/releases/tag/windows-panel-v1.0.22)
+(Go + WebView2 + left mode rail), with PhoneBox product naming and fork downloads.
+
+## Modes
+
+- **Phonebox** (default) — paste a `phonebox://pair?…` link, claim, then embed the PhoneBox desk www (synced from `android/.../www`) via a Bearer reverse proxy on port **1766**.
+- **System gauges** — optional host-metrics sessions (CPU / memory / disk / network / DB gauges).
+
+## Features kept from PhoneBox Panel (gtech.65+)
+
+- Stacked multi-session show / hide (rail + menus)
+- File → **Backup / Restore** of gauges + phonebox sessions (tokens included — keep private)
+- Self-update with **progress %** against `downloads/PhoneBoxPanel.exe`
+- **Clear sessions on update** (pairing files next to the EXE are deleted after install)
+
+## Build
+
+```bash
+./client/PhoneBox.Panel/build-windows.sh
+# → client/PhoneBox.Panel/PhoneBoxPanel.exe
+```
+
+Requires Go 1.24+ (cross-compiles `GOOS=windows`). Target PC needs WebView2 Evergreen.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `ui/` | Rail shell (menus, pair modals, gauges grid) |
+| `phonebox-www/` | Desk widgets (built from Android `www` + `ehd-bridge.js`) |
+| `*.go` | Local HTTP API, pair/claim, agent proxy, updater |
+
+Version: see `VERSION`.
