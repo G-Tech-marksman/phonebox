@@ -8,6 +8,23 @@ var endpoint = AgentEndpoint.FromArgs(args);
 var Port = endpoint.Port;
 string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
 
+// SYSTEM Hyper-V helper (scheduled task) — no tray / settings host.
+if (args.Contains("--hyperv-helper"))
+{
+    await HyperVHelper.RunServerAsync();
+    return;
+}
+if (args.Contains("--hyperv-helper-install"))
+{
+    Environment.ExitCode = HyperVHelper.InstallElevated();
+    return;
+}
+if (args.Contains("--hyperv-helper-uninstall"))
+{
+    Environment.ExitCode = HyperVHelper.UninstallElevated();
+    return;
+}
+
 // Older installers expect one line. The paired flag lets new installers ask even an old agent without starting it.
 if (args.Contains("--print-install-dir"))
 {
@@ -1088,6 +1105,13 @@ app.MapPost("/api/hyperv/test", async (HyperVConfig body, ConfigStore cfg, Hyper
         body.Password = cfg.Get().HyperV?.Password;
     return Results.Json(await hyperv.TestAsync(body, ct));
 });
+app.MapGet("/api/hyperv/helper", () => Results.Json(HyperVHelper.Status()));
+app.MapPost("/api/hyperv/helper/install", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedInstallAsync(ct)));
+app.MapPost("/api/hyperv/helper/uninstall", async (CancellationToken ct) =>
+    Results.Json(await HyperVHelper.RequestElevatedUninstallAsync(ct)));
+app.MapPost("/api/hyperv/helper/start", () =>
+    Results.Json(new { ok = HyperVHelper.StartTask(), running = HyperVHelper.IsRunning() }));
 
 // BMC / Redfish (iLO, iDRAC): CPU temp + drive health for Servers monitors widgets. Passwords stay on this PC.
 app.MapGet("/api/bmc", async (BmcMonitor bmc, CancellationToken ct) =>

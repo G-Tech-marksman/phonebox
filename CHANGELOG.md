@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.88 — 2026-12-20
+
+**Hyper-V: SYSTEM helper for the widget (Settings › Servers monitors)**
+- **Install helper** (UAC once) registers a SYSTEM scheduled task that runs Get-VM and feeds `/api/hyperv` / the Hyper-V widget — no password run-as.
+- Settings shows helper status, Start, Uninstall; Test reports when data comes via the helper.
+
 ## 0.9.29-gtech.87 — 2026-12-20
 
 **Hyper-V: run-as without stdout redirect (Access denied on System32)**

@@ -15,7 +15,7 @@ public class HyperVTests
     {
         var msg = HyperVMonitor.FriendlyError(raw);
         if (permission)
-            Assert.Contains("Hyper-V Administrators", msg, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Install helper", msg, StringComparison.OrdinalIgnoreCase);
         else
             Assert.Contains("not installed", msg, StringComparison.OrdinalIgnoreCase);
     }

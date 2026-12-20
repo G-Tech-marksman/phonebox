@@ -1223,16 +1223,25 @@ nav a.on::before { color: var(--accent); }
       </div>
       <div class="card">
         <h3 style="margin:0 0 8px">Hyper-V</h3>
-        <p class="hint" style="margin:0 0 12px"><b>Best fix:</b> add the Windows account that runs PhoneBoxAgent to <b>Hyper-V Administrators</b> (not only Administrators), leave username empty, Save — elevated PowerShell can work while the tray agent is UAC-filtered. <b>Optional:</b> for this PC leave Computer name empty and enter a <i>different</i> local <code>.\AccountName</code> + password (same user as the agent cannot bypass UAC via password). Remote host: set Computer name and <code>DOMAIN\user</code>.</p>
+        <p class="hint" style="margin:0 0 12px">The desk widget lists VMs from this PC. <b>Install helper</b> once (UAC) — a SYSTEM task runs Get-VM so the widget works without password run-as. Then enable polling and Test.</p>
         <div class="row" style="gap:8px;margin-bottom:10px;align-items:center">
           <label class="switch"><input type="checkbox" data-bind="hyperV.enabled"><span></span></label>
           <span>Enable Hyper-V polling for the widget</span>
         </div>
-        <div class="grid2">
-          <div class="field"><label for="hvComputer">Computer name (optional)</label><input id="hvComputer" type="text" data-bind="hyperV.computerName" maxlength="253" placeholder="This PC" spellcheck="false" autocomplete="off"></div>
-          <div class="field"><label for="hvUser">Username</label><input id="hvUser" type="text" data-bind="hyperV.username" maxlength="128" placeholder="DOMAIN\admin or .\Administrator" spellcheck="false" autocomplete="off"></div>
+        <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" type="button" id="hvHelperInstall">Install helper</button>
+          <button class="btn" type="button" id="hvHelperStart">Start</button>
+          <button class="btn" type="button" id="hvHelperUninstall">Uninstall</button>
+          <span class="hint" id="hvHelperStatus">Helper: …</span>
         </div>
-        <div class="field"><label for="hvPass">Password</label><input id="hvPass" type="password" data-bind="hyperV.password" maxlength="256" placeholder="Password" autocomplete="new-password"></div>
+        <details style="margin:8px 0 4px">
+          <summary class="hint" style="cursor:pointer">Advanced: remote host or alternate account</summary>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label for="hvComputer">Computer name (optional)</label><input id="hvComputer" type="text" data-bind="hyperV.computerName" maxlength="253" placeholder="This PC" spellcheck="false" autocomplete="off"></div>
+            <div class="field"><label for="hvUser">Username</label><input id="hvUser" type="text" data-bind="hyperV.username" maxlength="128" placeholder="DOMAIN\admin or .\Administrator" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="field"><label for="hvPass">Password</label><input id="hvPass" type="password" data-bind="hyperV.password" maxlength="256" placeholder="Password" autocomplete="new-password"></div>
+        </details>
         <div class="row" style="gap:8px;margin-top:10px">
           <button class="btn" type="button" id="hvTest">Test</button>
           <span class="hint" id="hvHint"></span>
@@ -3268,6 +3277,40 @@ $('bmcAdd').onclick = () => {
   cfg.bmc.servers.push({ id: bmcId(), name: '', vendor: '', host: '', port: 443, username: '', password: '', enabled: true });
   renderBmc(); changed();
 };
+async function refreshHvHelperStatus() {
+  const el = $('hvHelperStatus');
+  if (!el) return;
+  try {
+    const r = await (await fetch('/api/hyperv/helper')).json();
+    el.textContent = r.running ? 'Helper: running (SYSTEM)' : r.installed ? 'Helper: installed, not running' : 'Helper: not installed';
+  } catch (_) { el.textContent = 'Helper: status unavailable'; }
+}
+$('hvHelperInstall').onclick = async () => {
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: approve UAC…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/install', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Helper: running (SYSTEM)' : ('Helper: ' + (r.error || 'install failed'));
+    if (r.ok) toast('Hyper-V helper installed');
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'install failed'); }
+};
+$('hvHelperStart').onclick = async () => {
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: starting…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/start', { method: 'POST' })).json();
+    el.textContent = r.running ? 'Helper: running (SYSTEM)' : 'Helper: could not start';
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'start failed'); }
+};
+$('hvHelperUninstall').onclick = async () => {
+  if (!confirm('Remove the Hyper-V SYSTEM helper task?')) return;
+  const el = $('hvHelperStatus');
+  el.textContent = 'Helper: uninstalling…';
+  try {
+    const r = await (await fetch('/api/hyperv/helper/uninstall', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Helper: not installed' : ('Helper: ' + (r.error || 'uninstall failed'));
+  } catch (e) { el.textContent = 'Helper: ' + (e.message || 'uninstall failed'); }
+};
 $('hvTest').onclick = async () => {
   const hint = $('hvHint');
   hint.textContent = 'Testing…';
@@ -3281,14 +3324,16 @@ $('hvTest').onclick = async () => {
     };
     const r = await (await fetch('/api/hyperv/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
     if (r.ok) {
+      const via = r.helper ? ' via helper' : '';
       const names = Array.isArray(r.names) && r.names.length ? ' · ' + r.names.join(', ') : '';
-      hint.textContent = `OK · ${r.running ?? 0}/${r.count ?? 0} running` + names;
+      hint.textContent = `OK${via} · ${r.running ?? 0}/${r.count ?? 0} running` + names;
     } else {
       const detail = r.detail && r.detail !== r.error ? ` (${r.detail})` : '';
       hint.textContent = (r.error || 'Failed') + detail;
     }
   } catch (e) { hint.textContent = e.message || 'Failed'; }
 };
+refreshHvHelperStatus();
 // Which settings.json files Install / Remove hook write, shown before they do; only with other accounts set up
 function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');

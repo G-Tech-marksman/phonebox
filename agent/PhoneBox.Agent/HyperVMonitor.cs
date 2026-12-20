@@ -90,6 +90,19 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             return;
         }
 
+        // Prefer SYSTEM helper (Settings › Hyper-V › Install helper) — works without UAC run-as.
+        if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(ct))
+        {
+            var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+            if (!ok)
+            {
+                _snap = new(false, FriendlyError(err ?? "Hyper-V helper list failed"), [], Now());
+                return;
+            }
+            _snap = new(true, null, ParseVms(raw ?? ""), Now());
+            return;
+        }
+
         var script = BuildListScript(hv);
         var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
         if (code != 0)
@@ -134,15 +147,24 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             hv.Password = config.Get().HyperV!.Password;
         try
         {
+            if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(ct))
+            {
+                var (ok, err, raw) = await HyperVHelper.ListAsync(ct);
+                if (!ok)
+                    return new { ok = false, error = FriendlyError(err ?? "helper failed"), detail = err, helper = true };
+                var hvms = ParseVms(raw ?? "");
+                return new { ok = true, count = hvms.Count, running = hvms.Count(v => v.State == "running"), names = hvms.Take(8).Select(v => v.Name).ToArray(), helper = true };
+            }
+
             var script = BuildListScript(hv);
             var (code, output, error) = await Exec(ct, hv, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
             if (code != 0)
             {
                 var raw = FirstLine(error) ?? FirstLine(output) ?? "Get-VM failed";
-                return new { ok = false, error = FriendlyError(raw), detail = raw };
+                return new { ok = false, error = FriendlyError(raw), detail = raw, helper = false };
             }
             var vms = ParseVms(output);
-            return new { ok = true, count = vms.Count, running = vms.Count(v => v.State == "running"), names = vms.Take(8).Select(v => v.Name).ToArray() };
+            return new { ok = true, count = vms.Count, running = vms.Count(v => v.State == "running"), names = vms.Take(8).Select(v => v.Name).ToArray(), helper = false };
         }
         catch (Exception ex)
         {
@@ -165,10 +187,21 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
         if (vm is null) return "unknown VM";
         if (!ControlAllowed()) return "starting and stopping VMs is turned off in the widget's settings";
 
-        var script = BuildActScript(hv, action, vm.Name);
-        var (code, _, error) = await Exec(CancellationToken.None, hv,
-            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
-        log.LogInformation("hyperv {Action} {Name}: {Result}", action, vm.Name, code == 0 ? "ok" : error);
+        string? fail = null;
+        if (RunnerOverride is null && OperatingSystem.IsWindows() && await HyperVHelper.PingAsync(CancellationToken.None))
+        {
+            var (ok, err) = await HyperVHelper.ActAsync(vm.Name, action, CancellationToken.None);
+            log.LogInformation("hyperv helper {Action} {Name}: {Result}", action, vm.Name, ok ? "ok" : err);
+            if (!ok) fail = FriendlyError(err ?? $"Hyper-V {action} failed");
+        }
+        else
+        {
+            var script = BuildActScript(hv, action, vm.Name);
+            var (code, _, error) = await Exec(CancellationToken.None, hv,
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
+            log.LogInformation("hyperv {Action} {Name}: {Result}", action, vm.Name, code == 0 ? "ok" : error);
+            if (code != 0) fail = FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
+        }
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
         if (await _gate.WaitAsync(TimeSpan.FromSeconds(25)))
         {
@@ -176,7 +209,7 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             catch { }
             finally { _gate.Release(); }
         }
-        return code == 0 ? null : FriendlyError(FirstLine(error) ?? $"Hyper-V {action} failed");
+        return fail;
     }
 
     private Task<(int Code, string Out, string Err)> Exec(CancellationToken ct, HyperVConfig hv, params string[] args) =>
@@ -483,7 +516,7 @@ public sealed class HyperVMonitor(ConfigStore config, ILogger<HyperVMonitor> log
             || m.Contains("0x80070005", StringComparison.OrdinalIgnoreCase)
             || m.Contains("UnauthorizedAccess", StringComparison.OrdinalIgnoreCase)
             || m.Contains("access denied", StringComparison.OrdinalIgnoreCase))
-            return "Hyper-V access denied. Best fix: add your signed-in Windows user to the Hyper-V Administrators group, leave username empty, Save. Or enter a different .\\AccountName (in that group) + password with Computer name empty.";
+            return "Hyper-V access denied. Open Settings › Servers monitors › Hyper-V and click Install helper (UAC once). The SYSTEM helper feeds the widget without password run-as.";
         return m;
     }
 
