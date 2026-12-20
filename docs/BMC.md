@@ -11,7 +11,7 @@ PhoneBox can read **CPU temperature** and **disk health** from out-of-band manag
 5. **Save** settings.
 6. On the phone panel: add the **Servers monitors** widget (Computer category), or on the widgets APK pick the **Servers** home-widget kind.
 
-The **Servers monitors** widget shows **CPU sockets**, **total cores**, **per-CPU temperatures**, and a **drive** summary (count, SSD/HDD split, health). Each drive line includes **size**, **SSD or HDD**, and **health**. Add the separate **Server drives** widget for a drives-only inventory (up to 64 drives per server).
+The **Servers monitors** widget shows **CPU sockets**, **total cores**, **memory** size and health (plus DIMM warnings), **per-CPU temperatures**, and a **drive** summary (count, SSD/HDD split, health). Each drive line includes **size**, **SSD or HDD**, and **health**. Add the separate **Server drives** widget for a drives-only inventory (up to 64 drives per server).
 
 Passwords are stored only in the agent’s owner-only `config.json` (same private file as OBS / Home Assistant / Steam secrets). They are **never** put in URLs and are **not** sent to the phone. Non-desktop clients that load `/api/settings` get passwords stripped; saving without a password keeps the stored one.
 
@@ -43,5 +43,6 @@ Passwords are stored only in the agent’s owner-only `config.json` (same privat
 
 ## API (agent)
 
-- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuSockets`, `cpuCores`, `cpuTemps[]`, `cpuTempC`, `drives[]` with `capacityBytes` / `mediaType` / `health`, …). No credentials in the response.
-- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`. Reply includes sockets/cores/temps and drive health counts (plus per-drive size and media type).
+- `GET /api/bmc` — snapshot for widgets (`servers[]` with `cpuSockets`, `cpuCores`, `memoryGiB`, `memoryHealth`, `memoryModules[]`, `cpuTemps[]`, `drives[]` with `capacityBytes` / `mediaType` / `health`, …). No credentials in the response.
+- `POST /api/bmc/test` — body: `{ host, port, username, password, vendor?, id? }`. Empty `password` reuses the saved password for that `id`. Reply includes sockets/cores/memory/temps and drive health counts.
+- Memory comes from Redfish `MemorySummary` (total GiB + health) and `Systems/…/Memory` DIMMs (HPE `Oem.Hpe.DIMMStatus` when `Status` is missing).

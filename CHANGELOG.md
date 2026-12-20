@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.77 — 2026-12-20
+
+**Servers monitors: memory size and health**
+- Widget and Settings › Test show total RAM (GiB) and memory health from Redfish `MemorySummary`, plus present DIMMs (HPE `DIMMStatus` when needed).
+- Unhealthy DIMMs are listed under the memory summary.
+
 ## 0.9.29-gtech.76 — 2026-12-20
 
 **iLO drives: read HPE Smart Storage DiskDrives**

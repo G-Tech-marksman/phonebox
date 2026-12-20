@@ -240,6 +240,9 @@ object HomeWidgetRenderer {
             }
             val temp = s.optDouble("cpuTempC", Double.NaN).takeIf { !it.isNaN() }
                 ?.let { "${it.roundToInt()}°C" }
+            val memGiB = s.optInt("memoryGiB", -1).takeIf { it > 0 }?.let { "${it}GB" }
+            val memHealth = s.optString("memoryHealth", "").takeIf { it.isNotBlank() }
+            val mem = listOfNotNull(memGiB, memHealth).joinToString(" ").ifBlank { null }
             val drives = s.optJSONArray("drives")
             var worst = "OK"
             var ssd = 0
@@ -263,7 +266,7 @@ object HomeWidgetRenderer {
                     worst = "$type · $worst"
                 }
             }
-            lines += listOfNotNull(name, temp, worst.takeIf { it.isNotBlank() }).joinToString(" · ")
+            lines += listOfNotNull(name, temp, mem, worst.takeIf { it.isNotBlank() }).joinToString(" · ")
         }
         return lines.joinToString("\n").ifBlank { "—" }
     }

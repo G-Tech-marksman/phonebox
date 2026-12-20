@@ -19,6 +19,13 @@ public sealed record BmcDrive(
 
 public sealed record BmcCpuTemp(string Name, double TempC);
 
+public sealed record BmcMemoryModule(
+    string Id,
+    string Name,
+    string? Health,
+    string? State,
+    long? CapacityMiB);
+
 public sealed record BmcServerSnap(
     string Id,
     string Name,
@@ -34,13 +41,16 @@ public sealed record BmcServerSnap(
     int? CpuSockets,
     int? CpuCores,
     IReadOnlyList<BmcCpuTemp> CpuTemps,
+    int? MemoryGiB,
+    string? MemoryHealth,
+    IReadOnlyList<BmcMemoryModule> MemoryModules,
     IReadOnlyList<BmcDrive> Drives,
     long Updated);
 
 public sealed record BmcSnapshot(IReadOnlyList<BmcServerSnap> Servers, long Updated);
 
 /// <summary>
-/// HP iLO / Dell iDRAC (and other BMCs) over Redfish: CPU inventory/temps and drive size/type/health for the
+/// HP iLO / Dell iDRAC (and other BMCs) over Redfish: CPU, memory size/health, and drive size/type/health for the
 /// Servers monitors widgets. Credentials stay in config.json (owner-only file); they are never sent to the phone.
 /// BMC TLS is often self-signed, so certificate errors are accepted only for the configured host:port.
 /// </summary>
@@ -92,6 +102,17 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
                 cpuSockets = snap.CpuSockets,
                 cpuCores = snap.CpuCores,
                 cpuTemps = snap.CpuTemps.Select(t => new { t.Name, t.TempC }).ToList(),
+                memoryGiB = snap.MemoryGiB,
+                memoryHealth = snap.MemoryHealth,
+                memoryModuleCount = snap.MemoryModules.Count,
+                memoryHealthCounts = HealthCounts(snap.MemoryModules.Select(m => m.Health)),
+                memoryModules = snap.MemoryModules.Select(m => new
+                {
+                    m.Name,
+                    m.Health,
+                    m.State,
+                    m.CapacityMiB,
+                }).ToList(),
                 driveCount = snap.Drives.Count,
                 healthCounts = HealthCounts(snap.Drives),
                 drives = snap.Drives.Select(d => new
@@ -267,6 +288,7 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
             cpuName = cpuTemps[0].Name;
         }
         var (sockets, cores) = await ReadProcessorsAsync(client, baseUri, systems, ct);
+        var (memoryGiB, memoryHealth, memoryModules) = await ReadMemoryAsync(client, baseUri, systems, ct);
         var drives = await ReadDrivesAsync(client, baseUri, systems, chassis, ct);
 
         return new BmcServerSnap(
@@ -284,6 +306,9 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
             CpuSockets: sockets,
             CpuCores: cores,
             CpuTemps: cpuTemps,
+            MemoryGiB: memoryGiB,
+            MemoryHealth: memoryHealth,
+            MemoryModules: memoryModules,
             Drives: drives,
             Updated: Now());
     }
@@ -418,15 +443,149 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
         return sockets > 0 ? (sockets, cores) : (null, null);
     }
 
-    private static Dictionary<string, int> HealthCounts(IReadOnlyList<BmcDrive> drives)
+    /// <summary>
+    /// System MemorySummary (total GiB + health rollup) plus present DIMMs under Systems/*/Memory.
+    /// HPE may omit Status on a failed DIMM and only set Oem.Hpe.DIMMStatus.
+    /// </summary>
+    private static async Task<(int? MemoryGiB, string? Health, IReadOnlyList<BmcMemoryModule> Modules)> ReadMemoryAsync(
+        HttpClient client, Uri baseUri, List<JsonElement> systems, CancellationToken ct)
+    {
+        int? totalGiB = null;
+        string? summaryHealth = null;
+        var modules = new Dictionary<string, BmcMemoryModule>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var sys in systems.Take(3))
+        {
+            if (sys.TryGetProperty("MemorySummary", out var summary) && summary.ValueKind == JsonValueKind.Object)
+            {
+                var gib = Num(summary, "TotalSystemMemoryGiB", "TotalSystemPersistentMemoryGiB");
+                if (gib is > 0) totalGiB ??= (int)Math.Round(gib.Value);
+                summaryHealth ??= StatusHealth(summary)
+                    ?? (summary.TryGetProperty("Status", out var st) && st.ValueKind == JsonValueKind.Object
+                        ? Str(st, "HealthRollup", "HealthRollUp", "Health")
+                        : null);
+            }
+
+            // Oem.Hpe.AggregateHealthStatus.Memory on some iLO builds.
+            if (summaryHealth is null && sys.TryGetProperty("Oem", out var oem) && oem.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var brand in new[] { "Hpe", "Hp", "HPE", "HP" })
+                {
+                    if (!oem.TryGetProperty(brand, out var hpe) || hpe.ValueKind != JsonValueKind.Object) continue;
+                    if (hpe.TryGetProperty("AggregateHealthStatus", out var agg) && agg.ValueKind == JsonValueKind.Object
+                        && agg.TryGetProperty("Memory", out var memAgg))
+                    {
+                        summaryHealth = StatusHealth(memAgg)
+                            ?? (memAgg.ValueKind == JsonValueKind.Object && memAgg.TryGetProperty("Status", out var ms)
+                                ? Str(ms, "Health", "HealthRollup", "HealthRollUp")
+                                : null);
+                        if (summaryHealth is not null) break;
+                    }
+                }
+            }
+
+            var memCol = await GetLinkedAsync(client, baseUri, sys, "Memory", ct);
+            if (memCol is null) continue;
+            if (!memCol.Value.TryGetProperty("Members", out var members) || members.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var m in members.EnumerateArray().Take(64))
+            {
+                JsonElement? mod = m.ValueKind == JsonValueKind.Object ? m : null;
+                var href = ODataId(m);
+                if (href is not null && (mod is null || !mod.Value.TryGetProperty("CapacityMiB", out _)))
+                    mod = await GetJsonAsync(client, Resolve(baseUri, href), ct);
+                if (mod is not { } dimm) continue;
+                AddMemoryModule(modules, dimm);
+            }
+        }
+
+        if (totalGiB is null && modules.Count > 0)
+        {
+            var sumMiB = modules.Values.Sum(x => x.CapacityMiB ?? 0);
+            if (sumMiB > 0) totalGiB = (int)Math.Max(1, Math.Round(sumMiB / 1024d));
+        }
+
+        var moduleHealth = WorstHealth(modules.Values.Select(x => x.Health));
+        var health = WorseHealth(summaryHealth, moduleHealth);
+        var list = modules.Values
+            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(64)
+            .ToList();
+        return (totalGiB, health, list);
+    }
+
+    private static void AddMemoryModule(Dictionary<string, BmcMemoryModule> modules, JsonElement d)
+    {
+        var hpeStatus = OemHpeDimmStatus(d);
+        if (string.Equals(hpeStatus, "NotPresent", StringComparison.OrdinalIgnoreCase)) return;
+        var state = StatusState(d);
+        // Empty / absent slots — skip unless HPE DIMMStatus says the module is present.
+        if (hpeStatus is null
+            && (string.Equals(state, "Absent", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(state, "Disabled", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var health = StatusHealth(d) ?? MapHpeDimmStatus(hpeStatus);
+        var id = Str(d, "Id", "SerialNumber", "Name", "DeviceLocator") ?? Guid.NewGuid().ToString("n");
+        var name = Str(d, "DeviceLocator", "Name", "Id") ?? id;
+        long? cap = null;
+        var mib = Num(d, "CapacityMiB", "VolatileSizeMiB", "SizeMiB");
+        if (mib is > 0) cap = (long)mib.Value;
+        modules[id] = new BmcMemoryModule(id, name, health, state ?? hpeStatus, cap);
+    }
+
+    private static string? OemHpeDimmStatus(JsonElement d)
+    {
+        if (!d.TryGetProperty("Oem", out var oem) || oem.ValueKind != JsonValueKind.Object) return null;
+        foreach (var brand in new[] { "Hpe", "Hp", "HPE", "HP" })
+        {
+            if (!oem.TryGetProperty(brand, out var hpe) || hpe.ValueKind != JsonValueKind.Object) continue;
+            var s = Str(hpe, "DIMMStatus", "DimmStatus");
+            if (s is not null) return s;
+        }
+        return null;
+    }
+
+    private static string? MapHpeDimmStatus(string? status) => status?.Trim() switch
+    {
+        null or "" => null,
+        "GoodInUse" or "GoodPartiallyInUse" or "PresentSpare" => "OK",
+        "PresentUnused" or "AddedButUnused" or "UpgradedButUnused" => "Warning",
+        "Degraded" or "MapOutConfiguration" or "ExpectedButMissing" or "DoesNotMatch"
+            or "NotSupported" or "ConfigurationError" or "Other" => "Critical",
+        "Unknown" or "Null" => null,
+        _ => null,
+    };
+
+    private static string? WorstHealth(IEnumerable<string?> healths)
+    {
+        string? worst = null;
+        foreach (var h in healths)
+            worst = WorseHealth(worst, h);
+        return worst;
+    }
+
+    private static string? WorseHealth(string? a, string? b)
+    {
+        static int Rank(string? h) => StringComparer.OrdinalIgnoreCase.Equals(h, "Critical") ? 3
+            : StringComparer.OrdinalIgnoreCase.Equals(h, "Warning") ? 2
+            : StringComparer.OrdinalIgnoreCase.Equals(h, "OK") ? 1
+            : 0;
+        return Rank(b) > Rank(a) ? b : a;
+    }
+
+    private static Dictionary<string, int> HealthCounts(IReadOnlyList<BmcDrive> drives) =>
+        HealthCounts(drives.Select(d => d.Health));
+
+    private static Dictionary<string, int> HealthCounts(IEnumerable<string?> healths)
     {
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["OK"] = 0, ["Warning"] = 0, ["Critical"] = 0, ["Unknown"] = 0,
         };
-        foreach (var d in drives)
+        foreach (var health in healths)
         {
-            var h = (d.Health ?? "").Trim() switch
+            var h = (health ?? "").Trim() switch
             {
                 var x when x.Equals("OK", StringComparison.OrdinalIgnoreCase) => "OK",
                 var x when x.Equals("Warning", StringComparison.OrdinalIgnoreCase) => "Warning",
@@ -900,6 +1059,9 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
         CpuSockets: null,
         CpuCores: null,
         CpuTemps: [],
+        MemoryGiB: null,
+        MemoryHealth: null,
+        MemoryModules: [],
         Drives: [],
         Updated: Now());
 
