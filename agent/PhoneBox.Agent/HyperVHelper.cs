@@ -5,15 +5,23 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// LocalSystem Hyper-V helper: a scheduled task runs <c>PhoneBoxAgent.exe --hyperv-helper</c> so Get-VM
-/// works without UAC or Secondary Logon. The tray agent talks to it over a named pipe; Settings installs it once (UAC).
+/// LocalSystem Hyper-V helper: Windows service <c>phone-box-helper</c> runs
+/// <c>PhoneBoxAgent.exe --hyperv-helper</c> so Get-VM works without UAC. The tray agent
+/// talks to it over a named pipe; Settings installs the service once (UAC).
 /// </summary>
 public static class HyperVHelper
 {
     public const string PipeName = "PhoneBox.HyperV";
+    /// <summary>Windows service name (services.msc / sc.exe).</summary>
+    public const string ServiceName = "phone-box-helper";
+    public const string ServiceDisplayName = "PhoneBox Hyper-V Helper";
+    /// <summary>Legacy scheduled task from gtech.88–.91 — removed on install.</summary>
     public const string TaskName = "PhoneBoxHyperVHelper";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
@@ -30,7 +38,6 @@ public static class HyperVHelper
             ?? Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent");
     }
 
-    /// <summary>Writable for SYSTEM and the interactive user — next to the installed agent when possible.</summary>
     public static string HelperLogPath()
     {
         try
@@ -47,23 +54,26 @@ public static class HyperVHelper
     {
         if (!OperatingSystem.IsWindows())
             return new { ok = false, installed = false, running = false, error = "Windows only" };
-        var installed = TaskInstalled();
+        var installed = ServiceInstalled();
         var running = IsRunning();
+        var svc = QueryServiceState();
         var lastLog = ReadLastLogLines(8);
         return new
         {
             ok = running,
             installed,
             running,
+            service = ServiceName,
+            serviceState = svc,
             task = TaskName,
             exe = AgentExePath(),
             log = HelperLogPath(),
             lastLog,
             hint = running
-                ? "Helper is running as SYSTEM — the Hyper-V widget can list VMs."
+                ? "Service phone-box-helper is running — the Hyper-V widget can list VMs."
                 : installed
-                    ? "Helper is installed but not running. Click Start (approve UAC), or reinstall. See hyperv-helper.log next to PhoneBoxAgent.exe."
-                    : "Install the Hyper-V helper once (UAC). It runs as SYSTEM so the widget gets VM data without password run-as.",
+                    ? "Service phone-box-helper is installed but not answering. Click Start (UAC), or check services.msc and hyperv-helper.log."
+                    : "Install helper once (UAC) — creates Windows service phone-box-helper (LocalSystem).",
         };
     }
 
@@ -110,11 +120,9 @@ public static class HyperVHelper
         return (ok, err);
     }
 
-    /// <summary>UAC elevation: re-launch this exe with --hyperv-helper-install as admin.</summary>
     public static async Task<object> RequestElevatedInstallAsync(CancellationToken ct)
         => await RequestElevatedAsync("--hyperv-helper-install", ct, "install");
 
-    /// <summary>UAC elevation: schtasks /Run needs admin for a SYSTEM task.</summary>
     public static async Task<object> RequestElevatedStartAsync(CancellationToken ct)
         => await RequestElevatedAsync("--hyperv-helper-start", ct, "start");
 
@@ -139,11 +147,10 @@ public static class HyperVHelper
             using var p = Process.Start(psi);
             if (p is null) return new { ok = false, error = "Could not start elevated " + label };
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            linked.CancelAfter(TimeSpan.FromSeconds(90));
+            linked.CancelAfter(TimeSpan.FromSeconds(120));
             await p.WaitForExitAsync(linked.Token);
-            // Give the pipe a moment after start/install.
             var running = false;
-            for (var i = 0; i < 20 && !running; i++)
+            for (var i = 0; i < 40 && !running; i++)
             {
                 await Task.Delay(250, ct);
                 running = await PingAsync(ct);
@@ -156,6 +163,7 @@ public static class HyperVHelper
                     ok = p.ExitCode == 0,
                     exitCode = p.ExitCode,
                     running = IsRunning(),
+                    service = ServiceName,
                     log = HelperLogPath(),
                     lastLog = logTail,
                     error = p.ExitCode == 0 ? null : "Elevated uninstall failed (exit " + p.ExitCode + ").",
@@ -166,10 +174,11 @@ public static class HyperVHelper
                 ok = p.ExitCode == 0 && running,
                 exitCode = p.ExitCode,
                 running,
+                service = ServiceName,
                 log = HelperLogPath(),
                 lastLog = logTail,
                 error = p.ExitCode == 0
-                    ? (running ? null : "Task ran but the helper pipe is not answering. Check " + HelperLogPath() + " and Task Scheduler › " + TaskName)
+                    ? (running ? null : "Service started but the helper pipe is not answering. Check services.msc › " + ServiceName + " and " + HelperLogPath())
                     : "Elevated " + label + " failed (exit " + p.ExitCode + "). Approve UAC. Details: " + (logTail ?? "(no log yet)"),
             };
         }
@@ -183,7 +192,7 @@ public static class HyperVHelper
         }
     }
 
-    /// <summary>Must run elevated. Creates a boot SYSTEM task from XML (reliable paths) and starts it.</summary>
+    /// <summary>Must run elevated. Creates/updates Windows service phone-box-helper and starts it.</summary>
     public static int InstallElevated()
     {
         if (!OperatingSystem.IsWindows()) return 2;
@@ -195,36 +204,34 @@ public static class HyperVHelper
         }
         try
         {
-            _ = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
-            var xmlPath = Path.Combine(Path.GetTempPath(), "PhoneBoxHyperVHelper-" + Guid.NewGuid().ToString("N") + ".xml");
-            File.WriteAllText(xmlPath, BuildTaskXml(exe), Encoding.Unicode);
-            try
+            // Drop legacy scheduled task + any stuck helper processes holding the pipe.
+            CleanupLegacyTask();
+            StopServiceQuiet();
+            KillStrayHelpers(exceptPid: Environment.ProcessId);
+            Thread.Sleep(400);
+
+            var binPath = "\"" + exe + "\" --hyperv-helper";
+            if (ServiceInstalled())
             {
-                var create = RunTool("schtasks.exe", ["/Create", "/TN", TaskName, "/XML", xmlPath, "/F"]);
-                Log("install: create exit=" + create.Code + " out=" + Trunc(create.Out) + " err=" + Trunc(create.Err));
-                if (create.Code != 0)
+                var cfg = RunTool("sc.exe", ["config", ServiceName, "binPath=", binPath, "start=", "auto", "obj=", "LocalSystem"]);
+                Log("install: sc config exit=" + cfg.Code + " out=" + Trunc(cfg.Out) + " err=" + Trunc(cfg.Err));
+                if (cfg.Code != 0)
                 {
-                    // Fallback: plain /TR without nested escapes (XML is preferred).
-                    create = RunTool("schtasks.exe",
-                    [
-                        "/Create", "/TN", TaskName,
-                        "/TR", "\"" + exe + "\" --hyperv-helper",
-                        "/SC", "ONSTART",
-                        "/RU", "SYSTEM",
-                        "/RL", "HIGHEST",
-                        "/F",
-                    ]);
-                    Log("install: fallback create exit=" + create.Code + " out=" + Trunc(create.Out) + " err=" + Trunc(create.Err));
-                    if (create.Code != 0) return 4;
+                    StopServiceQuiet();
+                    _ = RunTool("sc.exe", ["delete", ServiceName]);
+                    Thread.Sleep(500);
+                    if (!CreateService(binPath)) return 4;
                 }
             }
-            finally
+            else if (!CreateService(binPath))
             {
-                try { File.Delete(xmlPath); } catch { /* ignore */ }
+                return 4;
             }
 
-            var start = StartElevatedCore();
-            return start == 0 ? 0 : start == 5 ? 5 : 6;
+            _ = RunTool("sc.exe", ["description", ServiceName, "PhoneBox Hyper-V helper (LocalSystem named pipe for Get-VM)"]);
+            _ = RunTool("sc.exe", ["failure", ServiceName, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/5000"]);
+
+            return StartElevatedCore();
         }
         catch (Exception ex)
         {
@@ -233,24 +240,50 @@ public static class HyperVHelper
         }
     }
 
-    /// <summary>Must run elevated. schtasks /Run for SYSTEM tasks requires admin.</summary>
+    private static bool CreateService(string binPath)
+    {
+        var create = RunTool("sc.exe",
+        [
+            "create", ServiceName,
+            "binPath=", binPath,
+            "start=", "auto",
+            "obj=", "LocalSystem",
+            "DisplayName=", ServiceDisplayName,
+        ]);
+        Log("install: sc create exit=" + create.Code + " out=" + Trunc(create.Out) + " err=" + Trunc(create.Err));
+        return create.Code == 0;
+    }
+
     public static int StartElevated()
     {
         if (!OperatingSystem.IsWindows()) return 2;
-        if (!TaskInstalled())
+        if (!ServiceInstalled())
         {
-            Log("start: task not installed");
+            Log("start: service not installed");
             return 3;
         }
+        KillStrayHelpers(exceptPid: Environment.ProcessId);
+        Thread.Sleep(300);
         return StartElevatedCore();
     }
 
     private static int StartElevatedCore()
     {
-        var run = RunTool("schtasks.exe", ["/Run", "/TN", TaskName]);
-        Log("start: run exit=" + run.Code + " out=" + Trunc(run.Out) + " err=" + Trunc(run.Err));
-        if (run.Code != 0) return 5;
-        for (var i = 0; i < 40; i++)
+        // Already answering — nothing to do.
+        if (IsRunning())
+        {
+            Log("start: pipe already up");
+            return 0;
+        }
+
+        var start = RunTool("sc.exe", ["start", ServiceName]);
+        Log("start: sc start exit=" + start.Code + " out=" + Trunc(start.Out) + " err=" + Trunc(start.Err));
+        // 1056 = already running
+        var already = (start.Out + start.Err).Contains("1056", StringComparison.Ordinal)
+                      || (start.Out + start.Err).Contains("already been started", StringComparison.OrdinalIgnoreCase);
+        if (start.Code != 0 && !already) return 5;
+
+        for (var i = 0; i < 60; i++)
         {
             Thread.Sleep(250);
             if (IsRunning())
@@ -259,26 +292,33 @@ public static class HyperVHelper
                 return 0;
             }
         }
-        Log("start: task launched but pipe not answering (ACL or process crash). See Task Scheduler last run result.");
+        Log("start: service launched but pipe not answering. state=" + QueryServiceState() + " log=" + HelperLogPath());
         return 6;
     }
 
     public static int UninstallElevated()
     {
         if (!OperatingSystem.IsWindows()) return 2;
-        _ = RunTool("schtasks.exe", ["/End", "/TN", TaskName]);
-        var del = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
-        Log("uninstall: delete exit=" + del.Code + " err=" + Trunc(del.Err));
-        return del.Code == 0 || del.Err.Contains("cannot find", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+        CleanupLegacyTask();
+        StopServiceQuiet();
+        KillStrayHelpers(exceptPid: Environment.ProcessId);
+        Thread.Sleep(400);
+        var del = RunTool("sc.exe", ["delete", ServiceName]);
+        Log("uninstall: sc delete exit=" + del.Code + " err=" + Trunc(del.Err));
+        var ok = del.Code == 0
+                 || del.Err.Contains("1060", StringComparison.Ordinal)
+                 || del.Out.Contains("1060", StringComparison.Ordinal)
+                 || (del.Out + del.Err).Contains("does not exist", StringComparison.OrdinalIgnoreCase);
+        return ok ? 0 : 1;
     }
 
-    /// <summary>Non-elevated Start — usually fails for SYSTEM tasks; Settings uses elevated start instead.</summary>
+    /// <summary>Non-elevated start attempt (usually needs admin for LocalSystem service).</summary>
     public static bool StartTask()
     {
         if (!OperatingSystem.IsWindows()) return false;
-        if (!TaskInstalled()) return false;
-        var run = RunTool("schtasks.exe", ["/Run", "/TN", TaskName]);
-        if (run.Code != 0) return false;
+        if (!ServiceInstalled()) return false;
+        var run = RunTool("sc.exe", ["start", ServiceName]);
+        if (run.Code != 0 && !(run.Out + run.Err).Contains("1056", StringComparison.Ordinal)) return false;
         for (var i = 0; i < 40; i++)
         {
             Thread.Sleep(250);
@@ -287,35 +327,86 @@ public static class HyperVHelper
         return IsRunning();
     }
 
-    public static bool TaskInstalled()
+    public static bool TaskInstalled() => ServiceInstalled();
+
+    public static bool ServiceInstalled()
     {
         if (!OperatingSystem.IsWindows()) return false;
-        var q = RunTool("schtasks.exe", ["/Query", "/TN", TaskName]);
+        var q = RunTool("sc.exe", ["query", ServiceName]);
         return q.Code == 0;
     }
 
-    /// <summary>Named-pipe server (LocalSystem). Blocks until cancelled.</summary>
+    /// <summary>Host as Windows service (SCM) or console when run interactively.</summary>
+    public static async Task RunAsServiceAsync(string[] args)
+    {
+        Log("helper: host starting as " + Environment.UserName + " pid=" + Environment.ProcessId);
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.Services.AddWindowsService(o => o.ServiceName = ServiceName);
+        builder.Services.AddHostedService<HyperVHelperWorker>();
+        await builder.Build().RunAsync();
+        Log("helper: host stopped");
+    }
+
+    /// <summary>Named-pipe server (LocalSystem). One pipe instance, reconnect after each client.</summary>
     public static async Task RunServerAsync(CancellationToken ct = default)
     {
         Log("helper: starting pipe server " + PipeName + " as " + Environment.UserName + " pid=" + Environment.ProcessId);
         while (!ct.IsCancellationRequested)
         {
+            NamedPipeServerStream? server = null;
             try
             {
-                await using var server = CreateServerPipe();
-                Log("helper: waiting for connection");
-                await server.WaitForConnectionAsync(ct);
-                using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
-                await using var writer = new StreamWriter(server, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
-                var line = await reader.ReadLineAsync(ct);
-                var response = await HandleLineAsync(line);
-                await writer.WriteLineAsync(response.AsMemory(), ct);
+                server = CreateServerPipe();
+                Log("helper: pipe created, waiting for connection");
+                while (!ct.IsCancellationRequested)
+                {
+                    await server.WaitForConnectionAsync(ct);
+                    var recreate = false;
+                    try
+                    {
+                        using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+                        await using var writer = new StreamWriter(server, Encoding.UTF8, bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
+                        var line = await reader.ReadLineAsync(ct);
+                        var response = await HandleLineAsync(line);
+                        await writer.WriteLineAsync(response.AsMemory(), ct);
+                        try { await writer.FlushAsync(ct); } catch { /* ignore */ }
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                    catch (Exception ex)
+                    {
+                        Log("helper: request error " + ex.GetType().Name + ": " + ex.Message);
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            if (server.IsConnected)
+                                server.Disconnect();
+                        }
+                        catch (Exception ex)
+                        {
+                            Log("helper: disconnect " + ex.Message);
+                            recreate = true;
+                        }
+                    }
+                    if (recreate) break; // recreate outer pipe instance
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (IOException ex) when (ex.Message.Contains("busy", StringComparison.OrdinalIgnoreCase))
+            {
+                // Another helper still owns the pipe — wait; install should have killed strays.
+                Log("helper: pipe busy (another instance?). waiting…");
+                try { await Task.Delay(1500, ct); } catch { break; }
+            }
             catch (Exception ex)
             {
                 Log("helper: loop error " + ex.GetType().Name + ": " + ex.Message);
                 try { await Task.Delay(500, ct); } catch { break; }
+            }
+            finally
+            {
+                try { server?.Dispose(); } catch { /* ignore */ }
             }
         }
         Log("helper: stopped");
@@ -336,7 +427,6 @@ public static class HyperVHelper
     [SupportedOSPlatform("windows")]
     private static NamedPipeServerStream CreateServerPipeWindows()
     {
-        // Default SYSTEM pipe ACL blocks the interactive user agent — allow Authenticated Users to connect.
         var security = new PipeSecurity();
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
@@ -361,38 +451,79 @@ public static class HyperVHelper
             security);
     }
 
-    private static string BuildTaskXml(string exe)
+    private static void CleanupLegacyTask()
     {
-        var workDir = Path.GetDirectoryName(exe) ?? AppPaths.InstallDir;
-        static string X(string s) => s
-            .Replace("&", "&amp;", StringComparison.Ordinal)
-            .Replace("<", "&lt;", StringComparison.Ordinal)
-            .Replace(">", "&gt;", StringComparison.Ordinal)
-            .Replace("\"", "&quot;", StringComparison.Ordinal);
-        return
-            "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
-            "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-            "  <RegistrationInfo><Description>PhoneBox Hyper-V helper (SYSTEM named pipe for Get-VM)</Description></RegistrationInfo>\r\n" +
-            "  <Triggers><BootTrigger><Enabled>true</Enabled></BootTrigger></Triggers>\r\n" +
-            "  <Principals><Principal id=\"Author\"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
-            "  <Settings>\r\n" +
-            "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
-            "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
-            "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
-            "    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
-            "    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
-            "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
-            "    <Enabled>true</Enabled>\r\n" +
-            "    <Hidden>true</Hidden>\r\n" +
-            "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
-            "    <Priority>7</Priority>\r\n" +
-            "  </Settings>\r\n" +
-            "  <Actions Context=\"Author\"><Exec>\r\n" +
-            "    <Command>" + X(exe) + "</Command>\r\n" +
-            "    <Arguments>--hyperv-helper</Arguments>\r\n" +
-            "    <WorkingDirectory>" + X(workDir) + "</WorkingDirectory>\r\n" +
-            "  </Exec></Actions>\r\n" +
-            "</Task>\r\n";
+        _ = RunTool("schtasks.exe", ["/End", "/TN", TaskName]);
+        var del = RunTool("schtasks.exe", ["/Delete", "/TN", TaskName, "/F"]);
+        Log("cleanup: legacy task delete exit=" + del.Code);
+    }
+
+    private static void StopServiceQuiet()
+    {
+        var stop = RunTool("sc.exe", ["stop", ServiceName]);
+        Log("stop: sc stop exit=" + stop.Code + " out=" + Trunc(stop.Out));
+        for (var i = 0; i < 40; i++)
+        {
+            var state = QueryServiceState();
+            if (state is null or "STOPPED" or "1" or "UNKNOWN") break;
+            Thread.Sleep(250);
+        }
+    }
+
+    private static string QueryServiceState()
+    {
+        var q = RunTool("sc.exe", ["query", ServiceName]);
+        if (q.Code != 0) return "UNKNOWN";
+        foreach (var line in (q.Out + "\n" + q.Err).Split('\n'))
+        {
+            var t = line.Trim();
+            if (t.StartsWith("STATE", StringComparison.OrdinalIgnoreCase))
+                return t;
+        }
+        return "UNKNOWN";
+    }
+
+    /// <summary>Kill other PhoneBoxAgent processes started with --hyperv-helper (stuck pipe owners).</summary>
+    private static void KillStrayHelpers(int exceptPid)
+    {
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("PhoneBoxAgent"))
+            {
+                try
+                {
+                    if (p.Id == exceptPid) continue;
+                    string? cmd = null;
+                    try
+                    {
+                        // Best-effort: Windows WMI not always available; match by process start + pipe busy survivors.
+                        cmd = p.MainModule?.FileName;
+                    }
+                    catch { /* access denied for SYSTEM-owned from user — elevated install can kill */ }
+
+                    // Elevated installer can kill SYSTEM helpers; match any PhoneBoxAgent that isn't the tray
+                    // by checking command line via WMIC when available.
+                    var wmic = RunTool("wmic.exe",
+                    [
+                        "process", "where", "ProcessId=" + p.Id, "get", "CommandLine", "/VALUE",
+                    ]);
+                    var cl = wmic.Out ?? "";
+                    if (!cl.Contains("--hyperv-helper", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    Log("cleanup: killing stray helper pid=" + p.Id + " cmd=" + Trunc(cl));
+                    p.Kill(entireProcessTree: true);
+                    p.WaitForExit(5000);
+                }
+                catch (Exception ex)
+                {
+                    Log("cleanup: kill pid=" + p.Id + " " + ex.Message);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("cleanup: KillStrayHelpers " + ex.Message);
+        }
     }
 
     private static async Task<string> HandleLineAsync(string? line)
@@ -553,4 +684,10 @@ public static class HyperVHelper
             if (line.Length > 0) return line;
         return null;
     }
+}
+
+file sealed class HyperVHelperWorker : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => HyperVHelper.RunServerAsync(stoppingToken);
 }

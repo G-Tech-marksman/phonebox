@@ -8,10 +8,10 @@ var endpoint = AgentEndpoint.FromArgs(args);
 var Port = endpoint.Port;
 string[] SameOrigins = [$"http://127.0.0.1:{Port}", $"http://localhost:{Port}"];
 
-// SYSTEM Hyper-V helper (scheduled task) — no tray / settings host.
+// SYSTEM Hyper-V helper (Windows service phone-box-helper) — no tray / settings host.
 if (args.Contains("--hyperv-helper"))
 {
-    await HyperVHelper.RunServerAsync();
+    await HyperVHelper.RunAsServiceAsync(args);
     return;
 }
 if (args.Contains("--hyperv-helper-install"))

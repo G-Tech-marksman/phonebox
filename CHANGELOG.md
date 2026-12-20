@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.92 — 2026-12-20
+
+**Hyper-V helper = Windows service `phone-box-helper`**
+- Install creates LocalSystem service **phone-box-helper** (replaces the scheduled task).
+- Fixes “All pipe instances are busy” by reusing one pipe and disconnecting per client; kills stray helper processes on install/start.
+
 ## 0.9.29-gtech.91 — 2026-12-20
 
 **AI Agents inside PhoneBox**
