@@ -8,6 +8,7 @@
 - Settings › **Servers monitors › Hyper-V**: optional Windows username/password (Hyper-V Administrators) and computer name.
 - Agent runs `Get-VM` / start-stop as that account (or with `-ComputerName`/`-Credential` for a remote host).
 - Clearer widget error pointing at this settings card when access is denied.
+- Desk **Panel** EXE refreshed (counter **#74**) with the Hyper-V widget UI embedded; Go panel www sync/rail from gtech.79–.80 unchanged.
 
 ## 0.9.29-gtech.82 — 2026-12-20
 
