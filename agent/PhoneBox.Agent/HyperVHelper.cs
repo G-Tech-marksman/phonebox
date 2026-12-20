@@ -302,12 +302,33 @@ public static class HyperVHelper
             Log("start: service not installed");
             return 3;
         }
-        // Do not kill a healthy helper — that was racing with Start and leaving the pipe dead.
         if (IsRunning())
         {
             Log("start: pipe already up (skip kill)");
             return 0;
         }
+
+        var state = QueryServiceState();
+        // Service already hosting the dedicated EXE — never Kill() it; wait or soft-restart via SCM.
+        if (ServiceStateLooksActive(state))
+        {
+            Log("start: service active (" + Trunc(state, 80) + ") — waiting for pipe, no process kill");
+            for (var i = 0; i < 80; i++)
+            {
+                Thread.Sleep(250);
+                if (IsRunning())
+                {
+                    Log("start: pipe up after wait " + ((i + 1) * 250) + "ms");
+                    return 0;
+                }
+            }
+            Log("start: service active but pipe dead — soft restart via sc stop/start");
+            StopServiceQuiet();
+            Thread.Sleep(600);
+            return StartElevatedCore();
+        }
+
+        // Only when the service is stopped: clear orphaned helper EXEs holding the pipe name.
         KillStrayHelpers(exceptPid: Environment.ProcessId);
         Thread.Sleep(300);
         return StartElevatedCore();
@@ -315,7 +336,6 @@ public static class HyperVHelper
 
     private static int StartElevatedCore()
     {
-        // Already answering — nothing to do.
         if (IsRunning())
         {
             Log("start: pipe already up");
@@ -324,12 +344,11 @@ public static class HyperVHelper
 
         var start = RunTool("sc.exe", ["start", ServiceName]);
         Log("start: sc start exit=" + start.Code + " out=" + Trunc(start.Out) + " err=" + Trunc(start.Err));
-        // 1056 = already running
         var already = (start.Out + start.Err).Contains("1056", StringComparison.Ordinal)
                       || (start.Out + start.Err).Contains("already been started", StringComparison.OrdinalIgnoreCase);
         if (start.Code != 0 && !already) return 5;
 
-        for (var i = 0; i < 60; i++)
+        for (var i = 0; i < 80; i++)
         {
             Thread.Sleep(250);
             if (IsRunning())
@@ -575,20 +594,55 @@ public static class HyperVHelper
         return "UNKNOWN";
     }
 
+    /// <summary>True when sc STATE looks like RUNNING / START_PENDING / STOP_PENDING (not stopped).</summary>
+    internal static bool ServiceStateLooksActive(string state)
+    {
+        if (string.IsNullOrWhiteSpace(state) || state == "UNKNOWN") return false;
+        var u = state.ToUpperInvariant();
+        if (u.Contains("STOPPED", StringComparison.Ordinal)) return false;
+        // sc.exe: 2=START_PENDING 3=STOP_PENDING 4=RUNNING
+        return u.Contains("RUNNING", StringComparison.Ordinal)
+               || u.Contains("PENDING", StringComparison.Ordinal);
+    }
+
+    /// <summary>PID of phone-box-helper from <c>sc queryex</c>, or null.</summary>
+    internal static int? TryGetServicePid()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var q = RunTool("sc.exe", ["queryex", ServiceName]);
+        if (q.Code != 0) return null;
+        foreach (var line in (q.Out + "\n" + q.Err).Split('\n'))
+        {
+            var t = line.Trim();
+            if (!t.StartsWith("PID", StringComparison.OrdinalIgnoreCase)) continue;
+            var colon = t.IndexOf(':');
+            if (colon < 0) continue;
+            var num = t[(colon + 1)..].Trim();
+            if (int.TryParse(num, out var pid) && pid > 0) return pid;
+        }
+        return null;
+    }
+
     /// <summary>
-    /// Kill stuck pipe owners: dedicated <c>PhoneBoxHyperVHelper</c> processes, and legacy
-    /// <c>PhoneBoxAgent.exe --hyperv-helper</c> only (never -install / -start / -uninstall).
+    /// Kill stuck pipe owners: orphaned <c>PhoneBoxHyperVHelper</c> (never the live service PID),
+    /// and legacy <c>PhoneBoxAgent.exe --hyperv-helper</c> only (never -install / -start / -uninstall).
     /// </summary>
     private static void KillStrayHelpers(int exceptPid)
     {
         try
         {
+            var servicePid = TryGetServicePid();
             foreach (var p in Process.GetProcessesByName("PhoneBoxHyperVHelper"))
             {
                 try
                 {
                     if (p.Id == exceptPid) continue;
-                    Log("cleanup: killing dedicated helper pid=" + p.Id);
+                    if (servicePid is int spid && p.Id == spid)
+                    {
+                        Log("cleanup: skip dedicated helper pid=" + p.Id + " (phone-box-helper service)");
+                        continue;
+                    }
+                    Log("cleanup: killing orphan dedicated helper pid=" + p.Id);
                     p.Kill(entireProcessTree: true);
                     p.WaitForExit(5000);
                 }

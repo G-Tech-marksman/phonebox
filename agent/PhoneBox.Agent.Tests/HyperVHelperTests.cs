@@ -40,4 +40,14 @@ public class HyperVHelperTests
     [InlineData("", false)]
     public void LegacyHelperCommandLineIsExactToken(string cl, bool expected)
         => Assert.Equal(expected, HyperVHelper.IsLegacyHelperCommandLine(cl));
+
+    [Theory]
+    [InlineData("STATE              : 4  RUNNING", true)]
+    [InlineData("STATE              : 2  START_PENDING", true)]
+    [InlineData("STATE              : 3  STOP_PENDING", true)]
+    [InlineData("STATE              : 1  STOPPED", false)]
+    [InlineData("UNKNOWN", false)]
+    [InlineData("", false)]
+    public void ServiceStateLooksActiveParsesScOutput(string state, bool expected)
+        => Assert.Equal(expected, HyperVHelper.ServiceStateLooksActive(state));
 }

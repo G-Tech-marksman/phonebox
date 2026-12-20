@@ -37,6 +37,7 @@ internal static class PipeServer
                 while (!ct.IsCancellationRequested)
                 {
                     await server.WaitForConnectionAsync(ct);
+                    Log.Write("client connected");
                     var recreate = false;
                     try
                     {
@@ -101,22 +102,33 @@ internal static class PipeServer
     [SupportedOSPlatform("windows")]
     private static NamedPipeServerStream Create()
     {
+        // Session-0 LocalSystem → interactive user agent. Mirror agent ACL + Authenticated Users.
         var security = new PipeSecurity();
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.WorldSid, null),
             PipeAccessRights.FullControl,
             AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
+            PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            PipeAccessRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             PipeAccessRights.FullControl,
             AccessControlType.Allow));
         return NamedPipeServerStreamAcl.Create(
             PipeName,
             PipeDirection.InOut,
-            1,
+            maxNumberOfServerInstances: 1,
             PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous,
-            0, 0, security);
+            inBufferSize: 0,
+            outBufferSize: 0,
+            pipeSecurity: security);
     }
 
     private static Task<string> HandleAsync(string? line)

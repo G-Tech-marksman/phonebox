@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.96 — 2026-12-20
+
+**Hyper-V: never Kill() the live service helper**
+- Start no longer kills `PhoneBoxHyperVHelper` while `phone-box-helper` is RUNNING — that was wiping a healthy pipe and causing “not answering”.
+- Soft restart via `sc stop`/`sc start` only; orphan kill skips the service PID.
+- Hardens dedicated helper pipe ACL (Authenticated Users + Admins) for Session-0 → tray agent.
+
 ## 0.9.29-gtech.95 — 2026-12-20
 
 **Hyper-V: dedicated PhoneBoxHyperVHelper.exe**
