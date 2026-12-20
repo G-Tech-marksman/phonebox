@@ -28,6 +28,39 @@ internal static class PanelWwwSync
     }
 
     /// <summary>
+    /// True when LocalAppData holds an agent-synced www that should beat the Panel's embedded UI.
+    /// False when the stamp is missing or this Panel EXE is newer than the last agent sync.
+    /// </summary>
+    public static bool PreferSyncedAssets()
+    {
+        var stamp = CurrentStamp();
+        if (string.IsNullOrEmpty(stamp)) return false;
+        // Panel EXE ahead of last agent sync → use embedded www until the agent catches up.
+        if (PanelUpdater.IsNewer(PanelUpdater.CurrentVersion, stamp)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Clears a stale agent sync when this Panel build is newer, so Resolve can extract embedded www.
+    /// </summary>
+    public static void InvalidateIfPanelNewer()
+    {
+        var stamp = CurrentStamp();
+        if (string.IsNullOrEmpty(stamp)) return;
+        if (!PanelUpdater.IsNewer(PanelUpdater.CurrentVersion, stamp)) return;
+        try { if (File.Exists(StampPath)) File.Delete(StampPath); } catch { /* ignore */ }
+        // Force ExtractEmbedded to rewrite assets/www (files may still be from the older agent).
+        try
+        {
+            var sha = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PhoneBox", "panel-assets", "www.sha256");
+            if (File.Exists(sha)) File.Delete(sha);
+        }
+        catch { /* ignore */ }
+    }
+
+    /// <summary>
     /// Downloads agent www into <see cref="AssetsWwwDir"/> when the agent version differs from the stamp.
     /// Returns true when files changed (caller should clear WebView cache and navigate).
     /// </summary>

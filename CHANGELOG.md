@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.78 — 2026-12-20
+
+**Panel: fix blank/slow open after www sync (gtech.75)**
+- Navigate with local UI immediately; pull agent www in the background and reload only when it changes.
+- A newer Panel EXE no longer stays stuck on an older agent-synced `panel-assets` tree.
+- Panel updater compares `gtech.N` numerically (`gtech.10` > `gtech.9`).
+
 ## 0.9.29-gtech.77 — 2026-12-20
 
 **Servers monitors: memory size and health**

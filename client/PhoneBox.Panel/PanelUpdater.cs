@@ -191,13 +191,13 @@ internal static class PanelUpdater
             var y = i < b.Count ? b[i] : 0;
             if (x != y) return x > y;
         }
-        // Equal numeric core: prefer a longer fork suffix (gtech.60 > gtech.59) via string compare on residual.
-        var ca = ForkSuffix(candidate);
-        var cb = ForkSuffix(current);
+        // Equal numeric core: higher gtech.N wins (numeric, not string — gtech.10 > gtech.9).
+        var ca = ForkBuild(candidate);
+        var cb = ForkBuild(current);
         if (ca is null && cb is null) return false;
         if (ca is null) return false;
         if (cb is null) return true;
-        return string.Compare(ca, cb, StringComparison.OrdinalIgnoreCase) > 0;
+        return ca.Value > cb.Value;
     }
 
     private static string Normalize(string v) => v.Trim().TrimStart('v', 'V');
@@ -214,11 +214,11 @@ internal static class PanelUpdater
         return list;
     }
 
-    private static string? ForkSuffix(string v)
+    private static int? ForkBuild(string v)
     {
-        var n = Normalize(v);
-        var idx = n.IndexOf("-gtech.", StringComparison.OrdinalIgnoreCase);
-        return idx >= 0 ? n[(idx + 1)..] : null;
+        var m = Regex.Match(Normalize(v), @"-gtech\.(\d+)", RegexOptions.IgnoreCase);
+        if (!m.Success) return null;
+        return int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
     private static HttpClient CreateClient()

@@ -264,24 +264,24 @@ public sealed class SessionPane : UserControl
     private async Task SyncWwwAndNavigateAsync(bool refineEndpoint)
     {
         if (_client is null || !_webReady || _web.CoreWebView2 is null) return;
-        var changed = false;
+        // Paint bundled/local UI first (pre–gtech.75 behavior). Waiting on agent www sync left the
+        // WebView blank for a long time and looked like a broken Panel vs the previous build.
+        NavigatePanel();
         try
         {
             if (refineEndpoint) await RefineEndpointAsync().ConfigureAwait(true);
-            changed = await PanelWwwSync.TrySyncAsync(_client).ConfigureAwait(true);
-            if (changed)
+            var changed = await PanelWwwSync.TrySyncAsync(_client).ConfigureAwait(true);
+            if (!changed) return;
+            try
             {
-                try
-                {
-                    await _web.CoreWebView2.Profile.ClearBrowsingDataAsync(
-                        CoreWebView2BrowsingDataKinds.DiskCache
-                        | CoreWebView2BrowsingDataKinds.CacheStorage).ConfigureAwait(true);
-                }
-                catch { /* older runtime / profile busy */ }
+                await _web.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                    CoreWebView2BrowsingDataKinds.DiskCache
+                    | CoreWebView2BrowsingDataKinds.CacheStorage).ConfigureAwait(true);
             }
+            catch { /* older runtime / profile busy */ }
+            NavigatePanel(PanelWwwSync.CurrentStamp());
         }
-        catch { /* keep bundled www */ }
-        NavigatePanel(changed ? PanelWwwSync.CurrentStamp() : null);
+        catch { /* keep what we already showed */ }
     }
 
     public void NavigatePanel(string? cacheBust = null)

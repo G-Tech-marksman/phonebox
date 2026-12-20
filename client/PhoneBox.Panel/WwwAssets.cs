@@ -16,9 +16,13 @@ internal static class WwwAssets
     /// <summary>Directory that contains index.html (…/www).</summary>
     public static string? Resolve()
     {
-        // Prefer www synced from a paired agent (Settings › Updates) over a stale sibling folder next to the EXE.
+        // Drop an agent sync that is older than this Panel EXE so a Panel update is not stuck on
+        // stale widget JS left under panel-assets from a previous agent.
+        PanelWwwSync.InvalidateIfPanelNewer();
+
+        // Prefer www synced from a paired agent (Settings › Updates) when that stamp is current.
         var synced = PanelWwwSync.AssetsWwwDir;
-        if (!string.IsNullOrEmpty(PanelWwwSync.CurrentStamp())
+        if (PanelWwwSync.PreferSyncedAssets()
             && File.Exists(Path.Combine(synced, "index.html")))
             return synced;
 
@@ -32,6 +36,8 @@ internal static class WwwAssets
 
     private static IEnumerable<string> CandidateDirs()
     {
+        // Do not list AssetsWwwDir here: that folder is owned by ExtractEmbedded / PanelWwwSync.
+        // Listing it unconditionally made a stale agent sync win over a newer embedded Panel build.
         var list = new List<string>
         {
             Path.Combine(AppContext.BaseDirectory, "www"),
@@ -52,7 +58,6 @@ internal static class WwwAssets
         }
         catch { /* ignore */ }
 
-        list.Add(PanelWwwSync.AssetsWwwDir);
         return list;
     }
 
