@@ -47,6 +47,9 @@ public sealed class PairingStore
     {
         lock (_gate)
         {
+            var existing = _file.Pcs.FirstOrDefault(p => p.Id.Equals(pc.Id, StringComparison.OrdinalIgnoreCase));
+            // Re-pair keeps show/hide preference.
+            if (existing is not null) pc.Shown = existing.Shown;
             _file.Pcs = _file.Pcs.Where(p => !p.Id.Equals(pc.Id, StringComparison.OrdinalIgnoreCase)).Append(pc).ToList();
             if (makeActive) _file.ActiveId = pc.Id;
             Persist();
@@ -59,6 +62,19 @@ public sealed class PairingStore
         {
             if (!_file.Pcs.Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) return false;
             _file.ActiveId = id;
+            Persist();
+            return true;
+        }
+    }
+
+    /// <summary>Show or hide a session in the stacked multi-session view (pairing kept).</summary>
+    public bool SetShown(string id, bool shown)
+    {
+        lock (_gate)
+        {
+            var pc = _file.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (pc is null) return false;
+            pc.Shown = shown;
             Persist();
             return true;
         }
@@ -84,6 +100,7 @@ public sealed class PairingStore
                 id = p.Id,
                 name = p.Name,
                 active = p.Id.Equals(_file.ActiveId, StringComparison.OrdinalIgnoreCase),
+                shown = p.Shown,
             });
             return JsonSerializer.Serialize(rows);
         }
@@ -130,6 +147,8 @@ public sealed class PairingStore
         public List<string> Hosts { get; set; } = [];
         public int Port { get; set; } = 1766;
         public string Token { get; set; } = "";
+        /// <summary>When false, pairing stays but the session is hidden from the stacked view.</summary>
+        public bool Shown { get; set; } = true;
     }
 
     private sealed class StoreFile

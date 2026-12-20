@@ -1,42 +1,32 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 
 namespace PhoneBox.Panel;
 
 public sealed class MainForm : Form
 {
-    private const string AssetHost = "appassets.androidplatform.net";
-    private const string PanelHeader = "X-PhoneBox-Panel";
-    private static readonly HashSet<string> ReadOnlyImages = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "/agent/api/art", "/agent/api/procs/icon", "/agent/api/controls/radio-logo",
-        "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
-        "/agent/api/steam/cover", "/agent/api/wallpaper",
-    };
-
-    private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly PairingStore _store = new();
-    private readonly string _bridgeKey = Guid.NewGuid().ToString();
     private readonly string _version;
     private readonly string _deviceId;
-    private AgentClient _client;
-    private AgentStream? _stream;
-    private Bridge? _bridge;
-    private bool _webReady;
+    private readonly string _deviceModel;
+    private readonly FlowLayoutPanel _stack = new();
+    private readonly Label _empty;
+    private readonly Dictionary<string, SessionPane> _panes = new(StringComparer.OrdinalIgnoreCase);
+    private CoreWebView2Environment? _env;
+    private string? _panelRoot;
+    private SessionPane? _focused;
+    private bool _ready;
 
     public MainForm()
     {
         _version = typeof(MainForm).Assembly.GetName().Version?.ToString(3) ?? "0.9.29";
         _deviceId = DeviceId();
-        _client = new AgentClient(_deviceId, DeviceModel(), _version);
+        _deviceModel = DeviceModel();
 
         Text = "PhoneBox Panel";
-        // Phone landscape aspect (~12×6 design canvas) so left/right widget layout matches Android
         Width = 960;
-        Height = 540;
+        Height = 720;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.Black;
         Icon = LoadIcon();
@@ -45,19 +35,17 @@ public sealed class MainForm : Form
         var file = new ToolStripMenuItem("File");
         file.DropDownItems.Add("Sessions…", null, (_, _) => BeginInvoke(ShowSessionsDialog));
         file.DropDownItems.Add("Connect / Pair…", null, (_, _) => BeginInvoke(() => _ = ShowPairDialogAsync()));
-        file.DropDownItems.Add("Reconnect", null, (_, _) => BeginInvoke(() => _ = ReconnectAsync()));
-        file.DropDownItems.Add("Reload layout from agent", null, (_, _) =>
-            BeginInvoke(() => _ = _web.ExecuteScriptAsync(
-                "window.dispatchEvent(new Event('phonebox-desktop-ready'))")));
+        file.DropDownItems.Add("Reconnect all", null, (_, _) => BeginInvoke(ReconnectAll));
+        file.DropDownItems.Add("Reload layouts", null, (_, _) => BeginInvoke(() => _ = ReloadAllAsync()));
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add("Exit", null, (_, _) => Close());
         var view = new ToolStripMenuItem("View");
         view.DropDownItems.Add("Previous page\tLeft", null, (_, _) =>
-            BeginInvoke(() => _ = _web.ExecuteScriptAsync("window.onAndroidKey && window.onAndroidKey('prev')")));
+            BeginInvoke(() => _ = FocusedOrAllScript("window.onAndroidKey && window.onAndroidKey('prev')")));
         view.DropDownItems.Add("Next page\tRight", null, (_, _) =>
-            BeginInvoke(() => _ = _web.ExecuteScriptAsync("window.onAndroidKey && window.onAndroidKey('next')")));
+            BeginInvoke(() => _ = FocusedOrAllScript("window.onAndroidKey && window.onAndroidKey('next')")));
         view.DropDownItems.Add("All pages\tO", null, (_, _) =>
-            BeginInvoke(() => _ = _web.ExecuteScriptAsync(
+            BeginInvoke(() => _ = FocusedOrAllScript(
                 "window.onAndroidKey && document.dispatchEvent(new KeyboardEvent('keydown',{key:'o'}))")));
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.Add("Check for updates…", null, (_, _) =>
@@ -69,8 +57,8 @@ public sealed class MainForm : Form
         help.DropDownItems.Add("About", null, (_, _) =>
             MessageBox.Show(
                 "PhoneBox Panel — Windows desk monitor client.\n\n" +
-                "Same role as PhoneBox.apk: connects to a PhoneBox agent to view and control.\n" +
-                "This is not the agent EXE (which runs on the PC being monitored).\n\n" +
+                "Same role as PhoneBox.apk: connects to PhoneBox agents to view and control.\n" +
+                "Sessions stack on one screen (show/hide without removing pairing).\n\n" +
                 $"Version {PanelUpdater.CurrentVersion}",
                 "About PhoneBox Panel",
                 MessageBoxButtons.OK,
@@ -80,14 +68,36 @@ public sealed class MainForm : Form
         menu.Items.Add(help);
         MainMenuStrip = menu;
         Controls.Add(menu);
-        Controls.Add(_web);
         menu.SendToBack();
+
+        _stack.Dock = DockStyle.Fill;
+        _stack.AutoScroll = true;
+        _stack.FlowDirection = FlowDirection.TopDown;
+        _stack.WrapContents = false;
+        _stack.BackColor = Color.Black;
+        _stack.Padding = new Padding(0);
+        _stack.Resize += (_, _) => RelayoutPaneWidths();
+        Controls.Add(_stack);
+
+        _empty = new Label
+        {
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Color.Gray,
+            Font = new Font("Segoe UI", 11f),
+            Text = "No sessions shown.\nFile → Sessions… to add or show a pairing.",
+            BackColor = Color.Black,
+            Visible = false,
+        };
+        Controls.Add(_empty);
+        _empty.BringToFront();
 
         Load += async (_, _) => await InitAsync();
         FormClosed += (_, _) =>
         {
-            _stream?.Dispose();
-            _client.Dispose();
+            foreach (var pane in _panes.Values.ToList())
+                pane.Shutdown();
+            _panes.Clear();
         };
     }
 
@@ -99,8 +109,7 @@ public sealed class MainForm : Form
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "PhoneBox", "panel-webview");
             Directory.CreateDirectory(userData);
-            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
-            await _web.EnsureCoreWebView2Async(env);
+            _env = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
         }
         catch (Exception ex)
         {
@@ -112,11 +121,6 @@ public sealed class MainForm : Form
             return;
         }
 
-        var core = _web.CoreWebView2;
-        core.Settings.IsStatusBarEnabled = false;
-        core.Settings.AreDefaultContextMenusEnabled = true;
-        core.Settings.IsZoomControlEnabled = true;
-
         var wwwRoot = WwwAssets.Resolve();
         if (wwwRoot is null)
         {
@@ -127,143 +131,138 @@ public sealed class MainForm : Form
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
+        _panelRoot = EnsureAssetLayout(wwwRoot);
+        _ready = true;
 
-        // Match Android path: https://appassets.androidplatform.net/assets/www/index.html
-        var panelRoot = EnsureAssetLayout(wwwRoot);
-        core.SetVirtualHostNameToFolderMapping(
-            AssetHost, panelRoot, CoreWebView2HostResourceAccessKind.Allow);
-
-        // All + Fetch/XHR: some WebView2 builds do not fire All for window.fetch
-        foreach (var ctx in new[]
-                 {
-                     CoreWebView2WebResourceContext.All,
-                     CoreWebView2WebResourceContext.Fetch,
-                     CoreWebView2WebResourceContext.XmlHttpRequest,
-                 })
-            core.AddWebResourceRequestedFilter($"https://{AssetHost}/agent/*", ctx);
-        core.WebResourceRequested += OnWebResourceRequested;
-        core.NavigationCompleted += (_, e) =>
-        {
-            if (!e.IsSuccess || !_client.IsConnected) return;
-            // After the panel UI loads, ask it to pull /config (quotas, sessions, system, …)
-            try
-            {
-                _ = _web.ExecuteScriptAsync(
-                    "window.onAgentStream && window.__phoneboxDesktop && " +
-                    "window.dispatchEvent(new Event('phonebox-desktop-ready'))");
-            }
-            catch { /* ignore */ }
-        };
-
-        var langs = JsonSerializer.Serialize(new[] { System.Globalization.CultureInfo.CurrentUICulture.Name });
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(
-            $"window.__phoneboxKey='{_bridgeKey}';window.__phoneboxLanguages={langs};window.__phoneboxDesktop=true;");
-        // SSE from the host → panel (PostWebMessage survives large state frames better than ExecuteScriptAsync)
-        await core.AddScriptToExecuteOnDocumentCreatedAsync("""
-            (() => {
-              try {
-                chrome.webview.addEventListener('message', (e) => {
-                  const m = e.data;
-                  if (!m || m.type !== 'agent-stream') return;
-                  window.onAgentStream && window.onAgentStream(m.event, m.data);
-                });
-              } catch (err) { console.error('PhoneBox stream bridge', err); }
-            })();
-            """);
-        // Mouse/trackpad page sliding (Android maps mouse→touch; WebView2 does not)
-        var desktopNav = ReadEmbedded("PhoneBox.Panel.DesktopNav.js");
-        if (!string.IsNullOrEmpty(desktopNav))
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(desktopNav);
-
-        _bridge = new Bridge(
-            () => _bridgeKey,
-            _store,
-            _client,
-            () => BeginInvoke(() => _ = ShowPairDialogAsync()),
-            id => BeginInvoke(() => _ = SwitchPcAsync(id)),
-            () => BeginInvoke(() => _ = AfterForgetAsync()),
-            _version);
-        // Host object → JS shim as window.Android (same name the panel expects)
-        core.AddHostObjectToScript("phoneboxBridge", _bridge);
-        await core.AddScriptToExecuteOnDocumentCreatedAsync("""
-            (() => {
-              try {
-                const h = chrome.webview.hostObjects.sync.phoneboxBridge;
-                window.Android = h;
-                // Route /agent/* through the host bridge. Virtual-host + WebResourceRequested often
-                // never returns /api/config, so the panel kept FALLBACK_PAGES instead of the Android layout.
-                const origFetch = window.fetch.bind(window);
-                window.fetch = async (input, init = {}) => {
-                  try {
-                    const url = typeof input === 'string' ? input : (input && input.url) || '';
-                    const u = new URL(url, location.href);
-                    if (u.pathname.startsWith('/agent/')) {
-                      const method = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
-                      let body = '';
-                      if (init.body != null)
-                        body = typeof init.body === 'string' ? init.body : await new Response(init.body).text();
-                      let ct = '';
-                      const hdrs = init.headers;
-                      if (hdrs) {
-                        if (typeof hdrs.get === 'function') ct = hdrs.get('Content-Type') || hdrs.get('content-type') || '';
-                        else ct = hdrs['Content-Type'] || hdrs['content-type'] || '';
-                      }
-                      const raw = h.agentProxy(window.__phoneboxKey || '', method, u.pathname + u.search, body, ct);
-                      const r = JSON.parse(raw);
-                      if (r.b64) {
-                        const bin = Uint8Array.from(atob(r.body || ''), (c) => c.charCodeAt(0));
-                        return new Response(bin, { status: r.status || 200, headers: { 'Content-Type': r.ct || 'application/octet-stream' } });
-                      }
-                      return new Response(r.body || '', { status: r.status || 200, headers: { 'Content-Type': r.ct || 'application/json' } });
-                    }
-                  } catch (err) { console.error('PhoneBox agentProxy', err); }
-                  return origFetch(input, init);
-                };
-              } catch (e) { console.error('PhoneBox bridge', e); }
-            })();
-            """);
-
-        _webReady = true;
-        _stream = new AgentStream(_client, (ev, data) =>
-        {
-            if (!_webReady) return;
-            // PostWebMessageAsJson: event name + raw SSE data string (panel JSON.parses data)
-            var payload = JsonSerializer.Serialize(new Dictionary<string, string>
-            {
-                ["type"] = "agent-stream",
-                ["event"] = ev,
-                ["data"] = data,
-            });
-            try
-            {
-                BeginInvoke(() =>
-                {
-                    try { _web.CoreWebView2?.PostWebMessageAsJson(payload); }
-                    catch { /* webview disposed */ }
-                });
-            }
-            catch { /* ignore */ }
-        });
-
-        if (_store.Active is { } pc)
-        {
-            try
-            {
-                _client.UsePaired(pc);
-                _stream.Start();
-                NavigatePanel();
-                return;
-            }
-            catch { /* fall through to sessions */ }
-        }
-        ShowSessionsDialog();
+        await SyncPanesAsync().ConfigureAwait(true);
+        if (_store.Pcs.Count == 0)
+            ShowSessionsDialog();
     }
 
-    private void NavigatePanel()
+    /// <summary>Create panes for shown sessions; tear down hidden/removed ones. Never replaces siblings.</summary>
+    private async Task SyncPanesAsync()
     {
-        // Same URL as Android (no ?device=): AgentClient sends X-PhoneBox-Device from this PC's id.
-        // ?device=windows made the page advertise a different id than the proxy actually sent.
-        _web.CoreWebView2.Navigate($"https://{AssetHost}/assets/www/index.html");
+        if (!_ready || _env is null || _panelRoot is null) return;
+
+        var pcs = _store.Pcs.ToList();
+        var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var pc in pcs)
+        {
+            if (!pc.Shown) continue;
+            keep.Add(pc.Id);
+            if (_panes.TryGetValue(pc.Id, out var existing))
+            {
+                existing.UpdatePc(pc);
+                continue;
+            }
+            var pane = CreatePane(pc);
+            _panes[pc.Id] = pane;
+            _stack.Controls.Add(pane);
+            try
+            {
+                await pane.StartAsync(_env).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this,
+                    $"Could not open session “{pc.Name}”:\n{ex.Message}",
+                    "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        foreach (var id in _panes.Keys.ToList())
+        {
+            if (keep.Contains(id)) continue;
+            if (_panes.Remove(id, out var pane))
+            {
+                _stack.Controls.Remove(pane);
+                if (ReferenceEquals(_focused, pane)) _focused = null;
+                pane.Shutdown();
+                pane.Dispose();
+            }
+        }
+
+        // Keep stack order matching store order (shown only).
+        var order = pcs.Where(p => p.Shown).Select(p => p.Id).ToList();
+        for (var i = 0; i < order.Count; i++)
+        {
+            if (_panes.TryGetValue(order[i], out var pane) && _stack.Controls.IndexOf(pane) != i)
+                _stack.Controls.SetChildIndex(pane, i);
+        }
+
+        RelayoutPaneWidths();
+        UpdateEmptyState();
+        if (_focused is null && _panes.Count > 0)
+            FocusPane(_panes.Values.First().SessionId);
+        else
+            RefreshFocusChrome();
+    }
+
+    private SessionPane CreatePane(PairingStore.Pc pc) => new(
+        pc,
+        _store,
+        _deviceId,
+        _deviceModel,
+        _version,
+        _panelRoot!,
+        () => BeginInvoke(() => _ = ShowPairDialogAsync()),
+        id => BeginInvoke(() => FocusPane(id)),
+        id => BeginInvoke(() => _ = ForgetSessionAsync(id, openIfEmpty: true)),
+        pane => BeginInvoke(() => FocusPane(pane.SessionId)));
+
+    private void RelayoutPaneWidths()
+    {
+        var w = Math.Max(320, _stack.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4);
+        var shown = _panes.Count;
+        var h = shown <= 1
+            ? Math.Max(400, _stack.ClientSize.Height - 8)
+            : Math.Max(400, Math.Min(520, (_stack.ClientSize.Height - 16) / Math.Min(shown, 2)));
+        foreach (var pane in _panes.Values)
+        {
+            pane.Width = w;
+            pane.Height = h;
+        }
+    }
+
+    private void UpdateEmptyState()
+    {
+        var any = _panes.Count > 0;
+        _stack.Visible = any;
+        _empty.Visible = !any;
+        if (!any) _empty.BringToFront();
+    }
+
+    private void FocusPane(string id)
+    {
+        _store.Select(id);
+        if (!_panes.TryGetValue(id, out var pane))
+        {
+            // Hidden: show it then focus.
+            if (_store.SetShown(id, true))
+                _ = ShowThenFocusAsync(id);
+            return;
+        }
+        _focused = pane;
+        RefreshFocusChrome();
+        try
+        {
+            _stack.ScrollControlIntoView(pane);
+            pane.Focus();
+        }
+        catch { /* ignore */ }
+    }
+
+    private async Task ShowThenFocusAsync(string id)
+    {
+        await SyncPanesAsync().ConfigureAwait(true);
+        FocusPane(id);
+    }
+
+    private void RefreshFocusChrome()
+    {
+        foreach (var pane in _panes.Values)
+            pane.SetFocused(ReferenceEquals(pane, _focused));
     }
 
     private void ShowSessionsDialog()
@@ -271,9 +270,23 @@ public sealed class MainForm : Form
         using var dlg = new SessionsDialog(
             _store,
             link => PairAsync(link, reopenOnFailure: false),
-            SwitchPcAsync,
-            () => ShowPairDialogAsync(reopenOnFailure: false));
+            id =>
+            {
+                FocusPane(id);
+                return Task.CompletedTask;
+            },
+            () => ShowPairDialogAsync(reopenOnFailure: false),
+            async id =>
+            {
+                await SyncPanesAsync().ConfigureAwait(true);
+                await Task.CompletedTask;
+            },
+            async id =>
+            {
+                await ForgetSessionAsync(id, openIfEmpty: false).ConfigureAwait(true);
+            });
         dlg.ShowDialog(this);
+        _ = SyncPanesAsync();
     }
 
     private async Task ShowPairDialogAsync(bool reopenOnFailure = true)
@@ -287,11 +300,13 @@ public sealed class MainForm : Form
                 p.Id.Equals(dlg.UpdatedFingerprint, StringComparison.OrdinalIgnoreCase));
             if (pc is null)
             {
-                MessageBox.Show(this, "Updated endpoint, but no active PC found.", "PhoneBox Panel");
+                MessageBox.Show(this, "Updated endpoint, but no session found.", "PhoneBox Panel");
                 return;
             }
-            _store.Select(pc.Id);
-            await ReconnectAsync().ConfigureAwait(true);
+            await SyncPanesAsync().ConfigureAwait(true);
+            if (_panes.TryGetValue(pc.Id, out var pane))
+                pane.Reconnect();
+            FocusPane(pc.Id);
             MessageBox.Show(this,
                 $"Host/port updated for “{pc.Name}”.\nNow using {string.Join(", ", pc.Hosts)}:{pc.Port}",
                 "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -302,7 +317,7 @@ public sealed class MainForm : Form
         var link = dlg.Result;
         var check = MessageBox.Show(
             this,
-            $"Pair with “{link.Pc}”?\n\nHosts: {string.Join(", ", link.Hosts)}\nPort: {link.Port}\n\nConfirm code (must match Settings):\n{link.Check}",
+            $"Add session “{link.Pc}”?\n\nHosts: {string.Join(", ", link.Hosts)}\nPort: {link.Port}\n\nConfirm code (must match Settings):\n{link.Check}",
             "Confirm pairing",
             MessageBoxButtons.OKCancel,
             MessageBoxIcon.Question);
@@ -315,12 +330,12 @@ public sealed class MainForm : Form
         UseWaitCursor = true;
         try
         {
-            _stream?.Stop();
-            var pc = await _client.ClaimAsync(link).ConfigureAwait(true);
+            using var claim = new AgentClient(_deviceId, _deviceModel, _version);
+            var pc = await claim.ClaimAsync(link).ConfigureAwait(true);
+            pc.Shown = true;
             _store.Upsert(pc, makeActive: true);
-            _stream?.Start();
-            if (_webReady) NavigatePanel();
-            else MessageBox.Show(this, "Paired. Restart the panel if the UI did not load.", "PhoneBox Panel");
+            await SyncPanesAsync().ConfigureAwait(true);
+            FocusPane(pc.Id);
         }
         catch (Exception ex)
         {
@@ -335,148 +350,56 @@ public sealed class MainForm : Form
         finally { UseWaitCursor = false; }
     }
 
-    private async Task ReconnectAsync()
+    private void ReconnectAll()
     {
-        if (_store.Active is null)
+        foreach (var pane in _panes.Values)
         {
-            ShowSessionsDialog();
-            return;
+            try { pane.Reconnect(); }
+            catch { /* continue others */ }
         }
-        try
-        {
-            _stream?.Stop();
-            _client.UsePaired(_store.Active);
-            _stream?.Start();
-            if (_webReady) NavigatePanel();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "Reconnect failed:\n" + ex.Message, "PhoneBox Panel",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        await Task.CompletedTask;
     }
 
-    private async Task SwitchPcAsync(string id)
+    private async Task ReloadAllAsync()
     {
-        var pc = _store.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
-        if (pc is null) return;
-        _store.Select(id);
-        _stream?.Stop();
-        _client.UsePaired(pc);
-        _stream?.Start();
-        if (_webReady) NavigatePanel();
-        await Task.CompletedTask;
-    }
-
-    /// <summary>After the panel JS forgets a PC: reconnect to the new active, or open Sessions.</summary>
-    private async Task AfterForgetAsync()
-    {
-        if (_store.Active is { } pc)
-        {
-            await SwitchPcAsync(pc.Id).ConfigureAwait(true);
-            return;
-        }
-        _stream?.Stop();
-        ShowSessionsDialog();
-        await Task.CompletedTask;
-    }
-
-    private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
-    {
-        var uri = new Uri(e.Request.Uri);
-        if (!uri.Host.Equals(AssetHost, StringComparison.OrdinalIgnoreCase)) return;
-        if (!uri.AbsolutePath.StartsWith("/agent/", StringComparison.OrdinalIgnoreCase)) return;
-
-        var headers = e.Request.Headers;
-        var hasPanel = false;
-        foreach (var h in headers)
-        {
-            if (h.Key.Equals(PanelHeader, StringComparison.OrdinalIgnoreCase)) { hasPanel = true; break; }
-        }
-        var isImageGet = e.Request.Method.Equals("GET", StringComparison.OrdinalIgnoreCase)
-            && ReadOnlyImages.Contains(uri.AbsolutePath);
-        if (!hasPanel && !isImageGet)
-        {
-            e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
-                new MemoryStream([]), 403, "Forbidden", "Content-Type: text/plain\r\nCache-Control: no-store");
-            return;
-        }
-
-        byte[]? body = null;
-        string? contentType = null;
-        if (e.Request.Content is not null)
-        {
-            using var ms = new MemoryStream();
-            e.Request.Content.CopyTo(ms);
-            body = ms.ToArray();
-            contentType = headers.Contains("Content-Type") ? headers.GetHeader("Content-Type") : null;
-        }
-
-        var pathAndQuery = uri.PathAndQuery;
-        var method = e.Request.Method;
-        var deferral = e.GetDeferral();
-        _ = Task.Run(async () =>
+        foreach (var pane in _panes.Values)
         {
             try
             {
-                if (!_client.IsConnected)
-                {
-                    BeginInvoke(() =>
-                    {
-                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
-                            new MemoryStream(Encoding.UTF8.GetBytes("""{"error":"not paired"}""")),
-                            503, "Not Paired", "Content-Type: application/json\r\nCache-Control: no-store");
-                        deferral.Complete();
-                    });
-                    return;
-                }
-                var (status, ct, bytes) = await _client.ProxyAsync(method, pathAndQuery, body, contentType).ConfigureAwait(false);
-                if (status is < 100 or > 599 || status is >= 300 and < 400) status = 502;
-                // Trailing CRLF required; expose Content-Type so fetch() sees JSON (loadConfig needs r.config)
-                if (string.IsNullOrWhiteSpace(ct) || ct.Contains("octet-stream", StringComparison.OrdinalIgnoreCase))
-                {
-                    var looksJson = bytes.Length > 0 && (bytes[0] == (byte)'{' || bytes[0] == (byte)'[');
-                    if (looksJson) ct = "application/json; charset=utf-8";
-                }
-                var header = $"Content-Type: {ct}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n";
-                BeginInvoke(() =>
-                {
-                    try
-                    {
-                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
-                            new MemoryStream(bytes), status, status < 400 ? "OK" : "Error", header);
-                    }
-                    catch { /* webview disposed */ }
-                    finally { deferral.Complete(); }
-                });
+                await pane.ExecScriptAsync(
+                    "window.dispatchEvent(new Event('phonebox-desktop-ready'))").ConfigureAwait(true);
             }
-            catch (Exception ex)
-            {
-                var err = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { error = ex.Message }));
-                BeginInvoke(() =>
-                {
-                    try
-                    {
-                        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(
-                            new MemoryStream(err), 502, "Error",
-                            "Content-Type: application/json\r\nCache-Control: no-store");
-                    }
-                    catch { }
-                    finally { deferral.Complete(); }
-                });
-            }
-        });
+            catch { /* ignore */ }
+        }
     }
 
-    /// <summary>Ensure virtual-host root has assets/www/… so Android URLs work unchanged.</summary>
+    private async Task FocusedOrAllScript(string script)
+    {
+        if (_focused is { IsReady: true })
+        {
+            await _focused.ExecScriptAsync(script).ConfigureAwait(true);
+            return;
+        }
+        foreach (var pane in _panes.Values)
+        {
+            try { await pane.ExecScriptAsync(script).ConfigureAwait(true); }
+            catch { /* ignore */ }
+        }
+    }
+
+    private async Task ForgetSessionAsync(string id, bool openIfEmpty = true)
+    {
+        _store.Forget(id);
+        await SyncPanesAsync().ConfigureAwait(true);
+        if (openIfEmpty && _panes.Count == 0 && _store.Pcs.Count == 0)
+            ShowSessionsDialog();
+    }
+
     private static string EnsureAssetLayout(string wwwDir)
     {
         var norm = wwwDir.Replace('\\', '/').TrimEnd('/');
         if (norm.EndsWith("/assets/www", StringComparison.OrdinalIgnoreCase))
             return Path.GetFullPath(Path.Combine(wwwDir, "..", ".."));
 
-        // Already under LocalAppData/panel-assets/assets/www from embedded extract
         var localRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "PhoneBox", "panel-assets");
@@ -495,19 +418,6 @@ public sealed class MainForm : Form
                 File.Copy(src, dst, overwrite: true);
         }
         return localRoot;
-    }
-
-    private static string? ReadEmbedded(string name)
-    {
-        try
-        {
-            var asm = typeof(MainForm).Assembly;
-            using var s = asm.GetManifestResourceStream(name);
-            if (s is null) return null;
-            using var r = new StreamReader(s);
-            return r.ReadToEnd();
-        }
-        catch { return null; }
     }
 
     private static string DeviceId()

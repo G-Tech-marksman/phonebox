@@ -8,6 +8,12 @@
 - Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
 - Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
 
+## 0.9.29-gtech.62 — 2026-12-20
+
+**PhoneBox Panel — stacked multi-session + show/hide**
+- All **shown** sessions appear on one screen, stacked (adding never replaces another).
+- File → **Sessions…**: **Show / Hide** (pairing kept), **Focus**, **Remove**, paste pair link to **Add**.
+- View / reconnect act on the focused session or all visible panes.
 ## 0.9.29-gtech.61 — 2026-12-20
 
 **PhoneBox Panel — Sessions**
