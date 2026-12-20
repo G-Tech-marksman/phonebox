@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.76 — 2026-12-20
+
+**iLO drives: read HPE Smart Storage DiskDrives**
+- Servers monitors now finds physical disks on HPE iLO via `SmartStorage/ArrayControllers/*/DiskDrives` (same inventory as the iLO Drives page).
+- Drive labels prefer bay `Location`; capacity uses HPE `CapacityMiB` / `CapacityGB`; protocol from `InterfaceType`.
+
 ## 0.9.29-gtech.75 — 2026-12-20
 
 **Panel pulls widget UI from the agent after Updates**

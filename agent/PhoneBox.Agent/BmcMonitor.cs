@@ -509,14 +509,19 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
 
         foreach (var sys in systems.Take(3))
         {
+            // Standard Redfish Storage (iLO 6 / iDRAC / some iLO 5 firmware).
             var storage = await GetLinkedAsync(client, baseUri, sys, "Storage", ct);
-            if (storage is null) continue;
-            await CollectDrivesFromStorageAsync(client, baseUri, storage.Value, drives, ct);
+            if (storage is not null)
+                await CollectDrivesFromStorageAsync(client, baseUri, storage.Value, drives, ct);
+
+            // HPE iLO 4/5 Smart Storage: physical disks live under ArrayControllers/*/DiskDrives
+            // (the iLO UI "Drives" page). Standard Systems/*/Storage often has no Drives members.
+            await CollectHpeSmartStorageDrivesAsync(client, baseUri, sys, drives, ct);
         }
 
         foreach (var ch in chassis.Take(4))
         {
-            // Some iDRAC builds expose drives under Chassis.
+            // Some iDRAC / chassis builds expose drives under Chassis.Links.Drives or Chassis/Drives.
             if (ch.TryGetProperty("Links", out var links) && links.ValueKind == JsonValueKind.Object
                 && links.TryGetProperty("Drives", out var driveLinks) && driveLinks.ValueKind == JsonValueKind.Array)
             {
@@ -528,12 +533,113 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
                     if (driveEl is { } d) AddDrive(drives, d);
                 }
             }
+            var chassisDrives = await GetLinkedAsync(client, baseUri, ch, "Drives", ct);
+            if (chassisDrives is not null)
+                await CollectMembersAsDrivesAsync(client, baseUri, chassisDrives.Value, drives, ct);
         }
 
         return drives.Values
             .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .Take(64)
             .ToList();
+    }
+
+    /// <summary>
+    /// HPE iLO Smart Storage physical drives:
+    /// <c>/redfish/v1/Systems/{id}/SmartStorage/ArrayControllers/{n}/DiskDrives</c>
+    /// (also UnconfiguredDrives). Linked from System.SmartStorage or System.Oem.Hpe.Links.
+    /// </summary>
+    private static async Task CollectHpeSmartStorageDrivesAsync(
+        HttpClient client, Uri baseUri, JsonElement system, Dictionary<string, BmcDrive> drives, CancellationToken ct)
+    {
+        var controllerUris = new List<string>();
+
+        var smart = await GetLinkedAsync(client, baseUri, system, "SmartStorage", ct);
+        if (smart is null && system.TryGetProperty("Oem", out var oem) && oem.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var brand in new[] { "Hpe", "Hp", "HPE", "HP" })
+            {
+                if (!oem.TryGetProperty(brand, out var hpe) || hpe.ValueKind != JsonValueKind.Object) continue;
+                smart = await GetLinkedAsync(client, baseUri, hpe, "SmartStorage", ct);
+                if (smart is null && hpe.TryGetProperty("Links", out var oemLinks) && oemLinks.ValueKind == JsonValueKind.Object)
+                    smart = await GetLinkedAsync(client, baseUri, oemLinks, "SmartStorage", ct);
+                if (smart is not null) break;
+            }
+        }
+
+        // Absolute fallback from the system URI (iLO always uses Systems/1/SmartStorage/…).
+        if (smart is null)
+        {
+            var sysId = ODataId(system);
+            if (sysId is not null)
+            {
+                var smartUri = sysId.TrimEnd('/') + "/SmartStorage";
+                smart = await GetJsonAsync(client, Resolve(baseUri, smartUri), ct);
+            }
+        }
+        if (smart is null) return;
+
+        var controllers = await GetLinkedAsync(client, baseUri, smart.Value, "ArrayControllers", ct);
+        if (controllers is null && smart.Value.TryGetProperty("Links", out var smartLinks) && smartLinks.ValueKind == JsonValueKind.Object)
+            controllers = await GetLinkedAsync(client, baseUri, smartLinks, "ArrayControllers", ct);
+        if (controllers is null)
+        {
+            var smartId = ODataId(smart.Value) ?? (ODataId(system)?.TrimEnd('/') + "/SmartStorage");
+            if (smartId is not null)
+                controllers = await GetJsonAsync(client, Resolve(baseUri, smartId.TrimEnd('/') + "/ArrayControllers"), ct);
+        }
+        if (controllers is null) return;
+
+        if (controllers.Value.TryGetProperty("Members", out var members) && members.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var m in members.EnumerateArray().Take(16))
+            {
+                var href = ODataId(m);
+                if (href is not null) controllerUris.Add(href);
+            }
+        }
+
+        foreach (var ctrlUri in controllerUris.Distinct(StringComparer.OrdinalIgnoreCase).Take(16))
+        {
+            var ctrl = await GetJsonAsync(client, Resolve(baseUri, ctrlUri), ct);
+            if (ctrl is null) continue;
+
+            foreach (var leaf in new[] { "DiskDrives", "UnconfiguredDrives", "PhysicalDrives" })
+            {
+                var col = await GetLinkedAsync(client, baseUri, ctrl.Value, leaf, ct);
+                if (col is null && ctrl.Value.TryGetProperty("Links", out var ctrlLinks) && ctrlLinks.ValueKind == JsonValueKind.Object)
+                    col = await GetLinkedAsync(client, baseUri, ctrlLinks, leaf, ct)
+                        ?? await GetLinkedAsync(client, baseUri, ctrlLinks, "PhysicalDrives", ct);
+                if (col is null)
+                    col = await GetJsonAsync(client, Resolve(baseUri, ctrlUri.TrimEnd('/') + "/" + leaf), ct);
+                if (col is not null)
+                    await CollectMembersAsDrivesAsync(client, baseUri, col.Value, drives, ct);
+            }
+        }
+    }
+
+    private static async Task CollectMembersAsDrivesAsync(
+        HttpClient client, Uri baseUri, JsonElement collection, Dictionary<string, BmcDrive> drives, CancellationToken ct)
+    {
+        if (collection.TryGetProperty("Members", out var members) && members.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var m in members.EnumerateArray().Take(64))
+            {
+                var href = ODataId(m);
+                if (href is null)
+                {
+                    if (m.ValueKind == JsonValueKind.Object) AddDrive(drives, m);
+                    continue;
+                }
+                var el = await GetJsonAsync(client, Resolve(baseUri, href), ct);
+                if (el is { } d) AddDrive(drives, d);
+            }
+            return;
+        }
+        // Single drive resource mistaken for a collection.
+        if (collection.TryGetProperty("Id", out _) || collection.TryGetProperty("CapacityMiB", out _)
+            || collection.TryGetProperty("CapacityBytes", out _) || collection.TryGetProperty("MediaType", out _))
+            AddDrive(drives, collection);
     }
 
     private static async Task CollectDrivesFromStorageAsync(
@@ -586,32 +692,39 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
 
     private static void AddDrive(Dictionary<string, BmcDrive> drives, JsonElement d)
     {
-        var id = Str(d, "Id", "SerialNumber", "Name") ?? Guid.NewGuid().ToString("n");
-        var name = Str(d, "Name", "Id") ?? id;
+        var id = Str(d, "SerialNumber", "Id", "Name") ?? Guid.NewGuid().ToString("n");
+        // iLO Smart Storage often names every drive "HpeSmartStorageDiskDrive"; prefer bay Location.
+        var name = Str(d, "Location", "Name", "Id") ?? id;
+        if (name.StartsWith("HpeSmartStorage", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("Disk Drive", StringComparison.OrdinalIgnoreCase))
+            name = Str(d, "Location", "SerialNumber", "Id") ?? name;
         var model = Str(d, "Model");
-        var protocol = Str(d, "Protocol");
+        var protocol = Str(d, "Protocol", "InterfaceType");
         var media = NormalizeMediaType(Str(d, "MediaType"), protocol, model, name, d);
         var health = StatusHealth(d);
-        var state = StatusState(d) ?? Str(d, "StatusIndicator", "HotspareType");
+        var state = StatusState(d) ?? Str(d, "StatusIndicator", "HotspareType", "DiskDriveUse");
         drives[id] = new BmcDrive(id, name, model, media, protocol, health, state, CapacityOf(d));
     }
 
-    /// <summary>Redfish Drive.CapacityBytes, with CapacityGiB / CapacityMiB fallbacks some BMCs still use.</summary>
+    /// <summary>Redfish Drive.CapacityBytes; HPE Smart Storage uses CapacityMiB / CapacityGB.</summary>
     private static long? CapacityOf(JsonElement d)
     {
         if (d.TryGetProperty("CapacityBytes", out var capEl) && capEl.ValueKind == JsonValueKind.Number
             && capEl.TryGetInt64(out var c) && c > 0)
             return c;
-        var gib = Num(d, "CapacityGiB", "CapacityGB");
-        if (gib is > 0) return (long)(gib.Value * 1024d * 1024d * 1024d);
+        // Prefer MiB (exact) before CapacityGB (marketing GB on HPE DiskDrives).
         var mib = Num(d, "CapacityMiB", "CapacityMB");
         if (mib is > 0) return (long)(mib.Value * 1024d * 1024d);
+        var gib = Num(d, "CapacityGiB");
+        if (gib is > 0) return (long)(gib.Value * 1024d * 1024d * 1024d);
+        var gb = Num(d, "CapacityGB");
+        if (gb is > 0) return (long)(gb.Value * 1_000_000_000d); // decimal GB as HPE reports
         return null;
     }
 
     /// <summary>
     /// Prefer Redfish MediaType (HDD/SSD/SMR). When missing, infer SSD from NVMe/Protocol or name/model cues.
-    /// RotationSpeedRPM of 0 also usually means SSD.
+    /// RotationSpeedRPM / RotationalSpeedRpm of 0 also usually means SSD.
     /// </summary>
     private static string? NormalizeMediaType(string? media, string? protocol, string? model, string? name, JsonElement d)
     {
@@ -627,7 +740,7 @@ public sealed class BmcMonitor(ConfigStore config, ILogger<BmcMonitor> log) : Ba
         }
         var proto = (protocol ?? "").ToUpperInvariant();
         if (proto.Contains("NVME", StringComparison.Ordinal)) return "SSD";
-        var rpm = Num(d, "RotationSpeedRPM", "RotationSpeed");
+        var rpm = Num(d, "RotationSpeedRPM", "RotationalSpeedRpm", "RotationSpeed");
         if (rpm is 0) return "SSD";
         if (rpm is > 0) return "HDD";
         var blob = $"{model} {name}".ToUpperInvariant();
