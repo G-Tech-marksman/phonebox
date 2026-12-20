@@ -226,7 +226,11 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .console-dial { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cdir-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cal-row input[type=color] { width: 44px; height: 34px; padding: 2px; }
-@media (max-width: 700px) { .cal-row { grid-template-columns: 1fr 44px auto; } .feed-row { grid-template-columns: 1fr 1fr auto; } .cam-row { grid-template-columns: 1fr 80px 80px auto; } .cal-row .cal-url { grid-column: 1 / -1; grid-row: 2; } }
+.bmc-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line, var(--border, #333)); }
+.bmc-row-top, .bmc-row-creds, .bmc-row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bmc-row-creds > input { flex: 1 1 10em; min-width: 9em; max-width: 18em; }
+.bmc-row-top > input[type=text], .bmc-row-top > select { flex: 0 1 auto; }
+@media (max-width: 700px) { .cal-row { grid-template-columns: 1fr 44px auto; } .feed-row { grid-template-columns: 1fr 1fr auto; } .cam-row { grid-template-columns: 1fr 80px 80px auto; } .cal-row .cal-url { grid-column: 1 / -1; grid-row: 2; } .bmc-row-creds > input { max-width: none; } }
 
 /* shortcuts */
 .deck { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -3159,21 +3163,24 @@ function renderBmc() {
         } else status.textContent = r.error || 'Failed';
       } catch (e) { status.textContent = e.message || 'Failed'; }
     };
-    return h('div', { class: 'cal-row', style: 'flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border, #333)' },
-      h('label', { class: 'switch', title: 'Enabled' }, h('input', { type: 'checkbox', checked: s.enabled !== false, onchange: (e) => { s.enabled = e.target.checked; changed(); } }), h('span', {}, '')),
-      h('input', { type: 'text', value: s.name || '', maxlength: '80', placeholder: 'Name', style: 'width:8em', oninput: (e) => { s.name = e.target.value; changed(); } }),
-      h('select', { title: 'Vendor', onchange: (e) => { s.vendor = e.target.value; changed(); } },
-        ...[['','Auto'],['ilo','HP iLO'],['idrac','Dell iDRAC']].map(([v, l]) => h('option', { value: v, selected: (s.vendor || '') === v }, l))),
-      h('input', { type: 'text', value: s.host || '', maxlength: '253', placeholder: '192.168.1.50', spellcheck: 'false', autocomplete: 'off', style: 'width:10em',
-        oninput: (e) => { s.host = e.target.value.trim(); changed(); } }),
-      h('input', { type: 'number', value: s.port || 443, min: 1, max: 65535, title: 'HTTPS port', style: 'width:5em',
-        oninput: (e) => { s.port = +e.target.value || 443; changed(); } }),
-      h('input', { type: 'text', value: s.username || '', maxlength: '128', placeholder: 'Username', autocomplete: 'off', style: 'width:8em',
-        oninput: (e) => { s.username = e.target.value; changed(); } }),
-      h('input', { type: 'password', value: s.password || '', maxlength: '256', placeholder: s.password ? '••••••••' : 'Password', autocomplete: 'new-password', style: 'width:9em',
-        oninput: (e) => { s.password = e.target.value; changed(); } }),
-      testBtn, status,
-      h('button', { class: 'btn sm danger', type: 'button', onclick: () => { cfg.bmc.servers.splice(i, 1); renderBmc(); changed(); } }, t('s.js.remove')));
+    return h('div', { class: 'bmc-row' },
+      h('div', { class: 'bmc-row-top' },
+        h('label', { class: 'switch', title: 'Enabled' }, h('input', { type: 'checkbox', checked: s.enabled !== false, onchange: (e) => { s.enabled = e.target.checked; changed(); } }), h('span', {}, '')),
+        h('input', { type: 'text', value: s.name || '', maxlength: '80', placeholder: 'Name', style: 'width:8em', oninput: (e) => { s.name = e.target.value; changed(); } }),
+        h('select', { title: 'Vendor', onchange: (e) => { s.vendor = e.target.value; changed(); } },
+          ...[['','Auto'],['ilo','HP iLO'],['idrac','Dell iDRAC']].map(([v, l]) => h('option', { value: v, selected: (s.vendor || '') === v }, l))),
+        h('input', { type: 'text', value: s.host || '', maxlength: '253', placeholder: '192.168.1.50', spellcheck: 'false', autocomplete: 'off', style: 'width:10em',
+          oninput: (e) => { s.host = e.target.value.trim(); changed(); } }),
+        h('input', { type: 'number', value: s.port || 443, min: 1, max: 65535, title: 'HTTPS port', style: 'width:5em',
+          oninput: (e) => { s.port = +e.target.value || 443; changed(); } })),
+      h('div', { class: 'bmc-row-creds' },
+        h('input', { type: 'text', value: s.username || '', maxlength: '128', placeholder: 'Username', autocomplete: 'off',
+          oninput: (e) => { s.username = e.target.value; changed(); } }),
+        h('input', { type: 'password', value: s.password || '', maxlength: '256', placeholder: s.password ? '••••••••' : 'Password', autocomplete: 'new-password',
+          oninput: (e) => { s.password = e.target.value; changed(); } })),
+      h('div', { class: 'bmc-row-actions' },
+        testBtn, status,
+        h('button', { class: 'btn sm danger', type: 'button', onclick: () => { cfg.bmc.servers.splice(i, 1); renderBmc(); changed(); } }, t('s.js.remove'))));
   }));
 }
 $('bmcAdd').onclick = () => {
