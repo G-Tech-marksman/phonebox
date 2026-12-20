@@ -372,7 +372,7 @@ class SettingsShellActivity : Activity() {
         // Keep #nav in the layout tree (off-screen) so we can scrape links; display:none
         // would make getComputedStyle report every child as hidden.
         val css = """
-            #nav, #mgrNav {
+            #nav, #mgrNav, #serversNav {
               position: absolute !important; left: -10000px !important; top: 0 !important;
               width: 1px !important; height: 1px !important; overflow: hidden !important;
               pointer-events: none !important; opacity: 0 !important;

@@ -571,7 +571,7 @@ nav a.on::before { color: var(--accent); }
     <a href="#general" class="admin-only" data-i18n="s.nav.general">General</a>
     <a href="#wifi" class="admin-only" data-i18n="s.nav.wifi">Wi-Fi &amp; Tailscale</a>
     <a href="#updates" class="admin-only" data-i18n="s.updates.title">Updates</a>
-    <a href="/manager" class="admin-only" id="mgrNav" title="Phone remote manager">Manager</a>
+    <a href="#servers" class="admin-only" id="serversNav" title="BMC / iLO / iDRAC monitors">Servers monitors</a>
     <a href="#users" class="admin-only" data-i18n="s.nav.users">Users</a>
     <a href="#advanced" class="admin-only" data-i18n="s.nav.advanced">Advanced</a>
   </nav>
@@ -1157,6 +1157,20 @@ nav a.on::before { color: var(--accent); }
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0" data-i18n="s.webhooks.currentValues">Current values</h3><button class="btn sm danger" id="whClear" data-i18n="s.webhooks.deleteAll">Delete all</button></div>
         <table class="items"><tbody id="whItems"></tbody></table>
+      </div>
+    </section>
+
+    <section id="servers" class="admin-only">
+      <h2>Servers monitors</h2>
+      <p class="lead">Connect to HP <b>iLO</b> and Dell <b>iDRAC</b> (and other Redfish BMCs) to pull <b>CPU temperature</b> and <b>disk health</b> for the panel and home-screen widgets. Passwords are stored only in this agent's settings file (owner-only) and are never put in URLs or sent to the phone.</p>
+      <div class="card">
+        <h3 style="margin:0 0 8px">BMC connections</h3>
+        <p class="hint" style="margin:0 0 12px">Use the BMC's HTTPS address (usually port 443). Create a read-only BMC user when you can. Self-signed certificates are accepted for the host you enter. Remote Manager stays under Updates → Open Manager.</p>
+        <div id="bmcList"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" type="button" id="bmcAdd">Add server</button>
+          <span class="hint" id="bmcHint"></span>
+        </div>
       </div>
     </section>
 
@@ -3116,6 +3130,58 @@ $('cameraAdd').onclick = () => {
   cfg.cameras.sources.push({ id: cameraId(), name: '', url: '', transport: 'tcp', fps: 5 });
   renderCameras(); changed();
 };
+// ---------------------------------------------------------------- BMC / Servers monitors (iLO, iDRAC via Redfish)
+const bmcId = () => Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
+function renderBmc() {
+  cfg.bmc ??= { servers: [] };
+  cfg.bmc.servers ??= [];
+  const list = $('bmcList');
+  if (!list) return;
+  if (!cfg.bmc.servers.length) {
+    list.replaceChildren(h('p', { class: 'hint' }, 'No BMC servers yet. Add an iLO or iDRAC address below.'));
+    return;
+  }
+  list.replaceChildren(...cfg.bmc.servers.map((s, i) => {
+    const status = h('span', { class: 'hint', style: 'min-width:8em' }, '');
+    const testBtn = h('button', { class: 'btn sm', type: 'button' }, 'Test');
+    testBtn.onclick = async () => {
+      status.textContent = 'Testing…';
+      try {
+        const body = {
+          id: s.id, name: s.name, vendor: s.vendor, host: s.host, port: s.port || 443,
+          username: s.username, password: s.password || null, enabled: s.enabled !== false,
+        };
+        const r = await (await fetch('/api/bmc/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+        if (r.ok) {
+          const temp = r.cpuTempC != null ? `${Math.round(r.cpuTempC)}°C` : 'no CPU temp';
+          const disks = Array.isArray(r.drives) ? `${r.drives.length} drive(s)` : '';
+          status.textContent = `OK · ${temp}${disks ? ' · ' + disks : ''}${r.model ? ' · ' + r.model : ''}`;
+        } else status.textContent = r.error || 'Failed';
+      } catch (e) { status.textContent = e.message || 'Failed'; }
+    };
+    return h('div', { class: 'cal-row', style: 'flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border, #333)' },
+      h('label', { class: 'switch', title: 'Enabled' }, h('input', { type: 'checkbox', checked: s.enabled !== false, onchange: (e) => { s.enabled = e.target.checked; changed(); } }), h('span', {}, '')),
+      h('input', { type: 'text', value: s.name || '', maxlength: '80', placeholder: 'Name', style: 'width:8em', oninput: (e) => { s.name = e.target.value; changed(); } }),
+      h('select', { title: 'Vendor', onchange: (e) => { s.vendor = e.target.value; changed(); } },
+        ...[['','Auto'],['ilo','HP iLO'],['idrac','Dell iDRAC']].map(([v, l]) => h('option', { value: v, selected: (s.vendor || '') === v }, l))),
+      h('input', { type: 'text', value: s.host || '', maxlength: '253', placeholder: '192.168.1.50', spellcheck: 'false', autocomplete: 'off', style: 'width:10em',
+        oninput: (e) => { s.host = e.target.value.trim(); changed(); } }),
+      h('input', { type: 'number', value: s.port || 443, min: 1, max: 65535, title: 'HTTPS port', style: 'width:5em',
+        oninput: (e) => { s.port = +e.target.value || 443; changed(); } }),
+      h('input', { type: 'text', value: s.username || '', maxlength: '128', placeholder: 'Username', autocomplete: 'off', style: 'width:8em',
+        oninput: (e) => { s.username = e.target.value; changed(); } }),
+      h('input', { type: 'password', value: s.password || '', maxlength: '256', placeholder: s.password ? '••••••••' : 'Password', autocomplete: 'new-password', style: 'width:9em',
+        oninput: (e) => { s.password = e.target.value; changed(); } }),
+      testBtn, status,
+      h('button', { class: 'btn sm danger', type: 'button', onclick: () => { cfg.bmc.servers.splice(i, 1); renderBmc(); changed(); } }, t('s.js.remove')));
+  }));
+}
+$('bmcAdd').onclick = () => {
+  cfg.bmc ??= { servers: [] };
+  cfg.bmc.servers ??= [];
+  cfg.bmc.servers.push({ id: bmcId(), name: '', vendor: '', host: '', port: 443, username: '', password: '', enabled: true });
+  renderBmc(); changed();
+};
 // Which settings.json files Install / Remove hook write, shown before they do; only with other accounts set up
 function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');
@@ -3196,7 +3262,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.bmc ??= { servers: [] }; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -4117,6 +4183,7 @@ function bindLanguage() {
     renderCalendars();
     renderFeeds();
     renderCameras();
+    renderBmc();
     renderConsole();
     renderCharge();
     if (typeof queuePreview === 'function') queuePreview();
@@ -4426,7 +4493,7 @@ async function load() {
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
-  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderBmc(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
@@ -4465,7 +4532,7 @@ async function doSave() {
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderBmc(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
 // Over USB this also wakes the phone and brings the panel to the front (adb); over Wi-Fi the phone switches to the
 // page selected in the editor through the live stream.
 $('openPhone').onclick = async () => {
@@ -4956,7 +5023,7 @@ $('applyJson').onclick = () => {
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';
-    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
+    renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderBmc(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
   }
   catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }
 };

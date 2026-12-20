@@ -68,6 +68,7 @@ object HomeWidgetRenderer {
                 HomeWidgetKind.MUSIC -> formatMusic(link, state)
                 HomeWidgetKind.SHORTCUTS -> formatShortcuts(link)
                 HomeWidgetKind.NETWORK -> formatNetwork(state)
+                HomeWidgetKind.SERVERS -> formatServers(link)
                 HomeWidgetKind.OVERVIEW -> formatOverview(state)
             }
             if (block.isNotBlank()) sections += "${kind.label}\n$block"
@@ -223,6 +224,35 @@ object HomeWidgetRenderer {
             ms != null -> String.format(Locale.US, "%.0f ms", ms)
             else -> "No ping data"
         }
+    }
+
+    private fun formatServers(link: AgentLink): String {
+        val j = jsonGet(link, "/api/bmc")
+        val arr = j.optJSONArray("servers") ?: return "No BMC servers"
+        if (arr.length() == 0) return "Add BMC in Settings › Servers monitors"
+        val lines = mutableListOf<String>()
+        for (i in 0 until minOf(arr.length(), 4)) {
+            val s = arr.optJSONObject(i) ?: continue
+            val name = s.optString("name", s.optString("host", "BMC")).take(18)
+            if (!s.optBoolean("ok", false)) {
+                lines += "$name · ${s.optString("error", "error").take(24)}"
+                continue
+            }
+            val temp = s.optDouble("cpuTempC", Double.NaN).takeIf { !it.isNaN() }
+                ?.let { "${it.roundToInt()}°C" }
+            val drives = s.optJSONArray("drives")
+            var worst = "OK"
+            if (drives != null) {
+                for (d in 0 until drives.length()) {
+                    val h = drives.optJSONObject(d)?.optString("health", "")?.lowercase(Locale.US) ?: continue
+                    if (h == "critical") { worst = "Critical"; break }
+                    if (h == "warning") worst = "Warn"
+                }
+                if (drives.length() > 0) worst = "${drives.length()} disk · $worst"
+            }
+            lines += listOfNotNull(name, temp, worst.takeIf { it.isNotBlank() }).joinToString(" · ")
+        }
+        return lines.joinToString("\n").ifBlank { "—" }
     }
 
     private fun formatUptime(sec: Long): String {
