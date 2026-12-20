@@ -755,6 +755,10 @@
           <button type="button" class="item" id="pb-btn-backup" role="menuitem">Backup sessions…</button>
           <button type="button" class="item" id="pb-btn-restore" role="menuitem">Restore sessions…</button>
           <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-auto-refresh" role="menuitem">
+            <span>Auto-refresh</span><span class="check" id="pb-auto-refresh-check">✓</span>
+          </button>
+          <div class="sep"></div>
           <button type="button" class="item" id="pb-btn-quit" role="menuitem">Exit</button>
         </div>
       </div>
@@ -780,6 +784,10 @@
           </button>
           <button type="button" class="item" id="pb-btn-focus-active" role="menuitem">Focus active only</button>
           <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-pause-refresh" role="menuitem">
+            <span id="pb-pause-refresh-label">Pause auto-refresh</span>
+          </button>
+          <div class="sep"></div>
           <button type="button" class="item" id="pb-btn-open-browser" role="menuitem">Open in browser…</button>
         </div>
       </div>
@@ -803,6 +811,7 @@
       </div>
       <div class="spacer"></div>
       <button type="button" class="btn primary" id="btn-toolbar-add">+ Add session</button>
+      <button type="button" class="btn" id="btn-toggle-refresh" title="Pause or resume live refresh">Pause refresh</button>
       <span id="refresh-label" class="hint" style="margin:0">Auto-refresh on</span>
     </div>
     <div id="update-status-wrap" class="update-status-wrap" hidden>
@@ -1362,13 +1371,34 @@
       }
     }
 
+    const AUTO_REFRESH_KEY = 'phonebox-panel-auto-refresh'
+
+    function loadAutoRefreshPref() {
+      try {
+        const raw = localStorage.getItem(AUTO_REFRESH_KEY)
+        if (raw === '0' || raw === 'false') return false
+        if (raw === '1' || raw === 'true') return true
+      } catch { /* ignore */ }
+      return true
+    }
+
     function setAutoRefresh(on) {
       state.autoRefresh = !!on
+      try { localStorage.setItem(AUTO_REFRESH_KEY, state.autoRefresh ? '1' : '0') } catch { /* ignore */ }
       const label = document.getElementById('refresh-label')
       const check = document.getElementById('auto-refresh-check')
-      if (label) label.textContent = state.autoRefresh ? 'Auto-refresh on' : 'Auto-refresh off'
+      const pbCheck = document.getElementById('pb-auto-refresh-check')
+      const toggle = document.getElementById('btn-toggle-refresh')
+      const pbPause = document.getElementById('pb-pause-refresh-label')
+      if (label) label.textContent = state.autoRefresh ? 'Auto-refresh on' : 'Auto-refresh paused'
       if (check) check.textContent = state.autoRefresh ? '✓' : ''
-      if (state.autoRefresh) void pollLive()
+      if (pbCheck) pbCheck.textContent = state.autoRefresh ? '✓' : ''
+      if (toggle) toggle.textContent = state.autoRefresh ? 'Pause refresh' : 'Resume refresh'
+      if (pbPause) pbPause.textContent = state.autoRefresh ? 'Pause auto-refresh' : 'Resume auto-refresh'
+      if (state.autoRefresh) {
+        if (state.mode === 'gauges') void pollLive()
+        else void pollPhoneLive()
+      }
     }
 
     function closeAllMenus() {
@@ -2040,6 +2070,14 @@
         setAutoRefresh(!state.autoRefresh)
         updateLive()
       })
+      const toolbarRefresh = document.getElementById('btn-toggle-refresh')
+      if (toolbarRefresh && !toolbarRefresh.dataset.bound) {
+        toolbarRefresh.dataset.bound = '1'
+        toolbarRefresh.onclick = () => {
+          setAutoRefresh(!state.autoRefresh)
+          if (state.mode === 'gauges') updateLive()
+        }
+      }
       async function backupSessions() {
         try {
           const data = await api('/api/backup')
@@ -2344,7 +2382,7 @@
     }
 
     async function pollPhoneLive() {
-      if (state.mode !== 'phonebox') return
+      if (state.mode !== 'phonebox' || !state.autoRefresh) return
       try {
         const data = await api('/api/phonebox/live')
         state.phoneLive = data.live || {}
@@ -3046,7 +3084,9 @@
         tag.className = 'mode-tag ' + (isG ? 'gauges' : 'phone')
       }
       const refresh = document.getElementById('refresh-label')
-      if (refresh) refresh.hidden = !isG
+      if (refresh) refresh.hidden = false
+      const toggleRefresh = document.getElementById('btn-toggle-refresh')
+      if (toggleRefresh) toggleRefresh.hidden = false
       const addBtn = document.getElementById('btn-toolbar-add')
       if (addBtn) {
         addBtn.className = 'btn ' + (isG ? 'primary' : 'phone')
@@ -3096,6 +3136,12 @@
       })
       document.getElementById('pb-btn-backup').onclick = withClose(() => { void backupSessions() })
       document.getElementById('pb-btn-restore').onclick = withClose(() => { void restoreSessions() })
+      document.getElementById('pb-btn-auto-refresh').onclick = withClose(() => {
+        setAutoRefresh(!state.autoRefresh)
+      })
+      document.getElementById('pb-btn-pause-refresh').onclick = withClose(() => {
+        setAutoRefresh(!state.autoRefresh)
+      })
       document.getElementById('pb-btn-quit').onclick = withClose(() => {
         void api('/api/quit', { method: 'POST', body: '{}' }).catch(() => window.close())
       })
@@ -3180,7 +3226,7 @@
     async function boot() {
       bindToolbar()
       bindPhoneboxToolbar()
-      setAutoRefresh(true)
+      setAutoRefresh(loadAutoRefreshPref())
       await loadVersion()
       let mode = 'gauges'
       try {
@@ -3191,17 +3237,15 @@
       }
       await setMode(mode, false)
       setInterval(() => {
+        if (!state.autoRefresh) return
         if (state.mode === 'gauges') void pollLive()
         else void pollPhoneLive()
       }, 1500)
       setInterval(() => {
+        if (!state.autoRefresh) return
         if (state.editing || state.pasting || state.updatingSettings || state.showingPicker || state.pbEditing || state.pbPasting || state.pbShowingPicker) return
-        if (state.mode === 'gauges') {
-          if (!state.autoRefresh) return
-          void refreshSessions()
-        } else {
-          void refreshPhonebox()
-        }
+        if (state.mode === 'gauges') void refreshSessions()
+        else void refreshPhonebox()
       }, 8000)
     }
     boot().catch((e) => {
