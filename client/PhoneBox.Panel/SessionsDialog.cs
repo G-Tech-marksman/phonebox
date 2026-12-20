@@ -1,8 +1,8 @@
 namespace PhoneBox.Panel;
 
 /// <summary>
-/// Manage paired agent sessions: list, switch, remove, and add via paste pairing link
-/// (or the full Connect / Pair dialog).
+/// Manage paired agent sessions: add/remove, show/hide in the stacked multi-session view,
+/// and paste pairing link support. Sessions never replace each other on screen.
 /// </summary>
 public sealed class SessionsDialog : Form
 {
@@ -11,47 +11,55 @@ public sealed class SessionsDialog : Form
     private readonly TextBox _link;
     private readonly Label _status;
     private readonly Func<PairLink.Link, Task> _pairAsync;
-    private readonly Func<string, Task> _switchAsync;
+    private readonly Func<string, Task> _focusAsync;
     private readonly Func<Task> _openFullPair;
+    private readonly Func<string, Task> _onShownChanged;
+    private readonly Func<string, Task> _onRemoved;
 
     public SessionsDialog(
         PairingStore store,
         Func<PairLink.Link, Task> pairAsync,
-        Func<string, Task> switchAsync,
-        Func<Task> openFullPair)
+        Func<string, Task> focusAsync,
+        Func<Task> openFullPair,
+        Func<string, Task> onShownChanged,
+        Func<string, Task> onRemoved)
     {
         _store = store;
         _pairAsync = pairAsync;
-        _switchAsync = switchAsync;
+        _focusAsync = focusAsync;
         _openFullPair = openFullPair;
+        _onShownChanged = onShownChanged;
+        _onRemoved = onRemoved;
 
         Text = "Sessions";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(560, 420);
+        ClientSize = new Size(580, 440);
         Font = new Font("Segoe UI", 9.75f);
 
         var intro = new Label
         {
             AutoSize = false,
             Location = new Point(16, 12),
-            Size = new Size(528, 36),
-            Text = "Paired agents this Panel can switch between. Paste a phonebox://pair link to add one, or use Add with fields…",
+            Size = new Size(548, 40),
+            Text =
+                "All shown sessions appear stacked on the main window (nothing replaces another). " +
+                "Hide keeps the pairing; Remove forgets it. Paste a phonebox://pair link to add.",
         };
         Controls.Add(intro);
 
         Controls.Add(new Label
         {
             Text = "Paste pairing link",
-            Location = new Point(16, 52),
+            Location = new Point(16, 56),
             AutoSize = true,
         });
         _link = new TextBox
         {
-            Location = new Point(16, 74),
-            Size = new Size(400, 52),
+            Location = new Point(16, 78),
+            Size = new Size(420, 52),
             Multiline = true,
             ScrollBars = ScrollBars.Vertical,
             PlaceholderText = "phonebox://pair?v=1&fp=…&port=1766&h=…&c=…&pc=…",
@@ -61,7 +69,7 @@ public sealed class SessionsDialog : Form
         var paste = new Button
         {
             Text = "Paste",
-            Location = new Point(424, 74),
+            Location = new Point(444, 78),
             Size = new Size(56, 52),
         };
         paste.Click += (_, _) =>
@@ -78,7 +86,7 @@ public sealed class SessionsDialog : Form
         var addLink = new Button
         {
             Text = "Add",
-            Location = new Point(488, 74),
+            Location = new Point(508, 78),
             Size = new Size(56, 52),
         };
         addLink.Click += async (_, _) => await AddFromLinkAsync();
@@ -86,25 +94,25 @@ public sealed class SessionsDialog : Form
 
         _list = new ListView
         {
-            Location = new Point(16, 140),
-            Size = new Size(528, 200),
+            Location = new Point(16, 144),
+            Size = new Size(548, 210),
             View = View.Details,
             FullRowSelect = true,
             MultiSelect = false,
             HideSelection = false,
             HeaderStyle = ColumnHeaderStyle.Nonclickable,
         };
-        _list.Columns.Add("Name", 180);
-        _list.Columns.Add("Host", 220);
-        _list.Columns.Add("Port", 60);
-        _list.Columns.Add("", 50); // Active
-        _list.DoubleClick += async (_, _) => await SwitchSelectedAsync();
+        _list.Columns.Add("Name", 170);
+        _list.Columns.Add("Host", 200);
+        _list.Columns.Add("Port", 50);
+        _list.Columns.Add("Visible", 70);
+        _list.DoubleClick += async (_, _) => await FocusSelectedAsync();
         Controls.Add(_list);
 
         _status = new Label
         {
-            Location = new Point(16, 348),
-            Size = new Size(360, 24),
+            Location = new Point(16, 362),
+            Size = new Size(300, 24),
             ForeColor = Color.Firebrick,
             Text = "",
         };
@@ -113,7 +121,7 @@ public sealed class SessionsDialog : Form
         var addFields = new Button
         {
             Text = "Add with fields…",
-            Location = new Point(16, 376),
+            Location = new Point(16, 396),
             Size = new Size(120, 28),
         };
         addFields.Click += async (_, _) =>
@@ -128,19 +136,28 @@ public sealed class SessionsDialog : Form
         };
         Controls.Add(addFields);
 
-        var useBtn = new Button
+        var showHide = new Button
         {
-            Text = "Switch",
-            Location = new Point(250, 376),
-            Size = new Size(80, 28),
+            Text = "Show / Hide",
+            Location = new Point(150, 396),
+            Size = new Size(100, 28),
         };
-        useBtn.Click += async (_, _) => await SwitchSelectedAsync();
-        Controls.Add(useBtn);
+        showHide.Click += async (_, _) => await ToggleShownAsync();
+        Controls.Add(showHide);
+
+        var focusBtn = new Button
+        {
+            Text = "Focus",
+            Location = new Point(260, 396),
+            Size = new Size(70, 28),
+        };
+        focusBtn.Click += async (_, _) => await FocusSelectedAsync();
+        Controls.Add(focusBtn);
 
         var remove = new Button
         {
             Text = "Remove",
-            Location = new Point(338, 376),
+            Location = new Point(340, 396),
             Size = new Size(80, 28),
         };
         remove.Click += async (_, _) => await RemoveSelectedAsync();
@@ -150,7 +167,7 @@ public sealed class SessionsDialog : Form
         {
             Text = "Close",
             DialogResult = DialogResult.Cancel,
-            Location = new Point(464, 376),
+            Location = new Point(484, 396),
             Size = new Size(80, 28),
         };
         CancelButton = close;
@@ -179,17 +196,17 @@ public sealed class SessionsDialog : Form
     private void RefreshList()
     {
         _list.BeginUpdate();
+        var selected = SelectedId();
         _list.Items.Clear();
-        var activeId = _store.Active?.Id;
         foreach (var pc in _store.Pcs)
         {
             var host = pc.Hosts.FirstOrDefault() ?? "";
             var item = new ListViewItem(pc.Name);
             item.SubItems.Add(host);
             item.SubItems.Add(pc.Port.ToString());
-            item.SubItems.Add(pc.Id.Equals(activeId, StringComparison.OrdinalIgnoreCase) ? "●" : "");
+            item.SubItems.Add(pc.Shown ? "Shown" : "Hidden");
             item.Tag = pc.Id;
-            if (pc.Id.Equals(activeId, StringComparison.OrdinalIgnoreCase))
+            if (selected is not null && pc.Id.Equals(selected, StringComparison.OrdinalIgnoreCase))
                 item.Selected = true;
             _list.Items.Add(item);
         }
@@ -230,7 +247,7 @@ public sealed class SessionsDialog : Form
             await _pairAsync(link).ConfigureAwait(true);
             _link.Text = "";
             _status.ForeColor = Color.DarkGreen;
-            _status.Text = $"Added “{link.Pc}”.";
+            _status.Text = $"Added “{link.Pc}” (stacked with other sessions).";
             RefreshList();
         }
         catch (Exception ex)
@@ -245,7 +262,7 @@ public sealed class SessionsDialog : Form
         }
     }
 
-    private async Task SwitchSelectedAsync()
+    private async Task ToggleShownAsync()
     {
         _status.Text = "";
         var id = SelectedId();
@@ -254,32 +271,44 @@ public sealed class SessionsDialog : Form
             _status.Text = "Select a session first.";
             return;
         }
-        if (_store.Active?.Id.Equals(id, StringComparison.OrdinalIgnoreCase) == true)
+        var pc = _store.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (pc is null)
         {
-            _status.ForeColor = Color.DarkGreen;
-            _status.Text = "Already the active session.";
+            RefreshList();
             return;
         }
-        if (!_store.Select(id))
+        var next = !pc.Shown;
+        if (!_store.SetShown(id, next))
         {
             _status.Text = "Session not found.";
             RefreshList();
             return;
         }
-        UseWaitCursor = true;
-        try
+        await _onShownChanged(id).ConfigureAwait(true);
+        _status.ForeColor = Color.DarkGreen;
+        _status.Text = next ? $"Showing “{pc.Name}”." : $"Hidden “{pc.Name}” (pairing kept).";
+        RefreshList();
+    }
+
+    private async Task FocusSelectedAsync()
+    {
+        _status.Text = "";
+        var id = SelectedId();
+        if (id is null)
         {
-            await _switchAsync(id).ConfigureAwait(true);
-            _status.ForeColor = Color.DarkGreen;
-            _status.Text = "Switched.";
-            RefreshList();
+            _status.Text = "Select a session first.";
+            return;
         }
-        catch (Exception ex)
+        var pc = _store.Pcs.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (pc is not null && !pc.Shown)
         {
-            _status.ForeColor = Color.Firebrick;
-            _status.Text = "Switch failed: " + ex.Message;
+            _store.SetShown(id, true);
+            await _onShownChanged(id).ConfigureAwait(true);
         }
-        finally { UseWaitCursor = false; }
+        await _focusAsync(id).ConfigureAwait(true);
+        _status.ForeColor = Color.DarkGreen;
+        _status.Text = "Focused (other sessions stay visible).";
+        RefreshList();
     }
 
     private async Task RemoveSelectedAsync()
@@ -301,26 +330,9 @@ public sealed class SessionsDialog : Form
             MessageBoxIcon.Warning);
         if (confirm != DialogResult.OK) return;
 
-        var wasActive = _store.Active?.Id.Equals(id, StringComparison.OrdinalIgnoreCase) == true;
-        _store.Forget(id);
+        await _onRemoved(id).ConfigureAwait(true);
+        _status.ForeColor = Color.DarkGreen;
+        _status.Text = "Removed.";
         RefreshList();
-
-        if (wasActive && _store.Active is { } next)
-        {
-            await _switchAsync(next.Id).ConfigureAwait(true);
-            _status.ForeColor = Color.DarkGreen;
-            _status.Text = $"Removed. Now using “{next.Name}”.";
-            RefreshList();
-        }
-        else if (wasActive)
-        {
-            _status.ForeColor = Color.DarkOrange;
-            _status.Text = "Removed. No sessions left — use Add to pair.";
-        }
-        else
-        {
-            _status.ForeColor = Color.DarkGreen;
-            _status.Text = "Removed.";
-        }
     }
 }

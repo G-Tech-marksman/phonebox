@@ -69,13 +69,14 @@ Optional PowerShell (agent):
 2. Download **PhoneBoxPanel-…-win-x64.exe** (or the zip) and run it.
 3. On first launch, use **File → Sessions…** (or the dialog that opens automatically).
 
-## Sessions (add / remove / switch)
+## Sessions (stacked multi-session + show/hide)
 
-**File → Sessions…** lists every agent this Panel is paired with:
+**File → Sessions…** lists every agent this Panel is paired with. **Shown** sessions appear **stacked on the same window** (adding never replaces another):
 
 - **Paste pairing link** + **Add** — paste a `phonebox://pair` link from the agent Settings page.
 - **Add with fields…** — host / port / fingerprint / one-time code (same as **File → Connect / Pair…**).
-- **Switch** (or double-click) — make another session active and reload the panel.
+- **Show / Hide** — hide keeps the pairing but removes that pane from the stack; show brings it back.
+- **Focus** (or double-click) — scroll to that session (others stay visible).
 - **Remove** — forget that pairing on this Panel only (the agent is unchanged).
 
 ## Pair / connect the panel (host + port from anywhere)

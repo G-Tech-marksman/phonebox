@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.62 — 2026-12-20
+
+**PhoneBox Panel — stacked multi-session + show/hide**
+- All **shown** sessions appear on one screen, stacked (adding never replaces another).
+- File → **Sessions…**: **Show / Hide** (pairing kept), **Focus**, **Remove**, paste pair link to **Add**.
+- View / reconnect act on the focused session or all visible panes.
+
 ## 0.9.29-gtech.61 — 2026-12-20
 
 **PhoneBox Panel — Sessions**
