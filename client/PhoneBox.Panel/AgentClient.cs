@@ -92,22 +92,28 @@ public sealed class AgentClient : IDisposable
     public async Task<PairingStore.Pc> ClaimAsync(PairLink.Link link, CancellationToken ct = default)
     {
         Exception? last = null;
+        // HTTP first (fork agents on :1766). Short budgets — never sit on the 60s HttpClient timeout.
+        using var overall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        overall.CancelAfter(TimeSpan.FromSeconds(8));
         foreach (var host in link.Hosts)
         {
-            foreach (var scheme in new[] { "https", "http" })
+            foreach (var scheme in new[] { "http", "https" })
             {
+                if (overall.IsCancellationRequested) break;
                 _expectedFp = scheme == "https" ? link.Fingerprint : null;
                 var baseUrl = $"{scheme}://{host}:{link.Port}";
                 try
                 {
+                    using var attempt = CancellationTokenSource.CreateLinkedTokenSource(overall.Token);
+                    attempt.CancelAfter(TimeSpan.FromSeconds(3));
                     using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/api/pair/claim");
                     req.Headers.TryAddWithoutValidation("X-PhoneBox-Model", _deviceModel);
                     req.Content = new StringContent(
                         JsonSerializer.Serialize(new { code = link.Code }),
                         Encoding.UTF8,
                         "application/json");
-                    using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
-                    var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var resp = await Http.SendAsync(req, attempt.Token).ConfigureAwait(false);
+                    var body = await resp.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false);
                     if ((int)resp.StatusCode == 403)
                         throw new InvalidOperationException("Pairing code rejected (expired or already used).");
                     if (!resp.IsSuccessStatusCode)
@@ -143,6 +149,10 @@ public sealed class AgentClient : IDisposable
                         Port = port,
                         Token = token,
                     };
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    last = new TimeoutException($"Timed out reaching {baseUrl} for pairing.");
                 }
                 catch (Exception ex)
                 {

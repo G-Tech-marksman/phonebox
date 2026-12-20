@@ -282,29 +282,29 @@ public sealed class MainForm : Form
             pane.SetFocused(ReferenceEquals(pane, _focused));
     }
 
-    private void ShowSessionsDialog()
+    private async void ShowSessionsDialog()
     {
         using var dlg = new SessionsDialog(
             _store,
-            link => PairAsync(link, reopenOnFailure: false),
+            // Claim only — never create WebViews while the modal Sessions dialog is open (that hung Add).
+            link => PairAsync(link, reopenOnFailure: false, syncPanes: false),
             id =>
             {
                 FocusPane(id);
                 return Task.CompletedTask;
             },
-            () => ShowPairDialogAsync(reopenOnFailure: false),
+            () => ShowPairDialogAsync(reopenOnFailure: false, syncPanes: false),
+            // Show/hide only updates the store here; panes sync after the modal closes.
+            _ => Task.CompletedTask,
             async id =>
             {
-                await SyncPanesAsync().ConfigureAwait(true);
-                await Task.CompletedTask;
-            },
-            async id =>
-            {
+                // Removing a pane under the modal is safe; creating one is not.
                 await ForgetSessionAsync(id, openIfEmpty: false).ConfigureAwait(true);
             },
-            SyncPanesAsync);
+            () => Task.CompletedTask);
         dlg.ShowDialog(this);
-        _ = SyncPanesAsync();
+        // Start/refresh panes only after the modal closes (WebView2 under ShowDialog hung Add).
+        await SyncPanesAsync().ConfigureAwait(true);
     }
 
     private async Task BackupRestoreAsync()
@@ -315,7 +315,7 @@ public sealed class MainForm : Form
             await SyncPanesAsync().ConfigureAwait(true);
     }
 
-    private async Task ShowPairDialogAsync(bool reopenOnFailure = true)
+    private async Task ShowPairDialogAsync(bool reopenOnFailure = true, bool syncPanes = true)
     {
         using var dlg = new PairDialog(_store, _store.Active);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -329,10 +329,13 @@ public sealed class MainForm : Form
                 MessageBox.Show(this, "Updated endpoint, but no session found.", "PhoneBox Panel");
                 return;
             }
-            await SyncPanesAsync().ConfigureAwait(true);
-            if (_panes.TryGetValue(pc.Id, out var pane))
-                pane.Reconnect();
-            FocusPane(pc.Id);
+            if (syncPanes)
+            {
+                await SyncPanesAsync().ConfigureAwait(true);
+                if (_panes.TryGetValue(pc.Id, out var pane))
+                    pane.Reconnect();
+                FocusPane(pc.Id);
+            }
             MessageBox.Show(this,
                 $"Host/port updated for “{pc.Name}”.\nNow using {string.Join(", ", pc.Hosts)}:{pc.Port}",
                 "PhoneBox Panel", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -348,20 +351,30 @@ public sealed class MainForm : Form
             MessageBoxButtons.OKCancel,
             MessageBoxIcon.Question);
         if (check != DialogResult.OK) return;
-        await PairAsync(link, reopenOnFailure).ConfigureAwait(true);
+        await PairAsync(link, reopenOnFailure, syncPanes).ConfigureAwait(true);
     }
 
-    private async Task PairAsync(PairLink.Link link, bool reopenOnFailure = true)
+    private async Task PairAsync(PairLink.Link link, bool reopenOnFailure = true, bool syncPanes = true)
     {
         UseWaitCursor = true;
         try
         {
-            using var claim = new AgentClient(_deviceId, _deviceModel, _version);
-            var pc = await claim.ClaimAsync(link).ConfigureAwait(true);
+            // Claim off the UI thread so HTTPS timeouts cannot freeze the form.
+            var deviceId = _deviceId;
+            var deviceModel = _deviceModel;
+            var version = _version;
+            var pc = await Task.Run(async () =>
+            {
+                using var claim = new AgentClient(deviceId, deviceModel, version);
+                return await claim.ClaimAsync(link).ConfigureAwait(false);
+            }).ConfigureAwait(true);
             pc.Shown = true;
             _store.Upsert(pc, makeActive: true);
-            await SyncPanesAsync().ConfigureAwait(true);
-            FocusPane(pc.Id);
+            if (syncPanes)
+            {
+                await SyncPanesAsync().ConfigureAwait(true);
+                FocusPane(pc.Id);
+            }
         }
         catch (Exception ex)
         {
@@ -369,7 +382,7 @@ public sealed class MainForm : Form
             {
                 MessageBox.Show(this, "Pairing failed:\n" + ex.Message, "PhoneBox Panel",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                await ShowPairDialogAsync(reopenOnFailure: true).ConfigureAwait(true);
+                await ShowPairDialogAsync(reopenOnFailure: true, syncPanes).ConfigureAwait(true);
             }
             else throw;
         }
