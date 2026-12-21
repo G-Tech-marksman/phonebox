@@ -41,12 +41,18 @@ input { font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 10px;
   <div id="list"></div>
   <p id="empty" class="lead">No servers yet.</p>
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <strong style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em">Add server</strong>
+    <button class="btn" type="button" id="toggleAdd" aria-expanded="false" aria-controls="addForm" style="min-height:36px;padding:6px 10px">Show</button>
+  </div>
+  <div id="addForm" hidden>
   <div class="field"><label for="name">Name (optional)</label><input id="name" maxlength="64"></div>
   <div class="field"><label for="host">Host / IP</label><input id="host" placeholder="192.168.1.220 or vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div class="field"><label for="port">Port</label><input id="port" type="number" value="1766" min="1" max="65535"></div>
   <p class="err" id="err"></p>
   <button class="btn primary" type="button" id="add">Add server</button>
   <p class="note">Credentials are never stored here. Opening a server navigates to that host so the Settings session cookie stays same-origin (no cross-origin CORS login on plain HTTP).</p>
+  </div>
 </div>
 <script>
 const KEY = 'pb-manager-servers';
@@ -87,6 +93,14 @@ function render() {
   }
 }
 
+function setAddFormOpen(open) {
+  $('addForm').hidden = !open;
+  $('toggleAdd').textContent = open ? 'Hide' : 'Show';
+  $('toggleAdd').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('toggleAdd').onclick = () => setAddFormOpen($('addForm').hidden);
+setAddFormOpen(false);
+
 $('add').onclick = () => {
   $('err').textContent = '';
   const host = $('host').value.trim();
@@ -101,6 +115,7 @@ $('add').onclick = () => {
   $('host').value = '';
   $('name').value = '';
   $('port').value = '1766';
+  setAddFormOpen(false);
   render();
 };
 render();

@@ -37,26 +37,35 @@ input[type=text], input[type=password], input[type=number] {
 .err { color: var(--danger); font-size: 13px; min-height: 1.2em; }
 .note { font-size: 12.5px; color: var(--muted); margin-top: 14px; }
 .section { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 8px; }
+.section-row { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; }
+.section-row .section { margin: 0; flex: 1; }
+.btn.ghost { min-height: 36px; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+#addForm[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="card">
   <h1>PhoneBox Server Manager</h1>
-  <p class="lead">Add servers, optionally save Settings username/password on this device, then <b>Open</b>. Default port <b>1766</b>.</p>
+  <p class="lead">Open a saved server, or add one below. Default port <b>1766</b>.</p>
   <div id="list"></div>
   <p id="empty" class="lead">No servers yet.</p>
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
-  <div class="section">Add server</div>
-  <div class="field"><label for="name">Name (optional)</label><input id="name" type="text" maxlength="64"></div>
-  <div class="field"><label for="host">Host / IP</label><input id="host" type="text" placeholder="192.168.1.220 or vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-  <div class="field"><label for="port">Port</label><input id="port" type="number" value="1766" min="1" max="65535"></div>
-  <div class="section">Settings sign-in (optional)</div>
-  <div class="field"><label for="user">Username</label><input id="user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
-  <div class="field"><label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password"></div>
-  <label class="check"><input id="saveCreds" type="checkbox" checked> Save username &amp; password on this device</label>
-  <p class="err" id="err"></p>
-  <button class="btn primary" type="button" id="add">Add server</button>
-  <p class="note">Saved credentials are stored only on this phone (obfuscated). They are used to auto sign-in when you Open a server.</p>
+  <div class="section-row">
+    <div class="section">Add server</div>
+    <button class="btn ghost" type="button" id="toggleAdd" aria-expanded="false" aria-controls="addForm">Show</button>
+  </div>
+  <div id="addForm" hidden>
+    <div class="field"><label for="name">Name (optional)</label><input id="name" type="text" maxlength="64"></div>
+    <div class="field"><label for="host">Host / IP</label><input id="host" type="text" placeholder="192.168.1.220 or vpn.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="port">Port</label><input id="port" type="number" value="1766" min="1" max="65535"></div>
+    <div class="section">Settings sign-in (optional)</div>
+    <div class="field"><label for="user">Username</label><input id="user" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password"></div>
+    <label class="check"><input id="saveCreds" type="checkbox" checked> Save username &amp; password on this device</label>
+    <p class="err" id="err"></p>
+    <button class="btn primary" type="button" id="add">Add server</button>
+    <p class="note">Saved credentials are stored only on this phone (obfuscated). They are used to auto sign-in when you Open a server.</p>
+  </div>
 </div>
 <script>
 const KEY = 'pb-manager-servers';
@@ -132,6 +141,7 @@ function render() {
       $('host').value = s.host;
       $('port').value = String(s.port);
       fillCredFields(s.host, s.port);
+      setAddFormOpen(true);
     };
     const open = document.createElement('button');
     open.className = 'btn primary'; open.type = 'button'; open.textContent = 'Open';
@@ -156,6 +166,15 @@ function render() {
   }
 }
 
+function setAddFormOpen(open) {
+  $('addForm').hidden = !open;
+  $('toggleAdd').textContent = open ? 'Hide' : 'Show';
+  $('toggleAdd').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('toggleAdd').onclick = () => setAddFormOpen($('addForm').hidden);
+// Start collapsed; expand when editing an existing row.
+setAddFormOpen(false);
+
 $('add').onclick = () => {
   $('err').textContent = '';
   const host = $('host').value.trim();
@@ -175,6 +194,7 @@ $('add').onclick = () => {
   $('name').value = '';
   $('port').value = '1766';
   // keep user/pass if they want to reuse; clear if saved for that host only
+  setAddFormOpen(false);
   render();
 };
 render();
