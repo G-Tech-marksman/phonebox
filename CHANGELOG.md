@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 5.0.1 — 2026-12-21
+
+**Pairing screen: show Wi-Fi token**
+- Settings › Wi-Fi & Tailscale › **Pair a phone over Wi-Fi** now shows the long-lived **Wi-Fi token** (phone bearer key) in a click-to-copy box next to the confirm code, one-time code, and fingerprint, plus an optional QR to copy it.
+- `POST /api/pair/start` returns `token` / `tokenQr` for the local settings page only (still not embedded in the pairing link or phone landing page).
+
 ## 5.0.0 — 2026-12-21
 
 **Version scheme reset**

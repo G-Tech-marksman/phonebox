@@ -507,12 +507,15 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
         // Local settings page only: shown in a click-to-copy box for confirming on the phone / pasting into manual pair.
         code,
         fingerprint,
+        // Long-lived Wi-Fi bearer (same as USB /api/pair and claim). Local settings only — never put in the QR/link.
+        token = lan.Token,
         link,
         pageLink,
         qr = PairingCodes.Svg(link),
-        // Extra QRs for manual pairing: scan the short one-time code or the certificate fingerprint separately.
+        // Extra QRs for manual pairing: scan the short one-time code, certificate fingerprint, or Wi-Fi token separately.
         codeQr = PairingCodes.Svg(code),
         fpQr = PairingCodes.Svg(fingerprint),
+        tokenQr = string.IsNullOrEmpty(lan.Token) ? null : PairingCodes.Svg(lan.Token),
         app = apk,
         appQr = PairingCodes.Svg(apk),
     });
