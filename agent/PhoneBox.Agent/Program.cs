@@ -4,6 +4,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
+// Windows service profile (ProgramData → user config/install dirs) before any AppPaths reads.
+if (OperatingSystem.IsWindows())
+{
+    if (args.Contains(AgentWindowsService.ServiceArg, StringComparer.OrdinalIgnoreCase))
+        AgentWindowsService.MarkServiceMode();
+    AgentWindowsService.ApplyProfilePaths();
+}
+
 // SYSTEM Hyper-V helper (Windows service phone-box-helper) — before any settings/endpoint init.
 if (args.Contains("--hyperv-helper"))
 {
@@ -23,6 +31,23 @@ if (args.Contains("--hyperv-helper-start"))
 if (args.Contains("--hyperv-helper-uninstall"))
 {
     Environment.ExitCode = HyperVHelper.UninstallElevated();
+    return;
+}
+
+// Main agent as Windows service phone-box-agent (LocalSystem, auto-start at boot).
+if (args.Contains("--install-service"))
+{
+    Environment.ExitCode = AgentWindowsService.InstallElevated();
+    return;
+}
+if (args.Contains("--start-service"))
+{
+    Environment.ExitCode = AgentWindowsService.StartElevated();
+    return;
+}
+if (args.Contains("--uninstall-service"))
+{
+    Environment.ExitCode = AgentWindowsService.UninstallElevated();
     return;
 }
 
@@ -111,6 +136,11 @@ builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
 builder.Logging.AddProvider(new FileLoggerProvider());
 builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+#if WINDOWS_AGENT
+// Tie host lifetime to SCM when started as phone-box-agent; interactive launches behave as before.
+builder.Host.UseWindowsService(o => o.ServiceName = AgentWindowsService.ServiceName);
+#endif
+
 
 builder.Services.AddSingleton(configStore);
 builder.Services.AddSingleton(settingsAuth);
@@ -1119,6 +1149,14 @@ app.MapPost("/api/hyperv/helper/uninstall", async (CancellationToken ct) =>
 app.MapPost("/api/hyperv/helper/start", async (CancellationToken ct) =>
     Results.Json(await HyperVHelper.RequestElevatedStartAsync(ct)));
 
+app.MapGet("/api/windows/service", () => Results.Json(AgentWindowsService.Status()));
+app.MapPost("/api/windows/service/install", async (CancellationToken ct) =>
+    Results.Json(await AgentWindowsService.RequestElevatedInstallAsync(ct)));
+app.MapPost("/api/windows/service/start", async (CancellationToken ct) =>
+    Results.Json(await AgentWindowsService.RequestElevatedStartAsync(ct)));
+app.MapPost("/api/windows/service/uninstall", async (CancellationToken ct) =>
+    Results.Json(await AgentWindowsService.RequestElevatedUninstallAsync(ct)));
+
 // Cursor AI Agents (cursor.com/agents): dedicated Edge/Chrome window with a persistent PhoneBox profile.
 app.MapGet("/api/ai-agents", () => Results.Json(AiAgentsBrowser.Status()));
 app.MapPost("/api/ai-agents/open", () => Results.Json(AiAgentsBrowser.Open()));
@@ -1701,8 +1739,12 @@ single.ReleaseMutex();
 single.Dispose();
 if (AppRestart.Requested && (AppRestart.Executable ?? Environment.ProcessPath) is { } restartExe)
 {
-    if (AppRestart.ServiceManaged(Environment.GetEnvironmentVariable, Environment.ProcessId, AppRestart.ParentName)) Environment.ExitCode = AppRestart.ServiceRestartCode;
-    else System.Diagnostics.Process.Start(AppRestart.StartInfo(restartExe, args.Where(a => a != "--no-wifi-listen").ToArray()));
+    if (AgentWindowsService.IsServiceMode)
+        AgentWindowsService.ScheduleRestartAfterExit();
+    else if (AppRestart.ServiceManaged(Environment.GetEnvironmentVariable, Environment.ProcessId, AppRestart.ParentName))
+        Environment.ExitCode = AppRestart.ServiceRestartCode;
+    else
+        System.Diagnostics.Process.Start(AppRestart.StartInfo(restartExe, args.Where(a => a != "--no-wifi-listen").ToArray()));
 }
 
 static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService

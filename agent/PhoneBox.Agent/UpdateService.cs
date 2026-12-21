@@ -28,12 +28,13 @@ public sealed record UpdateStatus(string AgentVersion, string? AppVersion, strin
 /// </summary>
 public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicationLifetime life, ILogger<UpdateService> log) : BackgroundService
 {
-    private static readonly string DefaultInstallDir = AppPaths.InstallDir;
+    // Properties (not static readonly): Windows service redirects AppPaths after process start.
+    private static string DefaultInstallDir => AppPaths.InstallDir;
     private static readonly string ExeName = OperatingSystem.IsWindows() ? "PhoneBoxAgent.exe" : "PhoneBoxAgent";
-    private static readonly string Downloads = Path.Combine(AppPaths.LocalDir, "updates");
-    internal string DownloadsDir { get; init; } = Downloads;
+    private static string Downloads => Path.Combine(AppPaths.LocalDir, "updates");
+    internal string DownloadsDir { get; init; } = Path.Combine(AppPaths.LocalDir, "updates");
     /// <summary>Install folder the zip/self-update writes into (overridable in tests).</summary>
-    internal string InstallDir { get; init; } = DefaultInstallDir;
+    internal string InstallDir { get; init; } = AppPaths.InstallDir;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(5) };
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -1940,10 +1941,11 @@ public static class AppRestart
     public const int ServiceRestartCode = 75;
 
     /// <summary>
-    /// True when launchd (the setup.sh login item, label net.oxog.phonebox.agent) or systemd started the agent. A copy
-    /// started by the agent itself doesn't survive there: launchd ends the job's whole process group when the agent
-    /// exits, and a clean exit counts as "stopped" (KeepAlive SuccessfulExit=false, Restart=on-failure), so the agent
-    /// stayed down after Restart or a self-update (#182). It exits with <see cref="ServiceRestartCode"/> instead.
+    /// True when launchd (the setup.sh login item, label net.oxog.phonebox.agent), systemd, or the Windows
+    /// <c>phone-box-agent</c> service started the agent. A copy started by the agent itself doesn't survive there:
+    /// launchd ends the job's whole process group when the agent exits, and a clean exit counts as "stopped"
+    /// (KeepAlive SuccessfulExit=false, Restart=on-failure), so the agent stayed down after Restart or a self-update
+    /// (#182). It exits with <see cref="ServiceRestartCode"/> instead (Windows schedules <c>sc start</c>).
     /// </summary>
     /// <remarks>
     /// INVOCATION_ID alone isn't proof: every process of a unit inherits it, a shell or terminal started from one too.
@@ -1951,7 +1953,8 @@ public static class AppRestart
     /// pid, or on an older systemd its parent process is systemd.
     /// </remarks>
     internal static bool ServiceManaged(Func<string, string?> env, int pid, Func<string?> parentName) =>
-        env("XPC_SERVICE_NAME") == "net.oxog.phonebox.agent"
+        AgentWindowsService.IsServiceMode
+        || env("XPC_SERVICE_NAME") == "net.oxog.phonebox.agent"
         || (!string.IsNullOrEmpty(env("INVOCATION_ID")) && (env("SYSTEMD_EXEC_PID") is { Length: > 0 } exec
             ? exec == pid.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : parentName() == "systemd"));

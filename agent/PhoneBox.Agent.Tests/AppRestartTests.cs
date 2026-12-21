@@ -37,6 +37,17 @@ public class AppRestartTests
 
     [Fact]
     public void TheRestartCodeIsAFailure() => Assert.NotEqual(0, AppRestart.ServiceRestartCode);
+
+    [Fact]
+    public void WindowsServiceModeCountsAsManaged()
+    {
+        try
+        {
+            AgentWindowsService.MarkServiceMode();
+            Assert.True(Managed(Env()));
+        }
+        finally { AgentWindowsService.ResetServiceModeForTests(); }
+    }
 }
 
 /// <summary>#179: no adb while Windows ends the session, and adb again if the shutdown was cancelled.</summary>
