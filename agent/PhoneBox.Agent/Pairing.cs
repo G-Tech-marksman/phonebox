@@ -8,7 +8,8 @@ namespace PhoneBox.Agent;
 /// Pairing a phone over Wi-Fi without USB. The settings page asks for a one-time code and shows a QR code with a
 /// pairing link: the computer's name, addresses, Wi-Fi port, the TLS certificate fingerprint and the code. The phone
 /// opens the link, pins the certificate from the fingerprint, and trades the code for the Wi-Fi key over TLS
-/// (<c>POST /api/pair/claim</c>). The key itself is never in the QR code; a code works once, for a few minutes.
+/// (<c>POST /api/pair/claim</c>). The key itself is never in the pairing link QR; the local settings pairing dialog
+/// also shows the long-lived Wi-Fi token for copy/scan. A one-time code works once, for a few minutes.
 /// </summary>
 public sealed class PairingCodes
 {

@@ -2693,29 +2693,26 @@ async function pairOverWifi() {
     h('b', {}, t('s.wifi.step2')),
     h('img', { src: svg(r.qr), alt: t('s.pair.qr') }),
     h('small', { class: 'hint' }, t('s.wifi.step2Hint'), ' ', left));
-  const codeQrBox = r.code && r.codeQr ? h('div', { class: 'pair-qr' },
-    h('b', {}, t('s.pair.codeQr')),
-    h('img', { src: svg(r.codeQr), alt: t('s.pair.codeQr') }),
-    h('small', { class: 'hint' }, t('s.pair.codeQrHint'))) : null;
-  const fpQrBox = r.fingerprint && r.fpQr ? h('div', { class: 'pair-qr' },
-    h('b', {}, t('s.pair.fpQr')),
-    h('img', { src: svg(r.fpQr), alt: t('s.pair.fpQr') }),
-    h('small', { class: 'hint' }, t('s.pair.fpQrHint'))) : null;
+  // One-time code + fingerprint stay as click-to-copy text only (no separate QRs).
+  const tokenQrBox = r.token && r.tokenQr ? h('div', { class: 'pair-qr' },
+    h('b', {}, t('s.pair.tokenQr')),
+    h('img', { src: svg(r.tokenQr), alt: t('s.pair.tokenQr') }),
+    h('small', { class: 'hint' }, t('s.pair.tokenQrHint'))) : null;
   $('modalBody').replaceChildren(
     h('h3', {}, t('s.pair.title', { pc: r.pc })),
     h('p', { class: 'hint', style: 'margin:0' }, t('s.wifi.noCableHint')),
     h('div', { class: 'pair-codes' },
       copyBox(t('s.pair.checkLabel'), r.check, { large: true }),
       r.code ? copyBox(t('s.pair.codeLabel'), r.code) : null,
-      r.fingerprint ? copyBox(t('s.pair.fpLabel'), r.fingerprint) : null),
+      r.fingerprint ? copyBox(t('s.pair.fpLabel'), r.fingerprint) : null,
+      r.token ? copyBox(t('s.pair.tokenLabel'), r.token) : null),
     h('div', { class: 'pair-qrs' },
       h('div', { class: 'pair-qr' },
         h('b', {}, t('s.wifi.step1')),
         h('img', { src: svg(r.appQr), alt: t('s.pair.downloadQr') }),
         h('small', { class: 'hint' }, t('s.wifi.step1Hint'))),
       pairBox,
-      codeQrBox,
-      fpQrBox),
+      tokenQrBox),
     h('p', { class: 'hint', style: 'margin:0' }, r.hosts.length
       ? t('s.pair.hosts', { hosts: r.hosts.join(', '), port: r.port })
       : t('s.pair.noHosts')),
