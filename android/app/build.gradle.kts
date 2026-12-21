@@ -14,11 +14,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "net.oxog.phonebox.deskpanel"
+        // Fresh install id: sideloads next to TRY1/g19 (f947…) without uninstall. Kotlin namespace stays deskpanel.
+        applicationId = "net.oxog.phonebox.gtech"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 201
-        versionName = "1.0.1"
+        versionCode = 202
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "HOME_WIDGETS", "false")
     }
@@ -34,8 +35,7 @@ android {
         create("widgets") {
             dimension = "features"
             buildConfigField("boolean", "HOME_WIDGETS", "true")
-            // Same applicationId as lean/g19 so USB key authority stays net.oxog.phonebox.deskpanel.usb.
-            // Signing key differs from g19 (f947… unrecoverable) — clean uninstall once, then install.
+            // Same applicationId as lean (net.oxog.phonebox.gtech) so USB authority is {applicationId}.usb.
         }
     }
 

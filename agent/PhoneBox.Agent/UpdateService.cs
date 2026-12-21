@@ -1749,7 +1749,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>"dumpsys package" for the app; empty when the phone does not answer (the install then goes ahead).</summary>
     private static async Task<string> InstalledDumpAsync(string adbExe, string serial, CancellationToken ct)
     {
-        try { return await Run(adbExe, ["-s", serial, "shell", "dumpsys", "package", "net.oxog.phonebox.deskpanel"], ct, TimeSpan.FromSeconds(20)); }
+        try
+        {
+            foreach (var pkg in UsbLink.Packages)
+            {
+                var dump = await Run(adbExe, ["-s", serial, "shell", "dumpsys", "package", pkg], ct, TimeSpan.FromSeconds(20));
+                if (!string.IsNullOrWhiteSpace(dump) && !dump.Contains("Unable to find package", StringComparison.Ordinal))
+                    return dump;
+            }
+            return "";
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return ""; }
     }
 
