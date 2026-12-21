@@ -964,7 +964,7 @@
         token: 'demo-wifi-token-phone-key',
         link: 'phonebox://pair?v=1&pc=DEMO-PC&fp=demo&port=1766&h=192.168.1.20&c=demo',
         pageLink: 'https://192.168.1.20:1766/pair/#v=1&pc=DEMO-PC&fp=demo&port=1766&h=192.168.1.20&c=demo',
-        qr: box('demo pairing'), codeQr: box('demo code'), fpQr: box('demo fp'), tokenQr: box('demo wifi'),
+        qr: box('demo pairing'), tokenQr: box('demo wifi'),
         app: 'https://github.com/G-Tech-marksman/phonebox/releases/latest', appQr: box('demo app') });
     }
     if (path === '/api/pair/status') return json({ claims: 0 });

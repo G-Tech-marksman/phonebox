@@ -512,9 +512,7 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
         link,
         pageLink,
         qr = PairingCodes.Svg(link),
-        // Extra QRs for manual pairing: scan the short one-time code, certificate fingerprint, or Wi-Fi token separately.
-        codeQr = PairingCodes.Svg(code),
-        fpQr = PairingCodes.Svg(fingerprint),
+        // Extra QR for the long-lived Wi-Fi token (one-time code + fingerprint are click-to-copy text only).
         tokenQr = string.IsNullOrEmpty(lan.Token) ? null : PairingCodes.Svg(lan.Token),
         app = apk,
         appQr = PairingCodes.Svg(apk),

@@ -5,7 +5,8 @@
 ## 5.0.1 — 2026-12-21
 
 **Pairing screen: show Wi-Fi token**
-- Settings › Wi-Fi & Tailscale › **Pair a phone over Wi-Fi** now shows the long-lived **Wi-Fi token** (phone bearer key) in a click-to-copy box next to the confirm code, one-time code, and fingerprint, plus an optional QR to copy it.
+- Settings › Wi-Fi & Tailscale › **Pair a phone over Wi-Fi** now shows the long-lived **Wi-Fi token** (phone bearer key) in a click-to-copy box next to the confirm code, one-time code, and fingerprint, plus a QR to copy it.
+- Removed the separate one-time code and certificate fingerprint QRs (those values stay as click-to-copy text). Kept the app download QR, main pairing QR, and Wi-Fi token QR.
 - `POST /api/pair/start` returns `token` / `tokenQr` for the local settings page only (still not embedded in the pairing link or phone landing page).
 
 ## 5.0.0 — 2026-12-21
