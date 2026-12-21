@@ -35,6 +35,6 @@ Requires Go 1.24+ (cross-compiles `GOOS=windows`). Target PC needs WebView2 Ever
 
 ## Version counter
 
-- `COUNTER` — monotonic integer used by **Update → Check for updates** (compare + report).
-- `VERSION` — optional human label (e.g. `0.9.29-gtech.67`).
-- Stable channel file `downloads/PhoneBoxPanel.version` publishes the **counter** only.
+- `VERSION` — Panel release label (semver from **2.0.0** onward).
+- `COUNTER` — integer fallback for older update compares (keep in sync with the major when resetting).
+- Stable channel file `downloads/PhoneBoxPanel.version` publishes the Panel version (e.g. `2.0.0`).

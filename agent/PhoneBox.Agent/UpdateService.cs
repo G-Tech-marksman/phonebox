@@ -243,8 +243,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 SelectAssets(apkRelease, AppPaths.Rid), apkRelease, ct);
             _latestManagerApk = await ResolveManagerReleaseVersionAsync(
                 SelectAssets(mgrRelease, AppPaths.Rid), mgrRelease, ct);
-            _latestAgentExe = SelectAssets(exeRelease, "win-x64");
-            _latestPanelExe = SelectAssets(panelRelease, "win-x64");
+            _latestAgentExe = await ResolveAgentExeReleaseVersionAsync(
+                SelectAssets(exeRelease, "win-x64"), exeRelease, ct);
+            _latestPanelExe = await ResolvePanelExeReleaseVersionAsync(
+                SelectAssets(panelRelease, "win-x64"), panelRelease, ct);
             _latestWidgetsApk = await ResolveWidgetsReleaseVersionAsync(
                 SelectAssets(widgetsRelease, AppPaths.Rid), widgetsRelease, ct);
             _latestLhmZip = await ResolveLhmReleaseVersionAsync(
@@ -1660,6 +1662,80 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             }
         }
         return best ?? downloads ?? any;
+    }
+
+    /// <summary>
+    /// When the agent EXE pick is <c>downloads</c>, read <c>PhoneBoxAgent.version</c> (e.g. <c>5.0.0</c>).
+    /// </summary>
+    private async Task<Release> ResolveAgentExeReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.AgentExe is null) return selected;
+        if (TryParsePhoneBoxVersion(selected.Version, out var parsed)
+            && parsed.Core.Major >= 5
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("PhoneBoxAgent.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var line = part.Trim();
+                if (line.Length == 0) continue;
+                return selected with { Version = line.TrimStart('v', 'V') };
+            }
+        }
+        catch { /* keep tag */ }
+        return selected;
+    }
+
+    /// <summary>
+    /// When the Panel EXE pick is <c>downloads</c>, read <c>PhoneBoxPanel.version</c> (e.g. <c>2.0.0</c>).
+    /// </summary>
+    private async Task<Release> ResolvePanelExeReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
+    {
+        if (selected.PanelExe is null) return selected;
+        if (TryParsePhoneBoxVersion(selected.Version, out var parsed)
+            && parsed.Core.Major >= 2
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+
+        string? versionUrl = null;
+        if (release.TryGetProperty("assets", out var assets))
+        {
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.Equals("PhoneBoxPanel.version", StringComparison.OrdinalIgnoreCase)) continue;
+                versionUrl = a.GetProperty("browser_download_url").GetString();
+                break;
+            }
+        }
+        if (versionUrl is null) return selected;
+        try
+        {
+            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+            foreach (var part in body.Split('\n', '\r'))
+            {
+                var line = part.Trim();
+                if (line.Length == 0) continue;
+                return selected with { Version = line.TrimStart('v', 'V') };
+            }
+        }
+        catch { /* keep tag */ }
+        return selected;
     }
 
     private async Task<Release> ResolveWidgetsReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)

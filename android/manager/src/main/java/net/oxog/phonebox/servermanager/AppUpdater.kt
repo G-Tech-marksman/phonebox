@@ -22,8 +22,12 @@ object AppUpdater {
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox.version"
     private const val PHONE_APK_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBox.apk"
+    private const val AGENT_VERSION_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.version"
     private const val AGENT_EXE_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxAgent.exe"
+    private const val PANEL_VERSION_URL =
+        "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.version"
     private const val PANEL_EXE_URL =
         "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe"
 
@@ -50,11 +54,27 @@ object AppUpdater {
         return Latest(Kind.PHONE_APK, ver, PHONE_APK_URL, "PhoneBox-$ver.apk")
     }
 
+    /** Windows agent EXE: downloads/PhoneBoxAgent.version + PhoneBoxAgent.exe (5.0.0+). */
+    fun checkAgentExe(): Latest? {
+        val ver = fetchText(AGENT_VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+        if (ver.isEmpty()) return null
+        return Latest(Kind.AGENT_EXE, ver, AGENT_EXE_URL, "PhoneBoxAgent-$ver-win-x64.exe")
+    }
+
+    /** Windows Panel EXE: downloads/PhoneBoxPanel.version + PhoneBoxPanel.exe (2.0.0+). */
+    fun checkPanelExe(): Latest? {
+        val ver = fetchText(PANEL_VERSION_URL)?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+        if (ver.isEmpty()) return null
+        return Latest(Kind.PANEL_EXE, ver, PANEL_EXE_URL, "PhoneBoxPanel-$ver-win-x64.exe")
+    }
+
     /** Desk-panel APK + Windows EXE from recent GitHub releases (same idea as Settings › Updates). */
     fun checkCatalog(): Map<Kind, Latest> {
         val out = linkedMapOf<Kind, Latest>()
         checkManager()?.let { out[Kind.MANAGER] = it }
         checkPhoneApk()?.let { out[Kind.PHONE_APK] = it }
+        checkAgentExe()?.let { out[Kind.AGENT_EXE] = it }
+        checkPanelExe()?.let { out[Kind.PANEL_EXE] = it }
         val raw = fetchText(RELEASES_API) ?: return out
         val list = runCatching { JSONArray(raw) }.getOrNull() ?: return out
 
@@ -136,16 +156,20 @@ object AppUpdater {
             }
         }
         if (!out.containsKey(Kind.PHONE_APK)) bestApk?.let { out[Kind.PHONE_APK] = it }
-        (bestExe ?: downloadsExe)?.let { out[Kind.AGENT_EXE] = it }
-            ?: out.put(
-                Kind.AGENT_EXE,
-                Latest(Kind.AGENT_EXE, "latest", AGENT_EXE_URL, "PhoneBoxAgent.exe"),
-            )
-        (bestPanel ?: downloadsPanel)?.let { out[Kind.PANEL_EXE] = it }
-            ?: out.put(
-                Kind.PANEL_EXE,
-                Latest(Kind.PANEL_EXE, "latest", PANEL_EXE_URL, "PhoneBoxPanel.exe"),
-            )
+        if (!out.containsKey(Kind.AGENT_EXE)) {
+            (bestExe ?: downloadsExe)?.let { out[Kind.AGENT_EXE] = it }
+                ?: out.put(
+                    Kind.AGENT_EXE,
+                    Latest(Kind.AGENT_EXE, "latest", AGENT_EXE_URL, "PhoneBoxAgent.exe"),
+                )
+        }
+        if (!out.containsKey(Kind.PANEL_EXE)) {
+            (bestPanel ?: downloadsPanel)?.let { out[Kind.PANEL_EXE] = it }
+                ?: out.put(
+                    Kind.PANEL_EXE,
+                    Latest(Kind.PANEL_EXE, "latest", PANEL_EXE_URL, "PhoneBoxPanel.exe"),
+                )
+        }
         return out
     }
 

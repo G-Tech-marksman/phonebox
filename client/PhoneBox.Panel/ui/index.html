@@ -2218,11 +2218,12 @@
       try {
         const data = await api('/api/version')
         const counter = Number(data.counter) || 0
-        const label = counter > 0 ? `#${counter}` : (data.version ? `v${data.version}` : '')
+        const ver = (data.version || '').trim()
+        const label = ver ? `v${ver.replace(/^v/i, '')}` : (counter > 0 ? `#${counter}` : '')
         const el = document.getElementById('app-version')
         const sub = document.getElementById('app-version-sub')
         if (el) el.textContent = label
-        if (sub) sub.textContent = counter > 0 ? `build ${counter}` : (label || 'portable')
+        if (sub) sub.textContent = ver || (counter > 0 ? `build ${counter}` : 'portable')
         const product = state.mode === 'phonebox' ? 'Phonebox' : 'System Gauges'
         if (label) document.title = `PhoneBox ${product} ${label}`
         else document.title = `PhoneBox ${product}`
