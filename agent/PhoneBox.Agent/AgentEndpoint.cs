@@ -9,12 +9,23 @@ public sealed record AgentEndpoint(int Port = LanConfig.FixedPort)
     /// <summary>
     /// Distinct from the legacy 8765 mutex so an orphaned old agent (or abandoned mutex) on 8765 cannot make the
     /// 1766 instance exit before it listens — that looked like "The agent did not answer" in setup.
+    /// On Windows use <c>Global\</c> so Session 0 (Windows service) and an interactive launch share one mutex.
     /// </summary>
-    public string MutexName => Port == LanConfig.FixedPort
-        ? @"Local\PhoneBox.Agent.1766"
-        : Port == 8765
-            ? @"Local\PhoneBox.Agent"
-            : $@"Local\PhoneBox.Agent.{Port}";
+    public string MutexName
+    {
+        get
+        {
+            var local = Port == LanConfig.FixedPort
+                ? @"Local\PhoneBox.Agent.1766"
+                : Port == 8765
+                    ? @"Local\PhoneBox.Agent"
+                    : $@"Local\PhoneBox.Agent.{Port}";
+            if (!OperatingSystem.IsWindows()) return local;
+            return local.StartsWith(@"Local\", StringComparison.Ordinal)
+                ? @"Global\" + local[@"Local\".Length..]
+                : local;
+        }
+    }
 
     public static AgentEndpoint FromArgs(string[] args)
     {

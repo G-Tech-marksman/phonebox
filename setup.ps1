@@ -25,7 +25,7 @@
     2. Downloads the agent and checks its SHA-256 checksum (and its build provenance when the GitHub CLI is signed in).
     3. Installs adb (Android platform tools) when it is missing: with winget, or from Google's download.
     4. Installs the agent to %LOCALAPPDATA%\PhoneBox\app. Settings in %APPDATA%\PhoneBox are kept.
-    5. Adds a Start Menu shortcut, optionally starts PhoneBox with Windows, puts the app on a phone connected over USB, starts the agent and opens its settings.
+    5. Adds a Start Menu shortcut, installs Windows service phone-box-agent (auto-start at boot, no login required) unless -NoAutostart, puts the app on a phone connected over USB, starts the agent and opens its settings.
 
   Running it again updates PhoneBox or repairs the installation.
 
@@ -38,7 +38,7 @@
 .PARAMETER Serial
   The phone to use when several are connected (see "adb devices").
 .PARAMETER NoAutostart
-  Do not start PhoneBox with Windows.
+  Do not install the phone-box-agent Windows service (and do not add a Startup-folder shortcut).
 .PARAMETER NoStart
   Install only; do not start the agent.
 .PARAMETER Version
@@ -507,21 +507,36 @@ function Install-PhoneBox {
         $startup = [Environment]::GetFolderPath('Startup')
         Remove-Item (Join-Path $startup 'DeskAgent.lnk') -ErrorAction SilentlyContinue   # the pre-PhoneBox prototype
         $shortcut = Join-Path $startup 'PhoneBox.lnk'
+        # Prefer Windows service phone-box-agent (boot without login) over Startup-folder shortcut.
         if ($NoAutostart) {
             if (Test-Path $shortcut) {
                 Remove-Item $shortcut -Force
                 Write-Info 'Removed the Start-with-Windows shortcut (-NoAutostart).'
             }
+            Write-Info 'Skipped Windows service install (-NoAutostart). Settings › Updates can install phone-box-agent later.'
         } else {
-            Write-Step 'Start with Windows'
-            if (Read-YesNo 'Start PhoneBox when you sign in to Windows?') {
-                $shell = New-Object -ComObject WScript.Shell
-                $link = $shell.CreateShortcut($shortcut)
-                $link.TargetPath = $exe
-                $link.WorkingDirectory = $app
-                $link.Description = 'PhoneBox agent'
-                $link.Save()
-                Write-Ok 'Added to the Startup folder (turn it off in Task Manager > Startup apps)'
+            Write-Step 'Windows service (start at boot)'
+            $wantService = Read-YesNo 'Install PhoneBox as a Windows service so it runs after reboot without signing in? (UAC)'
+            if ($wantService) {
+                if ($DryRun) {
+                    Write-Info 'Would elevate PhoneBoxAgent.exe --install-service (creates phone-box-agent, LocalSystem, auto-start).'
+                } else {
+                    try {
+                        $p = Start-Process -FilePath $exe -ArgumentList '--install-service' -Verb RunAs -Wait -PassThru
+                        if ($p.ExitCode -eq 0) {
+                            Write-Ok 'Windows service phone-box-agent installed (auto-start at boot; Settings at http://127.0.0.1:1766).'
+                            if (Test-Path $shortcut) {
+                                Remove-Item $shortcut -Force -ErrorAction SilentlyContinue
+                                Write-Info 'Removed Startup-folder shortcut (service replaces login-only autostart).'
+                            }
+                        } else {
+                            Write-Caution "Service install exited $($p.ExitCode). You can retry from Settings › Updates › Install service (UAC)."
+                        }
+                    } catch {
+                        Write-Caution "Service install skipped (UAC cancelled or failed): $($_.Exception.Message)"
+                        Write-Info 'Retry later: Settings › Updates › Install service (UAC), or run: PhoneBoxAgent.exe --install-service'
+                    }
+                }
             } elseif (Test-Path $shortcut) {
                 Remove-Item $shortcut -Force
                 Write-Info 'Removed the existing Start-with-Windows shortcut.'

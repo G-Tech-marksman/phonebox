@@ -7,11 +7,23 @@
 #>
 param([switch]$Purge, [switch]$Apk)
 
+# Stop Windows service phone-box-agent when present (may need elevation for delete).
+$svc = Get-Service -Name 'phone-box-agent' -ErrorAction SilentlyContinue
+if ($svc) {
+    try {
+        if ($svc.Status -ne 'Stopped') { Stop-Service -Name 'phone-box-agent' -Force -ErrorAction SilentlyContinue }
+        sc.exe delete phone-box-agent | Out-Null
+        Write-Host 'Removed Windows service phone-box-agent.'
+    } catch {
+        Write-Warning "Could not remove phone-box-agent service (try elevated): $($_.Exception.Message)"
+    }
+}
 Get-Process PhoneBoxAgent -ErrorAction SilentlyContinue | Stop-Process -Force
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'PhoneBox.lnk') -ErrorAction SilentlyContinue
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'PhoneBox.lnk') -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 Remove-Item (Join-Path $env:LOCALAPPDATA 'PhoneBox') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $env:ProgramData 'PhoneBox\agent-service.json') -Force -ErrorAction SilentlyContinue
 Write-Host 'Agent removed.'
 
 if ($Purge) {

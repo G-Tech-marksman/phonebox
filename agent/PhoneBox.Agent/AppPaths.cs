@@ -8,33 +8,47 @@ public static class AppPaths
 {
     public const string AppName = "PhoneBox";
 
+    private static string? _configDirOverride;
+    private static string? _localDirOverride;
+
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
     private static string Xdg(string variable, string fallback) =>
         Environment.GetEnvironmentVariable(variable) is { Length: > 0 } v ? v : Path.Combine(Home, fallback);
 
+    /// <summary>
+    /// When the Windows service runs as LocalSystem, point at the installing user's folders
+    /// (see <c>%ProgramData%\PhoneBox\agent-service.json</c>) so pairing and Updates keep working.
+    /// </summary>
+    public static void ApplyWindowsServiceProfile(string configDir, string localDir)
+    {
+        if (string.IsNullOrWhiteSpace(configDir) || string.IsNullOrWhiteSpace(localDir)) return;
+        _configDirOverride = Path.GetFullPath(configDir);
+        _localDirOverride = Path.GetFullPath(localDir);
+    }
+
     /// <summary>%APPDATA%\PhoneBox — user settings (config.json).</summary>
     /// <summary>Windows: %APPDATA%\PhoneBox. Linux: ~/.config/PhoneBox. macOS: ~/Library/Application Support/PhoneBox.</summary>
-    public static readonly string ConfigDir = Path.Combine(
+    public static string ConfigDir => _configDirOverride ?? Path.Combine(
         OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
         : OperatingSystem.IsMacOS() ? Path.Combine(Home, "Library", "Application Support")
         : Xdg("XDG_CONFIG_HOME", ".config"), AppName);
 
     /// <summary>%LOCALAPPDATA%\PhoneBox — logs and the installed binaries.</summary>
     /// <summary>Windows: %LOCALAPPDATA%\PhoneBox. Linux: ~/.local/share/PhoneBox. macOS: same folder as the settings.</summary>
-    public static readonly string LocalDir = Path.Combine(
+    public static string LocalDir => _localDirOverride ?? Path.Combine(
         OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
         : OperatingSystem.IsMacOS() ? Path.Combine(Home, "Library", "Application Support")
         : Xdg("XDG_DATA_HOME", Path.Combine(".local", "share")), AppName);
 
-    public static readonly string ConfigPath = Path.Combine(ConfigDir, "config.json");
-    public static readonly string PluginsStatePath = Path.Combine(ConfigDir, "plugins.json");
-    public static readonly string LogPath = Path.Combine(LocalDir, "agent.log");
+    public static string ConfigPath => Path.Combine(ConfigDir, "config.json");
+    public static string PluginsStatePath => Path.Combine(ConfigDir, "plugins.json");
+    public static string LogPath => Path.Combine(LocalDir, "agent.log");
 
     /// <summary>Where install scripts put the agent; self-update only works for this copy.</summary>
-    public static readonly string InstallDir = Path.Combine(LocalDir, "app");
+    public static string InstallDir => Path.Combine(LocalDir, "app");
 
     /// <summary>Installed plugins directory; preserved across agent updates.</summary>
-    public static readonly string PluginsDir = Path.Combine(LocalDir, "plugins");
+    public static string PluginsDir => Path.Combine(LocalDir, "plugins");
 
     internal static bool TryWriteIgnoredUsb(string outputPath, string? configPath = null)
     {
