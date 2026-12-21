@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 5.0.0 — 2026-12-21
+
+**Version scheme reset**
+- Website + Windows agent start at **5.0.0** (replaces `0.9.29-gtech.N`).
+- Windows Panel EXE starts at **2.0.0** (`downloads/PhoneBoxPanel.version`).
+- Stable downloads also publish `PhoneBoxAgent.version` = `5.0.0`.
+
 ## Desk-panel phone APK 1.0.1 — 2026-12-20
 
 **Phone desk-panel APK channel (1.0.x)**

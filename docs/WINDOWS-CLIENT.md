@@ -9,7 +9,7 @@ This fork ships **two** Windows desktop programs. They are not interchangeable:
 
 Keep the Android APK; keep the agent. The panel is the Windows counterpart of the phone app.
 
-## Download (v0.9.29-gtech.44)
+## Download (v5.0.0 agent · Panel v2.0.0)
 
 ### Agent (on the PC being monitored)
 
