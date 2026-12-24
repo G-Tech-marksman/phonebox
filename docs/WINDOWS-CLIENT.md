@@ -30,7 +30,7 @@ Settings → **Updates** includes **Check latest APK** and **Download latest APK
 
 Release page: https://github.com/G-Tech-marksman/phonebox/releases/tag/v0.9.29-gtech.28
 
-Android APK (**0.9.29-gtech.27** installable build; agent **gtech.28**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
+Android APK (**0.9.29-gtech.29** installable build; agent **gtech.28**): https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk
 
 Download page: https://htmlpreview.github.io/?https://raw.githubusercontent.com/G-Tech-marksman/phonebox/site/index.html
 
