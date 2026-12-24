@@ -915,6 +915,11 @@
       return json(emit('goto', { page: decodeURIComponent(path.slice(10)), countdown: q.has('countdown') ? Math.max(0, Math.min(30, +q.get('countdown') || 0)) : null }));
     if (path === '/api/refresh' && method === 'POST') return json(emit('refresh'));
     // settings page
+    // Auth is off in the static demo: pretend an admin is signed in so Settings UI tests and the layout editor work.
+    if (path === '/api/auth/status') return json({ authenticated: true, needsSetup: false, user: { id: 'demo', username: 'demo', role: 'Admin' } });
+    if (path === '/api/auth/me') return json({ user: { id: 'demo', username: 'demo', role: 'Admin' } });
+    if (path === '/api/auth/logout' && method === 'POST') return json({ ok: true });
+    if (path === '/api/users') return json({ users: [{ id: 'demo', username: 'demo', role: 'Admin' }] });
     if (path === '/api/catalog') return json(await loadCatalog());
     if (path === '/api/settings') {
       if (method === 'PUT') {
@@ -946,8 +951,11 @@
     if (path === '/api/pair/status') return json({ claims: 0 });
     if (path === '/api/pair/cancel' && method === 'POST') return json({});
     if (path === '/api/lan') return json({ configured: true, active: true, port: 1766, restartNeeded: false, hosts: ['192.168.1.20', '100.101.102.103'], fingerprint: 'demo' });
-    if (path === '/api/update') return json({ status: { agentVersion: VERSION, appVersion: VERSION, latest: VERSION, releaseUrl: 'https://github.com/ersinkoc/phonebox/releases/latest', agentUpdate: false, appUpdate: false,
-      lastCheck: now() - 3600e3, state: 'idle', error: null }, auto: (await config()).updates?.auto !== false, installed: true });
+    if (path === '/api/update') return json({ status: { agentVersion: VERSION, appVersion: VERSION, latest: VERSION, releaseUrl: 'https://github.com/G-Tech-marksman/phonebox/releases/latest', agentUpdate: false, appUpdate: false,
+      lastCheck: now() - 3600e3, state: 'idle', error: null, apkLatest: VERSION, apkUrl: 'https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk', apkName: 'PhoneBox.apk' },
+      auto: (await config()).updates?.auto !== false, installed: true, repo: 'G-Tech-marksman/phonebox' });
+    if (path === '/api/update/check' && method === 'POST') return json({ agentVersion: VERSION, appVersion: VERSION, latest: VERSION, agentUpdate: false, appUpdate: false, lastCheck: now(), state: 'idle', error: null, apkLatest: VERSION, apkUrl: 'https://github.com/G-Tech-marksman/phonebox/releases/download/apk-manual-pair-3124/PhoneBox.apk', apkName: 'PhoneBox.apk' });
+    if (path === '/api/update/apk') return new Response(new Uint8Array([0x50, 0x4b]), { status: 200, headers: { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="PhoneBox.apk"' } });
     if (path === '/api/claude/hook') {
       // the extra accounts' settings.json files too, so the settings show where Install would write
       const extra = (await config()).claude?.extraCredentialDirs || [];
