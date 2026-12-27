@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.72 — 2026-12-20
+
+**PhoneBox Panel — Go + WebView2 rewrite**
+- Replaces the C# WinForms Panel with a Go + WebView2 shell (windows-panel-v1.0.22 lineage), keeping PhoneBox pair/claim/proxy, Backup/Restore, and update channel.
+- Session height: thin bottom-edge drag (no S/M/L/XL presets); pointer capture + rAF for smoother resize.
+- Self-update keeps local sessions; Pause/Resume auto-refresh in toolbar and menus.
+- Panel counter `#72` (`downloads/PhoneBoxPanel.version`) for Check for updates.
+
+## Server Manager 1.0.6 — 2026-12-20
+
+**Stay in sync with the agent Settings UI**
+- Native side menu is built from the live server `#nav` (not a hardcoded list) and rebuilds when the page updates.
+- Settings WebView uses no-cache; toolbar **Refresh**, drawer Refresh, and resume reload from the agent so any server-side UI change (menu, sections, forms) shows in the app — not a stale cached page.
+
 ## 0.9.29-gtech.65 — 2026-12-20
 
 **PhoneBox Panel — fix hang when adding a session**
@@ -1538,7 +1552,6 @@ recorded proof.
 - Preserve the original look for existing layouts, keep explicit zero/false values, bound imported settings and
   retain device safe areas. Page sharing and duplication preserve appearance.
 
-
 ## 0.8.0 — 2026-11-10
 
 - Add 58 Control Deck widget types and six templates, bringing the catalog to 113 widgets and 30 templates.
@@ -1554,7 +1567,6 @@ recorded proof.
   accounts and hardware require setup; Windows native features do not imply Linux/macOS parity.
 - Add desktop binding/profile setup, dependency feedback and ID-only phone control requests. Prevent an ambiguous
   submitted control POST from being automatically retried over Wi-Fi.
-
 
 ## 0.7.3 — 2026-11-10
 

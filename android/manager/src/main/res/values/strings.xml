@@ -40,6 +40,8 @@
 
     <string name="menu">Menu</string>
     <string name="servers">Servers</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing from server…</string>
     <string name="side_menu_title">SETTINGS</string>
     <string name="my_servers">My servers</string>
     <string name="sign_out">Sign out</string>

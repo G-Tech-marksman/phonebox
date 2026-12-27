@@ -56,6 +56,15 @@
             </LinearLayout>
 
             <Button
+                android:id="@+id/btnRefresh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/refresh"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#0B7F70"
+                android:layout_marginEnd="4dp" />
+
+            <Button
                 android:id="@+id/btnServers"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -99,6 +108,7 @@
             android:paddingBottom="24dp">
 
             <TextView
+                android:id="@+id/drawerHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/side_menu_title"
