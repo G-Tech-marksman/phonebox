@@ -1,0 +1,17 @@
+sessions.json
+sessions.json.tmp
+phonebox-sessions.json
+phonebox-sessions.json.tmp
+panel-settings.json
+panel-settings.json.tmp
+PhoneBoxPanel.tmp.exe
+PhoneBoxPanel-v*.exe
+eHelpDesk-Gauges-Panel.tmp.exe
+eHelpDesk-Gauges-Panel-v*.exe
+apply-panel-update.bat
+*-linux
+*.exe~
+PhoneBoxPanel.exe
+eHelpDesk-Gauges-Panel.exe
+# Built by build-windows.sh from android www + ehd-bridge.js
+/phonebox-www/

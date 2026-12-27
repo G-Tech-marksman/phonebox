@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.29-gtech.72 — 2026-12-20
+
+**PhoneBox Panel — Go + WebView2 rewrite**
+- Replaces the C# WinForms Panel with a Go + WebView2 shell (windows-panel-v1.0.22 lineage), keeping PhoneBox pair/claim/proxy, Backup/Restore, and update channel.
+- Session height: thin bottom-edge drag (no S/M/L/XL presets); pointer capture + rAF for smoother resize.
+- Self-update keeps local sessions; Pause/Resume auto-refresh in toolbar and menus.
+- Panel counter `#72` (`downloads/PhoneBoxPanel.version`) for Check for updates.
+
 ## Server Manager 1.0.6 — 2026-12-20
 
 **Stay in sync with the agent Settings UI**
@@ -13,27 +21,32 @@
 **PhoneBox Panel — fix hang when adding a session**
 - Claim runs off the UI thread with short HTTP-first timeouts (no 60s HTTPS stall).
 - WebView panes start only after the Sessions dialog closes (creating them under the modal froze Add).
+
 ## 0.9.29-gtech.64 — 2026-12-20
 
 **PhoneBox Panel — clear sessions on update + Backup / Restore**
 - Applying a Panel self-update deletes all local sessions (pairings).
 - **File → Backup / Restore…** (also on Sessions): save/load `panel-client.json` locally.
+
 ## 0.9.29-gtech.63 — 2026-12-20
 
 **PhoneBox Panel — fix open hang**
 - Startup no longer sync-probes agents on the UI thread (that froze the window in gtech.62).
 - Per-session WebView2 profiles; session panes start after Load completes.
+
 ## 0.9.29-gtech.62 — 2026-12-20
 
 **PhoneBox Panel — stacked multi-session + show/hide**
 - All **shown** sessions appear on one screen, stacked (adding never replaces another).
 - File → **Sessions…**: **Show / Hide** (pairing kept), **Focus**, **Remove**, paste pair link to **Add**.
 - View / reconnect act on the focused session or all visible panes.
+
 ## 0.9.29-gtech.61 — 2026-12-20
 
 **PhoneBox Panel — Sessions**
 - File → **Sessions…**: list paired agents, **Switch**, **Remove**, and **Add** via paste `phonebox://pair` link (or Add with fields…).
 - First launch / no pairing opens Sessions. Forgetting the active PC from the panel UI reconnects to another session when one remains.
+
 ## 0.9.29-gtech.60 — 2026-12-20
 
 **Full rebuild / republish + Panel updater**
@@ -45,10 +58,12 @@
 ## Server Manager 1.0.6 — 2026-12-20
 
 - Rebuild against current Settings (Servers monitors nav hidden in Manager shell).
+
 ## 0.9.29-gtech.59 — 2026-12-20
 
 **Servers monitors UI**
 - Username and password fields sit side by side on one row in Settings › Servers monitors.
+
 ## 0.9.29-gtech.58 — 2026-12-20
 
 **Servers monitors (HP iLO / Dell iDRAC via Redfish)**
@@ -1537,7 +1552,6 @@ recorded proof.
 - Preserve the original look for existing layouts, keep explicit zero/false values, bound imported settings and
   retain device safe areas. Page sharing and duplication preserve appearance.
 
-
 ## 0.8.0 — 2026-11-10
 
 - Add 58 Control Deck widget types and six templates, bringing the catalog to 113 widgets and 30 templates.
@@ -1553,7 +1567,6 @@ recorded proof.
   accounts and hardware require setup; Windows native features do not imply Linux/macOS parity.
 - Add desktop binding/profile setup, dependency feedback and ID-only phone control requests. Prevent an ambiguous
   submitted control POST from being automatically retried over Wi-Fi.
-
 
 ## 0.7.3 — 2026-11-10
 
