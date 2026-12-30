@@ -824,7 +824,10 @@ func main() {
 	mux.HandleFunc("/api/update/check", app.handleUpdateCheck)
 	mux.HandleFunc("/api/update/download", app.handleUpdateDownload)
 	mux.HandleFunc("/api/update/progress", app.handleUpdateProgress)
+	mux.HandleFunc("/api/security", app.handleSecurity)
 	mux.HandleFunc("/api/quit", app.handleQuit)
+
+	app.refreshCloseLockFromSettings()
 
 	ln, url, err := listenLocal()
 	if err != nil {

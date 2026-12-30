@@ -1,6 +1,8 @@
 # PhoneBox Panel — Windows EXE
 
-Portable Windows desk panel (same role as PhoneBox.apk). Ported from
+Portable Windows desk panel (same role as PhoneBox.apk). Includes the PhoneBox
+window/taskbar icon and optional **PIN lock** (File → PIN lock…) so Exit /
+title-bar close can require a code. Ported from
 [gtech-it `windows-panel-v1.0.22`](https://github.com/G-Tech-marksman/gtech-it/releases/tag/windows-panel-v1.0.22)
 (Go + WebView2 + left mode rail), with PhoneBox product naming and fork downloads.
 

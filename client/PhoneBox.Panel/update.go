@@ -29,6 +29,10 @@ type UpdateSettings struct {
 	GithubToken  string `json:"githubToken,omitempty"`
 	/** Last UI mode: "gauges" | "phonebox". */
 	LastMode string `json:"lastMode,omitempty"`
+	/** Close / Exit lock: when enabled, Exit and title-bar close need this PIN. */
+	ClosePinEnabled bool   `json:"closePinEnabled,omitempty"`
+	ClosePinSalt    string `json:"closePinSalt,omitempty"`
+	ClosePinHash    string `json:"closePinHash,omitempty"`
 }
 
 type UpdateSettingsPublic struct {
@@ -833,6 +837,16 @@ func (a *App) handleQuit(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 		return
+	}
+	var body struct {
+		Pin string `json:"pin"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	if a.loadUpdateSettings().closePinEnabled() {
+		if !a.verifyClosePin(body.Pin) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "PIN required to exit"})
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	go func() {
