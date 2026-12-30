@@ -21,7 +21,8 @@ const defaultGithubBranch = "main"
 const stablePanelExeURL = "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.exe"
 const stablePanelVersionURL = "https://github.com/G-Tech-marksman/phonebox/releases/download/downloads/PhoneBoxPanel.version"
 
-// PhoneBoxPanel.version on the downloads channel is the monotonic Panel counter (integer).
+// PhoneBoxPanel.version on the downloads channel is the Panel semver (e.g. 2.1.0).
+// Older channels may still publish a bare integer counter.
 
 type UpdateSettings struct {
 	GithubRepo   string `json:"githubRepo"`
