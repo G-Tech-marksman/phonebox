@@ -52,9 +52,15 @@
       font-size: 1.05rem;
       font-weight: 650;
       letter-spacing: 0.02em;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.45rem;
+      line-height: 1.35;
     }
     header h1 span { color: var(--accent); }
-    header .sub { color: var(--muted); font-size: 0.82rem; }
+    header h1 #title-product { color: var(--fg); }
+    header .sub { color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
     .menubar {
       display: flex;
       align-items: stretch;
@@ -76,9 +82,16 @@
       color: var(--fg);
       font: inherit;
       font-size: 0.88rem;
-      padding: 0.4rem 0.7rem;
-      border-radius: 6px;
+      font-weight: 600;
+      line-height: 1.25;
+      padding: 0.48rem 0.8rem;
+      min-height: 2rem;
+      border-radius: 8px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
     }
     .menu > button.menu-btn:hover,
     .menu.open > button.menu-btn {
@@ -89,16 +102,16 @@
       position: absolute;
       top: 100%;
       left: 0;
-      min-width: 13.5rem;
-      margin-top: 0.1rem;
-      padding: 0.35rem;
+      min-width: 14.5rem;
+      margin-top: 0.15rem;
+      padding: 0.4rem;
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
       z-index: 50;
     }
-    .menu.open .menu-panel { display: grid; gap: 0.15rem; }
+    .menu.open .menu-panel { display: grid; gap: 0.2rem; }
     .menu-panel button.item {
       appearance: none;
       border: 0;
@@ -107,31 +120,44 @@
       text-align: start;
       font: inherit;
       font-size: 0.86rem;
-      padding: 0.45rem 0.6rem;
-      border-radius: 7px;
+      font-weight: 600;
+      line-height: 1.35;
+      padding: 0.55rem 0.7rem;
+      min-height: 2.15rem;
+      border-radius: 8px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.85rem;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
     }
     .menu-panel button.item:hover:not(:disabled) {
       background: color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+    .menu-panel button.item:active:not(:disabled) {
+      background: color-mix(in srgb, var(--accent) 24%, transparent);
     }
     .menu-panel button.item:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
     .menu-panel button.item.danger { color: var(--danger); }
+    .menu-panel button.item.danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 14%, transparent);
+    }
     .menu-panel .sep {
       height: 1px;
-      margin: 0.25rem 0.35rem;
+      margin: 0.3rem 0.4rem;
       background: var(--border);
     }
     .menu-panel .check {
       color: var(--muted);
       font-size: 0.78rem;
       min-width: 1rem;
+      flex-shrink: 0;
+      line-height: 1;
     }
     .sessionbar {
       display: flex;
@@ -165,16 +191,18 @@
       border: 1px solid var(--border);
       background: var(--bg1);
       color: var(--fg);
-      border-radius: 8px;
-      padding: 0.45rem 0.75rem;
+      border-radius: 10px;
+      padding: 0.55rem 0.9rem;
       font-size: 0.88rem;
+      line-height: 1.3;
       font-family: var(--font);
       cursor: pointer;
     }
     select {
       min-width: 11rem;
+      min-height: 2.35rem;
       font-family: var(--font);
-      padding-inline-end: 1.6rem;
+      padding-inline-end: 1.75rem;
       background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
                         linear-gradient(135deg, var(--muted) 50%, transparent 50%);
       background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
@@ -182,24 +210,50 @@
       background-repeat: no-repeat;
     }
     .btn {
-      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      font-weight: 650;
       white-space: nowrap;
+      min-height: 2.35rem;
+      letter-spacing: 0.01em;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, filter 0.12s ease, transform 0.08s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--fg) 6%, var(--bg1));
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
     }
     .btn.primary {
       background: linear-gradient(180deg, #5aafff, #3b8fef);
       border-color: transparent;
       color: #071018;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 6px 14px rgba(61, 143, 239, 0.22);
+    }
+    .btn.primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      background: linear-gradient(180deg, #66b6ff, #4298f5);
+      border-color: transparent;
     }
     .btn.danger {
       background: color-mix(in srgb, var(--danger) 18%, var(--bg1));
       border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
     }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn.danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 28%, var(--bg1));
+      border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; filter: none; transform: none; }
     .toggle {
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
+      gap: 0.5rem;
       user-select: none;
+      min-height: 2.35rem;
+      white-space: nowrap;
     }
     .toggle input {
       width: 1rem;
@@ -286,12 +340,16 @@
     .session-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      align-items: center;
+      gap: 0.4rem;
       margin-inline-start: auto;
+      max-width: 100%;
     }
     .session-actions .btn {
-      padding: 0.35rem 0.55rem;
+      padding: 0.4rem 0.65rem;
       font-size: 0.8rem;
+      min-height: 2rem;
+      line-height: 1.25;
     }
     .session-block.dragging {
       opacity: 0.55;
@@ -528,9 +586,32 @@
     .modal .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
+      align-items: center;
+      gap: 0.55rem;
       justify-content: flex-end;
-      padding-top: 0.2rem;
+      padding-top: 0.35rem;
+    }
+    .modal .actions .btn {
+      min-width: 5.5rem;
+    }
+    /* Toggles inside modals must not inherit field-label grid/uppercase */
+    .modal label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      width: fit-content;
+      max-width: 100%;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: 0.01em;
+      text-transform: none;
+      color: var(--fg);
+      white-space: normal;
+    }
+    .modal label.toggle span {
+      line-height: 1.35;
+      overflow-wrap: anywhere;
     }
     .modal .msg {
       min-height: 1.1rem;
@@ -540,7 +621,7 @@
     .modal .msg.err { color: var(--danger); }
     .modal .msg.ok { color: var(--ok); }
 
-    :root { --phone: #f0a06a; --rail: 64px; }
+    :root { --phone: #f0a06a; --rail: 72px; }
     .shell {
       display: grid;
       grid-template-columns: var(--rail) 1fr;
@@ -551,8 +632,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.45rem;
-      padding: 0.7rem 0.4rem;
+      gap: 0.5rem;
+      padding: 0.7rem 0.35rem;
       border-right: 1px solid var(--border);
       background: rgba(10, 14, 20, 0.92);
       z-index: 45;
@@ -564,12 +645,44 @@
       background: linear-gradient(145deg, #5aafff, #3b8fef);
       margin-bottom: 0.55rem;
       box-shadow: 0 6px 16px rgba(61, 143, 239, 0.35);
+      overflow: hidden;
+      padding: 0;
     }
+    .rail-brand img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .brand-row {
+      display: flex; align-items: center; gap: 0.65rem;
+    }
+    .brand-logo {
+      width: 2rem; height: 2rem; border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+      flex-shrink: 0;
+    }
+    .lock-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      margin-inline-start: 0;
+      padding: 0.2rem 0.55rem;
+      min-height: 1.35rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      color: #071018;
+      background: color-mix(in srgb, var(--warn) 85%, white);
+    }
+    .lock-pill.on { display: inline-flex; }
     .rail-btn {
       appearance: none; border: 1px solid transparent; background: transparent;
-      color: var(--muted); width: 3.1rem; padding: 0.45rem 0.2rem 0.4rem;
-      border-radius: 10px; cursor: pointer; display: grid; gap: 0.28rem;
-      justify-items: center; font: inherit;
+      color: var(--muted); width: 3.6rem; padding: 0.5rem 0.2rem 0.45rem;
+      border-radius: 12px; cursor: pointer; display: grid; gap: 0.35rem;
+      justify-items: center; align-content: start; font: inherit;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
     .rail-btn:hover { color: var(--fg); background: rgba(243, 238, 228, 0.05); }
     .rail-btn.active {
@@ -583,7 +696,19 @@
     }
     .rail-icon { width: 1.55rem; height: 1.55rem; display: grid; place-items: center; }
     .rail-icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
-    .rail-label { font-size: 0.58rem; font-weight: 650; letter-spacing: 0.02em; text-align: center; line-height: 1.15; text-transform: uppercase; }
+    .rail-label {
+      display: block;
+      width: 100%;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-align: center;
+      line-height: 1.3;
+      text-transform: uppercase;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
     .rail-spacer { flex: 1; }
     .rail-hint {
       writing-mode: vertical-rl; transform: rotate(180deg);
@@ -591,9 +716,21 @@
       text-transform: uppercase; opacity: 0.7; margin-bottom: 0.4rem;
     }
     header h1 .mode-tag {
-      display: inline-block; margin-inline-start: 0.45rem; padding: 0.12rem 0.45rem;
-      border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
-      text-transform: uppercase; vertical-align: middle; border: 1px solid var(--border); color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-inline-start: 0;
+      padding: 0.18rem 0.5rem;
+      min-height: 1.35rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      color: var(--muted);
     }
     header h1 .mode-tag.gauges {
       color: var(--accent);
@@ -611,7 +748,14 @@
     }
     .btn.phone {
       background: linear-gradient(180deg, #f5b27a, #e08a45);
-      border-color: transparent; color: #1a1008;
+      border-color: transparent;
+      color: #1a1008;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset, 0 6px 14px rgba(224, 138, 69, 0.22);
+    }
+    .btn.phone:hover:not(:disabled) {
+      filter: brightness(1.05);
+      background: linear-gradient(180deg, #f7bc8a, #e79452);
+      border-color: transparent;
     }
     .session-block.phone.active {
       border-color: color-mix(in srgb, var(--phone) 55%, var(--border));
@@ -683,7 +827,7 @@
 <body>
   <div class="shell">
     <aside class="rail" aria-label="Mode switch">
-      <div class="rail-brand" title="PhoneBox">P</div>
+      <div class="rail-brand" title="PhoneBox"><img src="/logo.png" alt="PhoneBox" width="36" height="36" /></div>
       <button type="button" class="rail-btn active" data-mode="phonebox" id="rail-phonebox" title="Phonebox">
         <span class="rail-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5.2h4M10 18.5h4"/></svg>
@@ -694,18 +838,22 @@
         <span class="rail-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 12l4.2-3.1"/><path d="M8.2 15.3h7.6"/></svg>
         </span>
-        <span class="rail-label">System<br/>gauges</span>
+        <span class="rail-label">System gauges</span>
       </button>
       <div class="rail-spacer"></div>
       <div class="rail-hint">Modes</div>
     </aside>
   <div class="app" id="app-root">
     <header>
-      <div>
+      <div class="brand-row">
+        <img class="brand-logo" src="/logo.png" alt="PhoneBox logo" width="32" height="32" />
+        <div>
         <h1><span>PhoneBox</span> <span id="title-product">Phonebox</span>
           <span class="mode-tag phonebox" id="mode-tag">Phonebox</span>
+          <span class="lock-pill" id="lock-pill" title="Exit requires PIN">PIN lock</span>
           <small id="app-version" style="font-size:0.75rem;font-weight:600;color:var(--muted);margin-inline-start:0.35rem"></small></h1>
         <div class="sub">Windows panel · <span id="session-count-label">sessions</span> · portable · <span id="app-version-sub">…</span></div>
+        </div>
       </div>
     </header>
 
@@ -725,6 +873,7 @@
             <span>Auto-refresh</span><span class="check" id="auto-refresh-check">✓</span>
           </button>
           <div class="sep"></div>
+          <button type="button" class="item" id="btn-security" role="menuitem">PIN lock…</button>
           <button type="button" class="item" id="btn-quit" role="menuitem">Exit</button>
         </div>
       </div>
@@ -768,6 +917,7 @@
             <span>Auto-refresh</span><span class="check" id="pb-auto-refresh-check">✓</span>
           </button>
           <div class="sep"></div>
+          <button type="button" class="item" id="pb-btn-security" role="menuitem">PIN lock…</button>
           <button type="button" class="item" id="pb-btn-quit" role="menuitem">Exit</button>
         </div>
       </div>
@@ -887,6 +1037,57 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="security-modal" role="dialog" aria-modal="true" aria-labelledby="security-title">
+    <div class="modal" style="width:min(440px,100%)">
+      <h2 id="security-title">PIN lock</h2>
+      <p class="hint" style="margin:0">
+        When enabled, <strong>Exit</strong> needs this PIN, and the window close button is disabled
+        so the Panel cannot be closed by accident.
+      </p>
+      <div class="fields">
+        <label class="toggle" style="margin-top:0.4rem">
+          <input type="checkbox" id="security-enabled" />
+          <span>Require PIN to exit</span>
+        </label>
+        <label>Current PIN (needed to change settings when lock is on)
+          <input id="security-current-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="••••" />
+        </label>
+        <label>New PIN (4–12 digits)
+          <input id="security-new-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 1234" />
+        </label>
+        <label>Confirm new PIN
+          <input id="security-confirm-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="••••" />
+        </label>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="security-clear-pin" />
+        <span>Remove PIN and unlock exit</span>
+      </label>
+      <div class="msg" id="security-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="security-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="security-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pin-exit-modal" role="dialog" aria-modal="true" aria-labelledby="pin-exit-title">
+    <div class="modal" style="width:min(380px,100%)">
+      <h2 id="pin-exit-title">Enter PIN to exit</h2>
+      <p class="hint" style="margin:0">PIN lock is on. Enter the Panel PIN to close PhoneBox Panel.</p>
+      <div class="fields">
+        <label>PIN
+          <input id="pin-exit-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="••••" />
+        </label>
+      </div>
+      <div class="msg" id="pin-exit-msg"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="pin-exit-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="pin-exit-confirm">Exit</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
     <div class="modal" style="width:min(480px,100%)">
       <h2 id="update-title">Update settings</h2>
@@ -906,7 +1107,7 @@
           <input id="update-token" type="password" placeholder="ghp_… (leave blank to keep saved)" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <label class="toggle" style="justify-content:flex-start;width:fit-content">
+      <label class="toggle">
         <input type="checkbox" id="update-clear-token" />
         <span>Clear saved token</span>
       </label>
@@ -1044,6 +1245,9 @@
       maxSessions: 50,
       updateInfo: null,
       updateBusy: false,
+      securityOpen: false,
+      pinExitOpen: false,
+      pinLockEnabled: false,
     }
 
     function isShown(s) {
@@ -2122,11 +2326,8 @@
       }
       document.getElementById('btn-backup').onclick = withClose(() => { void backupSessions() })
       document.getElementById('btn-restore').onclick = withClose(() => { void restoreSessions() })
-      document.getElementById('btn-quit').onclick = withClose(() => {
-        void api('/api/quit', { method: 'POST', body: '{}' }).catch(() => {
-          window.close()
-        })
-      })
+      document.getElementById('btn-security').onclick = withClose(() => { void openSecuritySettings() })
+      document.getElementById('btn-quit').onclick = withClose(() => { void requestExit() })
       document.getElementById('show-cancel').onclick = () => closeShowPicker()
       document.getElementById('show-modal').addEventListener('click', (e) => {
         if (e.target === e.currentTarget) closeShowPicker()
@@ -2144,6 +2345,19 @@
       document.getElementById('update-save').onclick = () => { void saveUpdateSettings() }
       document.getElementById('update-modal').addEventListener('click', (e) => {
         if (e.target === e.currentTarget) closeUpdateSettings()
+      })
+      document.getElementById('security-cancel').onclick = () => closeSecuritySettings()
+      document.getElementById('security-save').onclick = () => { void saveSecuritySettings() }
+      document.getElementById('security-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeSecuritySettings()
+      })
+      document.getElementById('pin-exit-cancel').onclick = () => closePinExitModal()
+      document.getElementById('pin-exit-confirm').onclick = () => { void confirmPinExit() }
+      document.getElementById('pin-exit-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closePinExitModal()
+      })
+      document.getElementById('pin-exit-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') void confirmPinExit()
       })
       document.getElementById('btn-edit-add-session').onclick = withClose(() => {
         void addSession().catch((e) => alert(e.message || String(e)))
@@ -2212,6 +2426,127 @@
         }
       })
       renderUpdateButtons()
+    }
+
+    function setLockPill(on) {
+      state.pinLockEnabled = !!on
+      const pill = document.getElementById('lock-pill')
+      if (pill) pill.classList.toggle('on', !!on)
+    }
+
+    async function refreshSecurityStatus() {
+      try {
+        const s = await api('/api/security')
+        setLockPill(!!s.enabled)
+        return s
+      } catch {
+        setLockPill(false)
+        return { enabled: false, pinSet: false }
+      }
+    }
+
+    async function openSecuritySettings() {
+      closeAllMenus()
+      state.securityOpen = true
+      const msg = document.getElementById('security-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      document.getElementById('security-current-pin').value = ''
+      document.getElementById('security-new-pin').value = ''
+      document.getElementById('security-confirm-pin').value = ''
+      document.getElementById('security-clear-pin').checked = false
+      try {
+        const s = await refreshSecurityStatus()
+        document.getElementById('security-enabled').checked = !!s.enabled
+        document.getElementById('security-current-pin').placeholder = s.pinSet
+          ? 'Required to change / disable'
+          : 'Not set yet'
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+      document.getElementById('security-modal').classList.add('open')
+      document.getElementById('security-new-pin').focus()
+    }
+
+    function closeSecuritySettings() {
+      state.securityOpen = false
+      document.getElementById('security-modal').classList.remove('open')
+    }
+
+    async function saveSecuritySettings() {
+      const msg = document.getElementById('security-msg')
+      msg.textContent = 'Saving…'
+      msg.className = 'msg'
+      const clearPin = document.getElementById('security-clear-pin').checked
+      const enabled = document.getElementById('security-enabled').checked
+      const currentPin = document.getElementById('security-current-pin').value.trim()
+      const newPin = document.getElementById('security-new-pin').value.trim()
+      const confirmPin = document.getElementById('security-confirm-pin').value.trim()
+      if (newPin && newPin !== confirmPin) {
+        msg.textContent = 'New PIN and confirmation do not match'
+        msg.className = 'msg err'
+        return
+      }
+      const body = {
+        enabled: clearPin ? false : enabled,
+        clearPin,
+        currentPin: currentPin || undefined,
+      }
+      if (newPin) body.pin = newPin
+      try {
+        const s = await api('/api/security', { method: 'PUT', body: JSON.stringify(body) })
+        setLockPill(!!s.enabled)
+        msg.textContent = 'Saved.'
+        msg.className = 'msg ok'
+        closeSecuritySettings()
+        setUpdateStatus(s.enabled ? 'PIN lock on — Exit requires PIN; window close is disabled.' : 'PIN lock off.', 'ok')
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    function openPinExitModal() {
+      closeAllMenus()
+      state.pinExitOpen = true
+      const msg = document.getElementById('pin-exit-msg')
+      msg.textContent = ''
+      msg.className = 'msg'
+      document.getElementById('pin-exit-input').value = ''
+      document.getElementById('pin-exit-modal').classList.add('open')
+      document.getElementById('pin-exit-input').focus()
+    }
+
+    function closePinExitModal() {
+      state.pinExitOpen = false
+      document.getElementById('pin-exit-modal').classList.remove('open')
+    }
+
+    async function confirmPinExit() {
+      const msg = document.getElementById('pin-exit-msg')
+      const pin = document.getElementById('pin-exit-input').value.trim()
+      msg.textContent = 'Checking…'
+      msg.className = 'msg'
+      try {
+        await api('/api/quit', { method: 'POST', body: JSON.stringify({ pin }) })
+      } catch (e) {
+        msg.textContent = e.message || String(e)
+        msg.className = 'msg err'
+      }
+    }
+
+    async function requestExit() {
+      await refreshSecurityStatus()
+      if (state.pinLockEnabled) {
+        openPinExitModal()
+        return
+      }
+      try {
+        await api('/api/quit', { method: 'POST', body: '{}' })
+      } catch {
+        window.close()
+      }
     }
 
     async function loadVersion() {
@@ -3193,9 +3528,8 @@
       document.getElementById('pb-btn-pause-refresh').onclick = withClose(() => {
         setAutoRefresh(!state.autoRefresh)
       })
-      document.getElementById('pb-btn-quit').onclick = withClose(() => {
-        void api('/api/quit', { method: 'POST', body: '{}' }).catch(() => window.close())
-      })
+      document.getElementById('pb-btn-security').onclick = withClose(() => { void openSecuritySettings() })
+      document.getElementById('pb-btn-quit').onclick = withClose(() => { void requestExit() })
       document.getElementById('pb-btn-paste-link').onclick = withClose(() => openPhonePasteModal())
       document.getElementById('pb-btn-edit').onclick = withClose(() => openPhoneEditModal(false))
       document.getElementById('pb-btn-connect').onclick = withClose(async () => {
@@ -3279,6 +3613,7 @@
       bindPhoneboxToolbar()
       setAutoRefresh(loadAutoRefreshPref())
       await loadVersion()
+      await refreshSecurityStatus()
       let mode = 'gauges'
       try {
         const m = await api('/api/mode')
@@ -3294,7 +3629,7 @@
       }, 1500)
       setInterval(() => {
         if (!state.autoRefresh) return
-        if (state.editing || state.pasting || state.updatingSettings || state.showingPicker || state.pbEditing || state.pbPasting || state.pbShowingPicker) return
+        if (state.editing || state.pasting || state.updatingSettings || state.showingPicker || state.pbEditing || state.pbPasting || state.pbShowingPicker || state.securityOpen || state.pinExitOpen) return
         if (state.mode === 'gauges') void refreshSessions()
         else void refreshPhonebox()
       }, 8000)

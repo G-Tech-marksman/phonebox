@@ -564,11 +564,17 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     /// <summary>
     /// Newest non-draft release with a portable Windows Panel EXE
-    /// (<c>PhoneBoxPanel-&lt;v&gt;-win-x64.exe</c> or <c>PhoneBoxPanel.exe</c>). Prefer versioned assets; fall back to
-    /// a stable <c>downloads</c>-style tag.
+    /// (<c>PhoneBoxPanel-&lt;v&gt;-win-x64.exe</c> or <c>PhoneBoxPanel.exe</c>).
+    /// Prefer dedicated Panel tags (<c>panel-v2.1.0</c>), then the stable <c>downloads</c> channel,
+    /// then a PhoneBox <c>gtech.N</c> release that still bundles the EXE (legacy).
+    /// Panel versions are independent of agent tags (<c>v5.0.0</c>), so a newer agent release that
+    /// happens to ship an older Panel EXE must not win over <c>panel-v*</c> / <c>downloads</c>.
     /// </summary>
     public static JsonElement? PickPanelExeRelease(JsonElement releases, string rid = "win-x64", string? branch = null)
     {
+        JsonElement? bestPanel = null;
+        string? bestPanelVer = null;
+        JsonElement? downloads = null;
         JsonElement? best = null;
         string? bestVer = null;
         JsonElement? bestAny = null;
@@ -579,9 +585,27 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
             var selected = SelectAssets(item, rid);
             if (selected.PanelExe is null) continue;
+            var tag = item.TryGetProperty("tag_name", out var tn) ? tn.GetString() ?? "" : "";
             var target = item.TryGetProperty("target_commitish", out var tc) ? tc.GetString() : null;
             var branchMatch = branch is null
                 || string.Equals(target, branch, StringComparison.OrdinalIgnoreCase);
+
+            if (TryParsePanelAppVersion(tag, out var panelVer))
+            {
+                if (branchMatch && (bestPanelVer is null || Newer(panelVer, bestPanelVer)))
+                {
+                    bestPanel = item.Clone();
+                    bestPanelVer = panelVer;
+                }
+                continue;
+            }
+
+            if (tag.Equals("downloads", StringComparison.OrdinalIgnoreCase))
+            {
+                downloads ??= item.Clone();
+                continue;
+            }
+
             if (!TryParsePhoneBoxVersion(selected.Version, out _))
             {
                 fallback ??= item.Clone();
@@ -598,7 +622,26 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 bestAnyVer = selected.Version;
             }
         }
-        return best ?? bestAny ?? fallback;
+        return bestPanel ?? downloads ?? best ?? bestAny ?? fallback;
+    }
+
+    /// <summary>
+    /// Parses Panel-only tags such as <c>panel-v2.1.0</c> / <c>panel-2.1.0</c> into <c>2.1.0</c>.
+    /// </summary>
+    internal static bool TryParsePanelAppVersion(string? raw, out string version)
+    {
+        version = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var s = raw.Trim();
+        if (!s.StartsWith("panel", StringComparison.OrdinalIgnoreCase)) return false;
+        s = s[5..]; // strip "panel"
+        if (s.StartsWith('-')) s = s[1..];
+        if (s.StartsWith('v') || s.StartsWith('V')) s = s[1..];
+        var cut = s.IndexOfAny(['+', '-']);
+        if (cut >= 0) s = s[..cut];
+        if (!Version.TryParse(s, out var ver)) return false;
+        version = ver.ToString();
+        return true;
     }
 
     private void RememberAssetApiUrls(JsonElement release)
@@ -1589,7 +1632,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var tag = release.GetProperty("tag_name").GetString() ?? "";
         var version = TryParseManagerAppVersion(tag, out var managerVer)
             ? managerVer
-            : tag.TrimStart('v', 'V');
+            : TryParsePanelAppVersion(tag, out var panelVer)
+                ? panelVer
+                : tag.TrimStart('v', 'V');
         return new Release(version, release.GetProperty("html_url").GetString(), apk ?? plainApk, zip, sums, dmg,
             managerApk, exe ?? plainExe, panelExe ?? plainPanel, widgetsApk ?? plainWidgets, lhmZip ?? plainLhm);
     }
@@ -1703,15 +1748,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     }
 
     /// <summary>
-    /// When the Panel EXE pick is <c>downloads</c>, read <c>PhoneBoxPanel.version</c> (e.g. <c>2.0.0</c>).
+    /// When the Panel EXE pick is <c>downloads</c> (or an agent tag that still ships Panel),
+    /// read <c>PhoneBoxPanel.version</c> so Settings shows <c>2.1.0</c> instead of the release tag
+    /// (e.g. <c>v5.0.0</c>). Dedicated <c>panel-v*</c> tags already normalize via <see cref="SelectAssets"/>.
     /// </summary>
     private async Task<Release> ResolvePanelExeReleaseVersionAsync(Release selected, JsonElement release, CancellationToken ct)
     {
         if (selected.PanelExe is null) return selected;
-        if (TryParsePhoneBoxVersion(selected.Version, out var parsed)
-            && parsed.Core.Major >= 2
-            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
-            return selected;
+        // panel-v* tags already normalize to 2.x.y via SelectAssets.
+        if (TryParsePanelAppVersion("panel-v" + selected.Version, out _)) return selected;
 
         string? versionUrl = null;
         if (release.TryGetProperty("assets", out var assets))
@@ -1724,18 +1769,27 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 break;
             }
         }
-        if (versionUrl is null) return selected;
-        try
+        if (versionUrl is not null)
         {
-            var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
-            foreach (var part in body.Split('\n', '\r'))
+            try
             {
-                var line = part.Trim();
-                if (line.Length == 0) continue;
-                return selected with { Version = line.TrimStart('v', 'V') };
+                var body = (await _http.GetStringAsync(versionUrl, ct)).Trim();
+                foreach (var part in body.Split('\n', '\r'))
+                {
+                    var line = part.Trim();
+                    if (line.Length == 0) continue;
+                    return selected with { Version = line.TrimStart('v', 'V') };
+                }
             }
+            catch { /* keep tag / fall through */ }
         }
-        catch { /* keep tag */ }
+
+        // Do not treat agent tags (v5.0.x) as Panel versions — only accept 2.x Panel line without gtech.
+        if (TryParsePhoneBoxVersion(selected.Version, out var parsed)
+            && parsed.Core.Major == 2
+            && !selected.Version.Contains("gtech", StringComparison.OrdinalIgnoreCase))
+            return selected;
+
         return selected;
     }
 

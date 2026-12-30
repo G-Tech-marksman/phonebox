@@ -212,9 +212,87 @@ public sealed class UpdateRepoTests
     }
 
     [Fact]
-    public void PickPanelExePrefersVersionedThenDownloads()
+    public void PickPanelExePrefersPanelTagThenDownloadsOverAgentAndGtech()
     {
-        using var doc = JsonDocument.Parse("""
+        using var mixed = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v5.0.0",
+                "draft": false,
+                "html_url": "https://example/r/500",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/500-panel.exe" },
+                  { "name": "PhoneBoxPanel.version", "browser_download_url": "https://example/500-panel.version" }
+                ]
+              },
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/dl-panel.exe" },
+                  { "name": "PhoneBoxPanel.version", "browser_download_url": "https://example/dl-panel.version" }
+                ]
+              },
+              {
+                "tag_name": "panel-v2.1.0",
+                "draft": false,
+                "html_url": "https://example/r/panel210",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/PhoneBoxPanel.exe" },
+                  { "name": "PhoneBoxPanel-2.1.0.exe", "browser_download_url": "https://example/PhoneBoxPanel-2.1.0.exe" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.46",
+                "draft": false,
+                "html_url": "https://example/r/46",
+                "assets": [
+                  { "name": "PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", "browser_download_url": "https://example/46-panel.exe" }
+                ]
+              }
+            ]
+            """);
+        // Dedicated panel-v* wins over agent v5 / downloads / legacy gtech.
+        Assert.Equal("panel-v2.1.0", UpdateService.PickPanelExeRelease(mixed.RootElement)!.Value.GetProperty("tag_name").GetString());
+        var picked = UpdateService.SelectAssets(UpdateService.PickPanelExeRelease(mixed.RootElement)!.Value, "win-x64");
+        Assert.Equal("2.1.0", picked.Version);
+        Assert.Equal("https://example/PhoneBoxPanel.exe", picked.PanelExe);
+        Assert.Equal("PhoneBoxPanel-2.1.0-win-x64.exe", UpdateService.PanelExeLocalName(picked));
+
+        using var noPanelTag = JsonDocument.Parse("""
+            [
+              {
+                "tag_name": "v5.0.0",
+                "draft": false,
+                "html_url": "https://example/r/500",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/500-panel.exe" }
+                ]
+              },
+              {
+                "tag_name": "downloads",
+                "draft": false,
+                "html_url": "https://example/r/dl",
+                "assets": [
+                  { "name": "PhoneBoxPanel.exe", "browser_download_url": "https://example/dl-panel.exe" }
+                ]
+              },
+              {
+                "tag_name": "v0.9.29-gtech.46",
+                "draft": false,
+                "html_url": "https://example/r/46",
+                "assets": [
+                  { "name": "PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", "browser_download_url": "https://example/46-panel.exe" }
+                ]
+              }
+            ]
+            """);
+        Assert.Equal("downloads", UpdateService.PickPanelExeRelease(noPanelTag.RootElement)!.Value.GetProperty("tag_name").GetString());
+        Assert.Equal("https://example/dl-panel.exe",
+            UpdateService.SelectAssets(UpdateService.PickPanelExeRelease(noPanelTag.RootElement)!.Value, "win-x64").PanelExe);
+
+        using var onlyGtech = JsonDocument.Parse("""
             [
               {
                 "tag_name": "downloads",
@@ -234,10 +312,10 @@ public sealed class UpdateRepoTests
               }
             ]
             """);
-        Assert.Equal("v0.9.29-gtech.46", UpdateService.PickPanelExeRelease(doc.RootElement)!.Value.GetProperty("tag_name").GetString());
-        var picked = UpdateService.SelectAssets(UpdateService.PickPanelExeRelease(doc.RootElement)!.Value, "win-x64");
-        Assert.Equal("https://example/46-panel.exe", picked.PanelExe);
-        Assert.Equal("46-panel.exe", UpdateService.PanelExeLocalName(picked));
+        Assert.Equal("downloads", UpdateService.PickPanelExeRelease(onlyGtech.RootElement)!.Value.GetProperty("tag_name").GetString());
+
+        Assert.True(UpdateService.TryParsePanelAppVersion("panel-v2.1.0", out var pv));
+        Assert.Equal("2.1.0", pv);
         var plain = new UpdateService.Release("0.9.29-gtech.46", "https://example/r", null, null, null,
             PanelExe: "https://example/PhoneBoxPanel.exe");
         Assert.Equal("PhoneBoxPanel-0.9.29-gtech.46-win-x64.exe", UpdateService.PanelExeLocalName(plain));

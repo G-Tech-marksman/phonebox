@@ -33,5 +33,14 @@ if 'ehd-bridge.js' not in t:
 PY
 
 cd "$ROOT"
+# Embed PhoneBox logo into the EXE (title-bar / taskbar icon).
+if command -v rsrc >/dev/null 2>&1 || [[ -x "${GOPATH:-$HOME/go}/bin/rsrc" ]]; then
+  RSRC_BIN="$(command -v rsrc || true)"
+  [[ -n "$RSRC_BIN" ]] || RSRC_BIN="${GOPATH:-$HOME/go}/bin/rsrc"
+  "$RSRC_BIN" -arch amd64 -ico "$ROOT/assets/phonebox.ico" -o "$ROOT/rsrc_windows_amd64.syso"
+fi
+if [[ ! -f "$ROOT/rsrc_windows_amd64.syso" ]]; then
+  echo "warning: missing rsrc_windows_amd64.syso — window icon will be the default system icon" >&2
+fi
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o "$OUT" .
 echo "Built $OUT ($(du -h "$OUT" | awk '{print $1}'))"
