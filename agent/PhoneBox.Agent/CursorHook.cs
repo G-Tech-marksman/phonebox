@@ -23,7 +23,7 @@ public static class CursorHook
     public static readonly string HooksPath = Path.Combine(Home, ".cursor", "hooks.json");
     internal static readonly string[] Events = ["beforeShellExecution", "beforeMCPExecution"];
     /// <summary>The hooks.json files inside WSL distros the hook was installed to (a JSON list of paths).</summary>
-    internal static readonly string WslInstallsPath = Path.Combine(AppPaths.ConfigDir, "cursor-hook-wsl.json");
+    internal static string WslInstallsPath => Path.Combine(AppPaths.ConfigDir, "cursor-hook-wsl.json");
 
     /// <summary>Handles one hook call; returns the JSON for the hook to print, or null for "no decision".</summary>
     public static async Task<object?> HandleAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals,

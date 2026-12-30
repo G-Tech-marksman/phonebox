@@ -1101,6 +1101,14 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><label class="btn" id="updZipLabel" hidden><input type="file" id="updZip" accept=".zip,application/zip" hidden> <span data-i18n="s.upd.uploadZip">Upload agent zip…</span></label><a class="btn" id="updOpen" hidden target="_blank" rel="noopener">Open on GitHub</a><span class="hint" id="updState"></span></div>
         <p class="hint" id="updZipHint" hidden data-i18n="s.upd.uploadZipHint">Use a PhoneBoxAgent-&lt;version&gt;-&lt;rid&gt;.zip from a GitHub release. The agent restarts after install.</p>
+        <h3 style="margin:20px 0 8px" id="winSvcTitle">Windows service (boot without login)</h3>
+        <p class="hint" style="margin:0 0 10px" id="winSvcHint">Run the agent as Windows service <code>phone-box-agent</code> (LocalSystem, auto-start) so pairing and Settings keep working after reboot without anyone signing into Windows. Tray icon appears only for an interactive session; use Settings in the browser when the service is running.</p>
+        <p class="hint" id="winSvcStatus" style="margin:0 0 10px">Service: …</p>
+        <div class="row" id="winSvcButtons" style="margin-bottom:16px;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" type="button" id="winSvcInstall">Install service (UAC)</button>
+          <button class="btn" type="button" id="winSvcStart">Start (UAC)</button>
+          <button class="btn danger" type="button" id="winSvcUninstall">Remove service</button>
+        </div>
         <h3 style="margin:20px 0 8px" data-i18n="s.upd.exeTitle">Windows agent (EXE)</h3>
         <p class="hint" style="margin:0 0 10px" data-i18n="s.upd.exeHint">Portable PhoneBoxAgent.exe from GitHub releases (same source as Check / Update). Check finds it; Download saves the EXE on this PC — same pattern as the phone APKs.</p>
         <dl id="updExeInfo"></dl>
@@ -3292,6 +3300,51 @@ async function refreshHvHelperStatus() {
     else el.textContent = 'Helper: not installed';
   } catch (_) { el.textContent = 'Helper: status unavailable'; }
 }
+async function refreshWinSvcStatus() {
+  const el = $('winSvcStatus');
+  const box = $('winSvcButtons');
+  if (!el) return;
+  if (osName && osName !== 'windows') {
+    el.textContent = 'Service: Windows only';
+    if (box) box.hidden = true;
+    const title = $('winSvcTitle'); if (title) title.hidden = true;
+    const hint = $('winSvcHint'); if (hint) hint.hidden = true;
+    return;
+  }
+  if (box) box.hidden = false;
+  try {
+    const r = await (await fetch('/api/windows/service')).json();
+    if (r.running) el.textContent = 'Service: phone-box-agent running (starts at boot)';
+    else if (r.installed) el.textContent = 'Service: phone-box-agent installed — click Start (UAC)';
+    else el.textContent = 'Service: not installed — Install once (UAC) for reboot without login';
+  } catch (_) { el.textContent = 'Service: status unavailable'; }
+}
+if ($('winSvcInstall')) $('winSvcInstall').onclick = async () => {
+  const el = $('winSvcStatus');
+  el.textContent = 'Service: approve UAC…';
+  try {
+    const r = await (await fetch('/api/windows/service/install', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Service: phone-box-agent running (starts at boot)' : ('Service: ' + (r.error || 'install failed'));
+    if (r.ok) toast('phone-box-agent installed');
+  } catch (e) { el.textContent = 'Service: ' + (e.message || 'install failed'); }
+};
+if ($('winSvcStart')) $('winSvcStart').onclick = async () => {
+  const el = $('winSvcStatus');
+  el.textContent = 'Service: approve UAC to start…';
+  try {
+    const r = await (await fetch('/api/windows/service/start', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Service: phone-box-agent running (starts at boot)' : ('Service: ' + (r.error || 'could not start'));
+  } catch (e) { el.textContent = 'Service: ' + (e.message || 'start failed'); }
+};
+if ($('winSvcUninstall')) $('winSvcUninstall').onclick = async () => {
+  if (!confirm('Remove Windows service phone-box-agent? The agent will stop until you start it again.')) return;
+  const el = $('winSvcStatus');
+  el.textContent = 'Service: uninstalling…';
+  try {
+    const r = await (await fetch('/api/windows/service/uninstall', { method: 'POST' })).json();
+    el.textContent = r.ok ? 'Service: not installed' : ('Service: ' + (r.error || 'uninstall failed'));
+  } catch (e) { el.textContent = 'Service: ' + (e.message || 'uninstall failed'); }
+};
 $('hvHelperInstall').onclick = async () => {
   const el = $('hvHelperStatus');
   el.textContent = 'Helper: approve UAC…';
@@ -4590,6 +4643,7 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     osName = i.os || 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
+    refreshWinSvcStatus();
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
     const lhmKey = lhm === 'connected' ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';

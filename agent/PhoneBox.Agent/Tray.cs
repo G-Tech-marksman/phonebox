@@ -30,6 +30,9 @@ public sealed class Tray : IHostedService
 
     public Task StartAsync(CancellationToken ct)
     {
+        // Session 0 (Windows service) has no interactive tray; Settings stay at http://127.0.0.1:1766.
+        if (AgentWindowsService.IsServiceMode || !Environment.UserInteractive)
+            return Task.CompletedTask;
         _thread = new Thread(Run) { IsBackground = true, Name = "tray" };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();

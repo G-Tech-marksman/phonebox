@@ -9,10 +9,12 @@ public sealed class EndpointTests
         var standard = AgentEndpoint.FromArgs([]);
         var isolated = AgentEndpoint.FromArgs(["--config", "test.json", "--port", "18765"]);
         Assert.Equal(LanConfig.FixedPort, standard.Port);
-        Assert.Equal(@"Local\PhoneBox.Agent.1766", standard.MutexName);
+        // Windows uses Global\ so Session 0 (service) and interactive share one mutex; elsewhere Local\.
+        var prefix = OperatingSystem.IsWindows() ? @"Global\" : @"Local\";
+        Assert.Equal(prefix + "PhoneBox.Agent.1766", standard.MutexName);
         Assert.Equal($"http://127.0.0.1:{LanConfig.FixedPort}/", standard.SettingsUrl);
         Assert.Equal("http://127.0.0.1:18765/", isolated.SettingsUrl);
-        Assert.Equal(@"Local\PhoneBox.Agent", new AgentEndpoint(8765).MutexName);
+        Assert.Equal(prefix + "PhoneBox.Agent", new AgentEndpoint(8765).MutexName);
         Assert.NotEqual(standard.MutexName, isolated.MutexName);
         Assert.NotEqual(standard.MutexName, new AgentEndpoint(8765).MutexName);
     }

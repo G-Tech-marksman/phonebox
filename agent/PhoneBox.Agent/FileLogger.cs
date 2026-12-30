@@ -3,7 +3,7 @@ namespace PhoneBox.Agent;
 /// <summary>Writes logs to %LOCALAPPDATA%\PhoneBox\agent.log (the agent has no console window).</summary>
 public sealed class FileLoggerProvider : ILoggerProvider
 {
-    public static readonly string LogPath = AppPaths.LogPath;
+    public static string LogPath => AppPaths.LogPath;
 
     private readonly StreamWriter _writer;
     private readonly Lock _lock = new();
